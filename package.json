@@ -1,0 +1,35 @@
+{
+  "name": "shader-motion-encyclopedia",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "シェーダー・3Dモーション図鑑 — 動くデモと 4 つの作り方で引く参考資料",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint .",
+    "verify": "node scripts/verify-data.mjs",
+    "verify:data": "node scripts/verify-data.mjs",
+    "verify:render": "node scripts/verify-render.mjs",
+    "verify:ux": "node scripts/verify-ux.mjs",
+    "verify:hlsl": "node scripts/verify-hlsl.mjs",
+    "verify:houdini": "node scripts/verify-houdini.mjs",
+    "posters": "node scripts/verify-render.mjs --posters-only"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/three": "0.187.0",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "playwright-core": "1.65.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "8.3.8"
+  }
+}

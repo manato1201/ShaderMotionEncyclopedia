@@ -1,0 +1,580 @@
+/* 見た目: ノードグラフ/DCC のビューポート風(styles.css の土台の上に重ねる)。
+   点の格子の地に、色の帯の付いたノード(パネル)。パネル同士はベジェのワイヤー(src/ui/wires.ts)でつなぐ。
+   作り方のタブは 4 つのノードの連なり(任意 3 種は薄く)。 */
+
+/* ---- 地: 点の格子 ---- */
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.6px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+}
+
+/* ---- ノードの色(パネルの種類ごと) ---- */
+:root [data-node="viewport"],
+:root [data-node="hero"] {
+  --node-color: #e0784a;
+}
+:root [data-node="player"] {
+  --node-color: #d6a23a;
+}
+:root [data-node="lab"],
+:root [data-node="filter"] {
+  --node-color: #3fae8f;
+}
+:root [data-node="item"],
+:root [data-node="start"] {
+  --node-color: #5b7fd6;
+}
+:root [data-node="spec"] {
+  --node-color: #4b9ad0;
+}
+:root [data-node="notes"],
+:root [data-node="index"] {
+  --node-color: #a46ad1;
+}
+:root [data-node="tips"] {
+  --node-color: #c95f86;
+}
+:root [data-node="methods"] {
+  --node-color: #8a6be0;
+}
+:root [data-node="related"] {
+  --node-color: #6b7280;
+}
+:root .cat-col {
+  --node-color: #a46ad1;
+}
+
+/* ---- パネル = ノード(色の帯の見出し・角丸・影) ---- */
+:root .panel {
+  z-index: 1;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding-top: 38px;
+}
+:root .panel::before {
+  content: attr(data-title);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--node-color, var(--wire-default)),
+    color-mix(
+      in srgb,
+      var(--node-color, var(--wire-default)) 55%,
+      var(--surface)
+    )
+  );
+  color: #101114;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+}
+/* 右上の出口ソケット(飾り) */
+:root .panel::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--node-color, var(--wire-default));
+  border: 2px solid var(--bg);
+}
+:root .d-viewport.panel {
+  padding: 30px 0 0;
+  overflow: visible;
+}
+:root .d-viewport.panel .viewer {
+  border-radius: 0 0 9px 9px;
+  overflow: hidden;
+}
+
+/* ---- ワイヤー ---- */
+:root .d-stage,
+:root .d-info,
+:root .home {
+  position: relative;
+}
+:root .d-stage {
+  padding-left: 40px;
+}
+:root .d-info {
+  padding-left: 42px;
+}
+:root .home {
+  padding-left: 30px;
+}
+:root .wire {
+  fill: none;
+  stroke: var(--wire, var(--wire-default));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.9;
+  stroke-dasharray: 7 5;
+  animation: wire-flow 1.4s linear infinite;
+}
+:root .sock {
+  fill: var(--surface);
+  stroke: var(--wire-default);
+  stroke-width: 2;
+}
+:root .sock--out {
+  fill: var(--wire-default);
+}
+@keyframes wire-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+/* ---- ヘッダー・ボタン・スライダー ---- */
+:root .top {
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+}
+:root .brand {
+  color: #f2a44e;
+}
+:root .brand-sub::before {
+  content: "graph · ";
+}
+:root .btn {
+  border-radius: 6px;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+:root .btn:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+}
+:root .btn--primary,
+:root .btn--play {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+:root .seg {
+  border-radius: 7px;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+:root .seg button {
+  border-radius: 5px;
+}
+:root .seg button[aria-pressed="true"] {
+  background: #5b7fd6;
+  color: #fff;
+}
+:root .seg--compare button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+:root .chip {
+  border-radius: 5px;
+  background: var(--surface-2);
+}
+:root .chip[aria-pressed="true"] {
+  background: #3fae8f;
+  border-color: #3fae8f;
+  color: #08120e;
+}
+:root input[type="range"]::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 70%, transparent) 0 var(--p, 0%),
+    var(--surface-3) var(--p, 0%) 100%
+  );
+}
+:root input[type="range"]::-webkit-slider-thumb {
+  width: 4px;
+  height: 16px;
+  margin-top: 0;
+  border-radius: 2px;
+  background: var(--text);
+  border: 0;
+}
+:root .seek {
+  height: 18px;
+}
+:root .lab-row {
+  min-height: 26px;
+}
+
+/* ---- サイドバー(アウトライナー風) ---- */
+:root .side {
+  background: color-mix(in srgb, var(--bg-2) 80%, transparent);
+}
+:root .nav-link {
+  border-radius: 6px;
+}
+:root .nav-link::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  flex: none;
+}
+:root .nav-link[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+:root .nav-link[aria-current="page"]::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:root .nav-link .icon {
+  display: none;
+}
+
+/* ---- ホーム・一覧 ---- */
+:root .hero {
+  border-radius: 10px;
+  background: var(--surface);
+  padding-top: 44px;
+}
+:root .hero-stage {
+  background: var(--plate);
+  border-radius: 8px;
+}
+:root .block.panel {
+  padding: 44px 18px 18px;
+  margin-top: 34px;
+}
+:root .cat-col.panel {
+  padding: 40px 12px 8px;
+}
+:root .cat-col-title {
+  display: none;
+}
+:root .start-n {
+  background: #5b7fd6;
+  color: #fff;
+  border-radius: 5px;
+}
+:root .filters {
+  padding-top: 40px;
+}
+/* カード = 小さなノード(種類で帯の色を変え、左右にソケット) */
+:root .card {
+  border-radius: 10px;
+  border-color: var(--border-strong);
+  background: var(--surface);
+  overflow: visible;
+  box-shadow: var(--shadow);
+}
+:root .card-link {
+  border-radius: 10px;
+  overflow: hidden;
+}
+:root .card::before,
+:root .card::after {
+  content: "";
+  position: absolute;
+  top: 40%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+  z-index: 2;
+  background: var(--kind-color, #8a6be0);
+}
+:root .card::before {
+  left: -7px;
+}
+:root .card::after {
+  right: -7px;
+}
+:root .card:has(.kind--motion) {
+  --kind-color: #e0784a;
+}
+:root .card-body {
+  border-top: 4px solid var(--kind-color, #8a6be0);
+}
+:root .card-kind,
+:root .card-loop {
+  border-radius: 5px;
+}
+:root .card-kind::before {
+  background: #8a6be0;
+}
+:root .kind--motion::before {
+  background: #e0784a;
+}
+:root .card-methods li {
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+/* ---- 詳細 ---- */
+:root .detail {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+:root .d-info {
+  background: transparent;
+  border-left: 1px solid var(--border);
+}
+:root .d-nav {
+  background: var(--bg);
+}
+:root .d-stage {
+  gap: 22px;
+}
+:root .d-info .panel {
+  margin-bottom: 22px;
+  padding: 38px 14px 12px;
+}
+:root .player,
+:root .lab {
+  padding-top: 38px;
+}
+:root .lab-head {
+  margin-top: -2px;
+}
+:root .lab-mark {
+  display: none;
+}
+:root .d-head .d-cat {
+  color: #8fa9ea;
+}
+:root .d-meta dt {
+  color: var(--muted);
+}
+:root .d-chips li {
+  border-radius: 5px;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+:root .d-chips li::before {
+  content: "● ";
+  color: var(--accent);
+  font-size: 9px;
+}
+:root .d-card {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-top: 3px solid #a46ad1;
+  background: var(--surface-2);
+}
+:root .d-card--caution {
+  border-top-color: var(--accent);
+}
+:root .d-card h3 {
+  color: #c39af0;
+}
+:root .d-card--caution h3 {
+  color: var(--accent);
+}
+:root .d-tip-n {
+  color: #e58bab;
+}
+:root .d-tipsec .d-h,
+:root .d-rel .d-h {
+  display: none;
+}
+/* 作り方: 4 つのノードの連なり */
+:root .tabs {
+  border-bottom: 0;
+  gap: 10px 22px;
+  padding: 6px 0 12px;
+}
+:root .tab {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  margin: 0;
+  padding: 0 12px 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  overflow: visible;
+}
+:root .tab::before {
+  content: "";
+  display: block;
+  height: 5px;
+  margin: 0 -12px 5px;
+  border-radius: 5px 5px 0 0;
+  background: #8a6be0;
+}
+:root .tab + .tab::after {
+  content: "";
+  position: absolute;
+  left: -23px;
+  top: 50%;
+  width: 22px;
+  border-top: 2px solid var(--wire-default);
+}
+:root .tab[aria-selected="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  border-color: #8a6be0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #8a6be0 40%, transparent);
+}
+:root .tab:has(.tab-flag) {
+  opacity: 0.5;
+}
+:root .code {
+  border-radius: 8px;
+  background: #0d0e10;
+  border-color: var(--border-strong);
+}
+:root .d-related-link {
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+/* ---- HUD ---- */
+:root .pane {
+  border-radius: 0 0 9px 9px;
+}
+:root .pane-tag {
+  border-radius: 5px;
+  background: rgba(20, 21, 24, 0.78);
+  border-left: 3px solid #e0784a;
+}
+:root .pane-tag::before {
+  display: none;
+}
+:root .pane--backstage .pane-tag {
+  border-left-color: #62cff7;
+}
+/* ビューポートの見出し(左上の「どの視点か」) */
+:root .pane-view {
+  position: absolute;
+  top: 9px;
+  left: 13px;
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.12em;
+  color: rgba(231, 232, 234, 0.62);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+:root .pane-tag {
+  top: 26px;
+}
+/* 数値は「名前 | 値」の情報欄(DCC のビューポートの統計の表示のように) */
+:root .pane-lines {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  row-gap: 1px;
+  white-space: normal;
+  padding: 6px 10px 6px 9px;
+  border-radius: 6px;
+  border-left: 2px solid #e0784a;
+  background: rgba(20, 21, 24, 0.72);
+}
+:root .pane--backstage .pane-lines {
+  border-left-color: #62cff7;
+}
+:root .hud-row {
+  display: contents;
+}
+:root .hud-k {
+  color: rgba(231, 232, 234, 0.55);
+  letter-spacing: 0.06em;
+}
+:root .hud-v {
+  color: #f1f2f4;
+  font-variant-numeric: tabular-nums;
+}
+/* 軸のギズモ(右上の X/Y/Z。カメラの向きに合わせて回る) */
+:root .pane-gizmo {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(20, 21, 24, 0.45);
+  overflow: visible;
+}
+:root .pane-gizmo text {
+  font: 700 8px/1 var(--mono);
+  fill: #141518;
+}
+:root .pane-gizmo circle {
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1;
+}
+:root .pane-badge {
+  border-radius: 5px;
+}
+:root .pane-cam {
+  background: #f2a44e;
+  color: #1a1206;
+  border-radius: 4px;
+}
+:root .split {
+  border-left-color: #f2a44e;
+}
+:root .split-knob {
+  border-color: #f2a44e;
+}
+:root .split-label--on {
+  color: #f2a44e;
+}
+:root .fallback-msg {
+  border-radius: 8px;
+}
+:root .d-loading {
+  background: var(--plate);
+}
+
+@media (max-width: 640px) {
+  :root .d-stage {
+    padding-left: 26px;
+  }
+  :root .d-info {
+    padding-left: 28px;
+  }
+  :root .home {
+    padding-left: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .wire {
+    animation: none;
+  }
+}
+/* 見出し・ギズモと重ならない位置へ */
+:root .pane-tag {
+  max-width: calc(100% - 96px);
+}
+:root .split-label {
+  top: 64px;
+}
+/* 狭い画面: HUD を小さくして絵を隠しすぎない */
+@media (max-width: 640px) {
+  :root .pane-view {
+    display: none;
+  }
+  :root .pane-tag {
+    top: 10px;
+  }
+  :root .pane-lines {
+    font-size: 9.5px;
+    line-height: 1.4;
+    padding: 3px 7px;
+    row-gap: 0;
+  }
+  :root .pane-gizmo {
+    width: 42px;
+    height: 42px;
+  }
+}

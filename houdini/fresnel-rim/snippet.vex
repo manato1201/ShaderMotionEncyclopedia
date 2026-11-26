@@ -1,0 +1,17 @@
+// フレネルのリム光(Houdini / Attribute Wrangle・Run Over: Points)
+// カメラ位置から見た (1 - N·V)^power を点ごとに計算し、f@rim と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+vector cam = chv("cam_pos");                 // カメラの位置(ワールド)
+vector light = normalize(chv("light_dir"));  // 光へ向かう向き
+float power = max(chf("power"), 0.01);
+float strength = chf("strength");
+float bias = chf("shadow_bias");             // 0 = 全周 / 1 = 光の当たらない側だけ
+
+vector N = normalize(v@N);
+vector V = normalize(cam - v@P);
+float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), power);
+float away = 0.5 - 0.5 * dot(N, light);
+float side = lerp(1.0, smooth(0.15, 0.85, away), bias);
+
+f@rim = fresnel * side * strength;
+v@Cd = {0.19, 0.2, 0.23} + {0.25, 0.85, 0.78} * f@rim;

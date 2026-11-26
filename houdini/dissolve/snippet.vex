@@ -1,0 +1,24 @@
+// ディゾルブ(Houdini / Attribute Wrangle・Run Over: Primitives)
+// 面の中心のノイズ値がしきい値を下回った面を消し、境目に近い面に発光の色を付ける。
+// パラメータ progress・edge_width・noise_scale は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float progress = chf("progress");
+float w = max(chf("edge_width"), 1e-4);
+float scale = chf("noise_scale");
+
+// 面の中心 = 面の点の位置の平均
+vector c = 0;
+int pts[] = primpoints(0, @primnum);
+foreach (int p; pts) c += point(0, "P", p);
+c /= len(pts);
+
+float n = smooth(0.22, 0.78, noise(c * scale));   // noise() はおよそ 0..1。smooth で広げる
+f@dissolve = n;
+
+float cut = progress * (1.0 + w);                 // 縁の幅ぶん先まで進め、1 で全部消える
+if (n <= cut - w) {                              // <= にして progress 1 で全部消す
+    removeprim(0, @primnum, 1);                   // 点ごと消す
+} else {
+    float edge = 1.0 - smooth(cut - w, cut, n);   // 境目に近いほど 1
+    f@edge = edge;
+    v@Cd = lerp({0.89, 0.87, 0.84}, {1.0, 3.4, 3.1}, edge);   // 縁は 1 を超える色(レンダーで光る)
+}

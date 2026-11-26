@@ -1,0 +1,16 @@
+// 振り子の波(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は X 方向に並んだ N 個の点(Line SOP)= 支点。点ごとに長さと角度を決め、点を重りの位置へ動かす。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");            // 全部がそろうまでの秒数 T
+float K = chf("base_cycles");        // 1 本目が T 秒で振れる回数
+float longest = chf("longest");      // 1 本目の長さ
+float amp = radians(chf("amplitude"));
+
+float k = K + @ptnum;
+float len = longest * pow(K / k, 2);             // 周期 ∝ √長さ なので 長さ ∝ 1 / k²
+float angle = amp * cos(2 * PI * k / loop * @Time);
+
+v@pivot = v@P;
+f@len = len;
+f@angle = angle;
+v@P = v@pivot + set(0, -cos(angle), sin(angle)) * len;

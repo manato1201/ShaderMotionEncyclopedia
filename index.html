@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シェーダー・3Dモーション図鑑</title>
+<meta name="description" content="シェーダーの表現と 3D の動き・カメラワークを、動くデモと Three.js・GLSL・HLSL・Houdini の検証済みの作り方で引く参考資料。">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d10'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%233fd8c7' stroke-width='2.4'/%3E%3Cpath d='M7 21c4-6 14-6 18 0' fill='none' stroke='%23ffb056' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+  /* 初回の描画の前にテーマを決める(既定はダーク)。保存が読めなくても続ける */
+  try { if (localStorage.getItem("sme.theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) { /* 無視 */ }
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ</a>
+<header class="top">
+  <div class="top-row">
+    <button id="nav-toggle" class="btn btn--icon nav-toggle" type="button" aria-expanded="false" aria-controls="side-nav" aria-label="分類を開く">
+      <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="#/">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M6.5 21c4.5-6.5 14.5-6.5 19 0" fill="none" stroke="var(--warm)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="2.2" fill="currentColor"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">シェーダー・3Dモーション図鑑</span>
+        <span class="brand-sub mono">Shader &amp; 3D Motion Reference</span>
+      </span>
+    </a>
+    <div class="top-tools">
+      <label class="search">
+        <svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/><path d="M15 15l5 5"/></svg>
+        <span class="sr-only">検索</span>
+        <input id="q" type="search" placeholder="検索(題名・別名・数値)" autocomplete="off" spellcheck="false">
+        <kbd class="search-key" aria-hidden="true">/</kbd>
+      </label>
+      <div class="sites" id="sites">
+        <button id="sites-btn" class="btn sites-btn" type="button" aria-expanded="false" aria-controls="sites-panel">関連サイト<span class="sites-caret" aria-hidden="true"></span></button>
+        <div id="sites-panel" class="sites-panel" hidden>
+          <ul id="sites-list" class="sites-list"></ul>
+        </div>
+      </div>
+      <button id="theme" class="btn theme-btn" type="button">テーマ</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <nav id="side-nav" class="side" aria-label="分類"></nav>
+  <main id="main" class="main" tabindex="-1"></main>
+</div>
+
+<footer class="foot">
+  <nav class="related" aria-labelledby="related-h">
+    <h2 id="related-h" class="related-h">関連サイト</h2>
+    <ul id="related-list" class="related-list"></ul>
+  </nav>
+  <p class="fine">デモ・文章・コード・小道具はすべて自作です。作り方の必須 4 種(Three.js・GLSL・HLSL・Houdini)は、ヘッドレス Chrome・dxc・hython で実際に動かして確かめたものだけを載せています。</p>
+  <p class="fine">お気に入り・テーマはこのブラウザにだけ保存され、他のサイトとは共有されません。</p>
+</footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
