@@ -5,7 +5,7 @@ import { clear, el } from "./dom";
 type Site = { name: string; desc: string; url: string; self?: boolean };
 
 export const RELATED_SITES: Site[] = [
-  { name: "シェーダー・3Dモーション図鑑", desc: "シェーダーと 3D の動きを、動くデモと 4 つの作り方で引く", url: "", self: true },
+  { name: "シェーダー・3Dモーション図鑑", desc: "シェーダーと 3D の動きを、動くデモと 4 つの作り方で引く", url: "https://shader-motion-encyclopedia.pages.dev", self: true },
   { name: "Houdini リファレンス", desc: "Tips・ニュース・リファレンスを自動で集めて見る", url: "https://houdini-reference.vercel.app" },
   { name: "アルゴリズム図鑑", desc: "動きを 1 コマずつ再生して学ぶ", url: "https://the-algorithm-illustrated.vercel.app" },
   { name: "基礎学習図鑑", desc: "言語・IT・DCC の土台を手順の図で", url: "https://foundations-encyclopedia.vercel.app" },
