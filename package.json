@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "description": "シェーダー・3Dモーション図鑑 — 動くデモと 4 つの作り方で引く参考資料",
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

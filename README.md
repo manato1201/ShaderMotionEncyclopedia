@@ -97,3 +97,13 @@ shaders/  houdini/  scripts/  public/posters/
 - 必須 4 種は全件 `verified: true` を検証スクリプトで裏付ける。任意 3 種(Blender・Unreal・Unity)は `verified: false` なら画面に「未検証」と出す。
 - `prefers-reduced-motion` では自動再生しない(代表コマで止める)。WebGL 2 が使えなければ静止画と説明に切り替える。
 - お気に入り・テーマは `localStorage`(読み書きは try/catch)。
+
+## ライセンス
+
+[PolyForm Noncommercial License 1.0.0](LICENSE) です。**個人・研究・教育・非営利の利用は無料**で、自由に使えます。**営利目的の利用(会社の業務での利用、有償の製品・サービスへの組み込みなど)は許可されていません**。
+
+- 著作権者: 松浦真聖 (Matsuura Manato)。表示事項は [NOTICE](NOTICE) にあります。再配布するときは、`LICENSE` と `NOTICE` を一緒に渡してください。
+- 第三者の著作物(依存パッケージなど)は、それぞれのライセンスに従います。
+- この節は条文の要約です。**条文(LICENSE)が優先します**。
+
+English: licensed under the PolyForm Noncommercial License 1.0.0. Noncommercial use is free; commercial use requires a separate license (open an issue labeled `commercial`).
