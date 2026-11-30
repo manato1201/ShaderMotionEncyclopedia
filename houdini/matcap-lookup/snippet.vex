@@ -1,0 +1,44 @@
+// マットキャップ(Houdini / Attribute Wrangle・Run Over: Points)
+// カメラの位置と注視点から視点の 3 軸を作り、点の法線を視点空間に直して v@vn に入れる。
+// その xy(視線補正つき)を球の絵の座標 v@matcap_uv にし、球の絵と同じ式で色を出して Cd に入れる。
+// 前に Normal SOP で点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+
+// 球の絵の 1 点の色(Three.js の matcapColor と同じ式)。x, y は -1..1
+vector matcap(float x0; float y0) {
+    float x = x0;
+    float y = y0;
+    float r = sqrt(x * x + y * y);
+    if (r > 1.0) { x /= r; y /= r; }
+    float z = sqrt(max(0.0, 1.0 - x * x - y * y));
+    vector n = set(x, y, z);
+    vector key = normalize(set(-0.45, 0.65, 0.62));
+    vector fill = normalize(set(0.75, -0.35, 0.45));
+    vector hv = normalize(key + {0, 0, 1});
+    float d1 = max(dot(n, key), 0.0);
+    float d2 = max(dot(n, fill), 0.0);
+    float spec = pow(max(dot(n, hv), 0.0), 90.0);
+    float rim = pow(1.0 - z, 3.0);
+    float box = 0.3 * smooth(0.52, 0.64, y) * (1.0 - smooth(0.22, 0.36, abs(x))) * z;
+    vector c = {0.2, 0.18, 0.26} * (0.25 + 1.6 * d1) + {0.45, 0.38, 0.85} * d2 * 0.35
+             + {0.62, 0.55, 1.0} * rim * 0.9 + spec * 1.1 + box;
+    return set(min(c.x, 1.0), min(c.y, 1.0), min(c.z, 1.0));
+}
+
+vector cam = chv("cam_pos");
+vector f = normalize(chv("cam_target") - cam);   // 視線の向き
+vector rt = normalize(cross(f, {0, 1, 0}));      // 画面の右
+vector up = cross(rt, f);                        // 画面の上
+float fix = chf("view_fix");                     // 0 = 法線の xy のまま / 1 = 視線に垂直な 2 軸で測り直す
+
+vector N = normalize(v@N);
+v@vn = set(dot(N, rt), dot(N, up), dot(N, -f));  // 視点空間の法線(z がカメラ向き)
+vector d = v@P - cam;
+vector vp = set(dot(d, rt), dot(d, up), dot(d, -f));
+vector v = normalize(-vp);                       // 点からカメラへの向き(視点空間)
+vector ax = normalize(set(v.z, 0.0, -v.x));
+vector ay = cross(v, ax);
+float px = lerp(v@vn.x, dot(ax, v@vn), fix);
+float py = lerp(v@vn.y, dot(ay, v@vn), fix);
+
+v@matcap_uv = set(px * 0.495 + 0.5, py * 0.495 + 0.5, 0.0);
+v@Cd = matcap(px, py);

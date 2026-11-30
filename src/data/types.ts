@@ -38,9 +38,10 @@ export type OptionalMethodId = "blender" | "unreal" | "unity";
 export type MethodId = RequiredMethodId | OptionalMethodId;
 
 export type Method = {
-  /** 載せるコード(そのまま検証に使うファイルを ?raw で読み込む) */
+  /** 載せるコード。必須 4 種は書かない(決まった場所のファイル three.ts・shaders/<id>.glsl|.hlsl・
+      houdini/<id>/snippet.* を、詳細を開いたときに読み込んで載せる)。任意 3 種の短いコードだけここに書いてよい */
   code?: string;
-  /** コードの言語(表示の色分け用) */
+  /** コードの言語(表示の色分け用。Houdini は vex か python で、snippet.vex / snippet.py のどちらかを決める) */
   lang?: "ts" | "glsl" | "hlsl" | "vex" | "python";
   /** 手順(ノードの組み方など) */
   steps?: string[];
@@ -49,10 +50,12 @@ export type Method = {
   verified: boolean;
 };
 
-export type Item = {
+/** 一覧・検索・カードに出す項目(src/items/<id>/item.ts。最初に全件を読み込むので短く保つ) */
+export type ItemMeta = {
   id: string;
   cat: CategoryId;
   kind: Kind;
+  /** 同じ分類の中の並び順(小さいほど前) */
   order: number;
   title: string;
   aka?: string[];
@@ -65,6 +68,11 @@ export type Item = {
   compare: { off: string; on: string };
   /** 数値チップ(画角・時間・イージング・uniform) */
   values: string[];
+  related?: string[];
+};
+
+/** 詳細を開いたときだけ読み込む文章と作り方の説明(src/items/<id>/notes.ts) */
+export type ItemNotes = {
   lookFor: string;
   caution: string;
   tips: string[];
@@ -77,9 +85,11 @@ export type Item = {
     unreal?: Method;
     unity?: Method;
   };
-  related?: string[];
   refs?: { title: string; url: string }[];
 };
+
+/** 1 項目の全部(検証と詳細画面で使う) */
+export type Item = ItemMeta & ItemNotes;
 
 export type Category = {
   id: CategoryId;

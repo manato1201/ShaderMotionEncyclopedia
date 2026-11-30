@@ -5,13 +5,14 @@
 //  2) 決定性: 同じ t は同じ絵。舞台裏を回しても撮影の絵は変わらない
 //  3) モーション項目の GLSL(デモでは使わない分)を最小の舞台で描き、時間で絵が変わること
 //  --posters: 代表コマを public/posters/<id>.webp に書き出す。--posters-only: 書き出しだけ
+//  --only=a,b: 指定した id だけを描く・書き出す(項目は src/items/<id>/ から自動で拾う)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { argValue, launch, root, startServer } from "./lib/browser.mjs";
+import { argValue, launch, onlyIds, root, startServer } from "./lib/browser.mjs";
 
 const wantPosters = process.argv.includes("--posters") || process.argv.includes("--posters-only");
 const postersOnly = process.argv.includes("--posters-only");
-const only = argValue("--only");
+const only = onlyIds();
 const verbose = process.argv.includes("--verbose");
 
 const MIN_STD = 6; // 輝度の標準偏差(0..255)
@@ -48,7 +49,11 @@ try {
   });
   console.log(`WebGL: ${info.renderer}`);
   const meta = await page.evaluate(() => ({ ids: window.__verify.ids, items: window.__verify.items }));
-  const items = meta.items.filter((i) => !only || i.id === only);
+  const items = meta.items.filter((i) => !only || only.has(i.id));
+  if (only) {
+    for (const id of only) if (!meta.items.some((i) => i.id === id)) fail(id, "--only の id が登録されていない(src/items/<id>/item.ts を確かめる)");
+    console.log(`--only: ${items.map((i) => i.id).join(", ") || "(なし)"}`);
+  }
 
   if (!postersOnly) {
     // 0) 検出の仕組み

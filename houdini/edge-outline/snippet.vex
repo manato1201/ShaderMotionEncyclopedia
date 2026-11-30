@@ -1,0 +1,30 @@
+// 輪郭線(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点を画面の画素の代わりにして、シェーダーと同じ計算をする。各点は深度 f@depth と法線 v@nrm を持っている前提
+// (前のラングルで、カメラから見た物の深度と法線を点に書いておく)。
+// 上下左右の隣の点と比べ、深度の差の比か法線の差がしきい値を超えたら f@edge を 1 に近づけ、Cd を線の色にする。
+int cols = chi("cols");                       // 格子の横の点の数(Grid の Columns)
+float dth = chf("depth_threshold");           // 深度の差の比のしきい値
+float nth = chf("normal_threshold");          // 法線の差(1 − cos)のしきい値
+int n = npoints(0);
+
+float dc = f@depth;
+vector nc = normalize(v@nrm);
+int c = @ptnum % cols;
+
+// 上下左右の隣(格子の端では外を見ない)
+int nb[];
+if (c > 0) append(nb, @ptnum - 1);
+if (c < cols - 1) append(nb, @ptnum + 1);
+if (@ptnum - cols >= 0) append(nb, @ptnum - cols);
+if (@ptnum + cols < n) append(nb, @ptnum + cols);
+
+float dEdge = 0.0;
+float nEdge = 0.0;
+foreach (int j; nb) {
+    float dj = point(0, "depth", j);
+    vector nj = point(0, "nrm", j);
+    dEdge = max(dEdge, abs(dj - dc) / dc);           // 比で比べる(遠くでも同じ基準)
+    nEdge = max(nEdge, 1.0 - dot(nc, normalize(nj))); // 向きの違い
+}
+f@edge = max(smooth(dth, dth * 1.6, dEdge), smooth(nth, nth * 1.4, nEdge));
+v@Cd = lerp({0.85, 0.83, 0.78}, {0.09, 0.09, 0.11}, f@edge);

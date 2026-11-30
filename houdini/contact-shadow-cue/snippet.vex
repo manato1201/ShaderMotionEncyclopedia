@@ -1,0 +1,16 @@
+// 接地の影(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。浮き沈みする球が床の各点を覆う割合 occ を解析的に求め、色を暗くする。
+// occ = cosθ · (r / |d|)²。球が床に近いと影は小さく濃く、離れると広く薄い。@Time だけで決まる。
+float loop = chf("loop");            // ループの秒数
+float maxh = chf("max_height");      // 球の下端の最大の高さ
+float r = chf("radius");             // 球の半径
+
+float h = maxh * (0.5 - 0.5 * cos(2 * PI * @Time / loop));
+vector c = set(0, r + h, 0);         // 球の中心
+vector d = c - v@P;
+float l = length(d);
+float occ = max(dot({0, 1, 0}, d / l), 0) * (r * r) / (l * l);
+
+f@height = h;
+f@occ = occ;
+v@Cd = set(1, 1, 1) * (1 - clamp(chf("strength") * occ, 0, 0.9));

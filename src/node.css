@@ -578,3 +578,10 @@ body {
     height: 42px;
   }
 }
+/* 詳細の文章を読み込んでいる間の表示 */
+:root .d-loading-text {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+}

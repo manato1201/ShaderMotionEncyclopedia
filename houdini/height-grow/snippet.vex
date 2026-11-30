@@ -1,0 +1,21 @@
+// 高さで伸びて現れる(Houdini / Attribute Wrangle・Run Over: Primitives)
+// 面の中心の高さがしきい値 cut より上の面を消し、切り口に近い面に f@edge(0..1)と発光の色を付ける。
+// cut は progress × (物の高さ + 帯) で動かす。パラメータは「スペアパラメータを作る」ボタンで出す。
+float progress = chf("progress");
+float band = max(chf("band"), 1e-4);
+float height = chf("height");
+float cut = progress * (height + band * 1.2);   // 帯の幅ぶん先まで進め、1 で帯が上へ抜ける
+
+// 面の中心 = 面の点の位置の平均
+vector c = 0;
+int pts[] = primpoints(0, @primnum);
+foreach (int p; pts) c += point(0, "P", p);
+c /= len(pts);
+
+if (c.y > cut) {
+    removeprim(0, @primnum, 1);                 // 切り口より上は消す(点ごと)
+} else {
+    float edge = 1.0 - smooth(0.0, band, cut - c.y);   // 切り口に近いほど 1
+    f@edge = edge;
+    v@Cd = lerp({0.55, 0.58, 0.61}, {4.0, 2.75, 1.35}, edge * edge);   // 帯は 1 を超える色(レンダーで光る)
+}

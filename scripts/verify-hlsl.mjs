@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onlyIds } from "./lib/args.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DXC =
@@ -70,10 +71,15 @@ if (c.ok) {
 console.log("canary: 壊した HLSL は失敗した(検証は効いている)");
 
 const dir = resolve(root, "shaders");
+// --only=a,b: 指定した id の shaders/<id>.hlsl だけをコンパイルする
+const only = onlyIds();
 const files = readdirSync(dir)
   .filter((f) => f.endsWith(".hlsl"))
+  .filter((f) => !only || only.has(f.replace(/.hlsl$/, "")))
   .sort();
-let failed = 0,
+const missingOnly = only ? [...only].filter((id) => !files.includes(`${id}.hlsl`)) : [];
+for (const id of missingOnly) console.error(`  ✗ shaders/${id}.hlsl がない`);
+let failed = missingOnly.length,
   count = 0;
 for (const f of files) {
   const path = resolve(dir, f);

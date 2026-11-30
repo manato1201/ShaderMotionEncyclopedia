@@ -1,0 +1,37 @@
+// 弾んで止まる(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は X 方向に並んだ点(Line SOP)。点ごとに反発係数 e を変え、@Time から高さを閉じた式で決める。
+// 時刻が何回目の弾みの区間かを、空中の時間 2·t0·e^n を順に引いて求める(物理演算・前のフレームの状態は使わない)。
+float h0 = chf("height");
+float g = chf("gravity");
+float start = chf("start");
+float e = chf("e_min") + chf("e_step") * @ptnum;
+
+float tau = @Time - start;
+float t0 = sqrt(2 * h0 / g);
+float y = h0;
+int bounce = 0;
+if (tau > 0) {
+    if (tau < t0) {
+        y = h0 - 0.5 * g * tau * tau;
+    } else {
+        float rest = tau - t0;
+        float en = 1;
+        y = 0;
+        bounce = -1;                     // 止まった
+        for (int n = 1; n <= 40; n++) {
+            en *= e;
+            float air = 2 * t0 * en;
+            if (air < 1e-3) break;
+            if (rest < air) {
+                float v = g * t0 * en;   // 跳ね返る速さ
+                y = v * rest - 0.5 * g * rest * rest;
+                bounce = n;
+                break;
+            }
+            rest -= air;
+        }
+    }
+}
+f@e = e;
+i@bounce = bounce;
+v@P.y = y;

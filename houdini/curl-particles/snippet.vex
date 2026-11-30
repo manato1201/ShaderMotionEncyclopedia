@@ -1,0 +1,15 @@
+// カールノイズ(Houdini / Attribute Wrangle・Run Over: Points)
+// 3 つのノイズ ψ = (ψx, ψy, ψz) の回転 curl ψ を中心差分で求め、点の速度 v@v に入れる(発散しない流れ)。
+// 比べるために、1 つ目のノイズの勾配 ∇ψx(湧き出しと吸い込みのある流れ)を v@v_grad に入れる。
+// パラメータ freq・eps は「スペアパラメータを作る」ボタンで出す。粒子に使うなら POP の速度や、点を少しずつ動かす元にする。
+function vector psi(vector p) {
+    return set(noise(p), noise(p + {31.4, 7.1, 3.3}), noise(p + {5.9, 19.7, 41.2})) * 2.0 - 1.0;
+}
+
+vector p = @P * chf("freq");
+float e = chf("eps");
+vector dx = psi(p + set(e, 0, 0)) - psi(p - set(e, 0, 0));
+vector dy = psi(p + set(0, e, 0)) - psi(p - set(0, e, 0));
+vector dz = psi(p + set(0, 0, e)) - psi(p - set(0, 0, e));
+v@v = set(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x) / (2.0 * e);
+v@v_grad = set(dx.x, dy.x, dz.x) / (2.0 * e);

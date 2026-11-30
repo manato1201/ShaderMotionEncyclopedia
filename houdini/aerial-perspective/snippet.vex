@@ -1,0 +1,12 @@
+// 空気遠近(Houdini / Attribute Wrangle・Run Over: Points)
+// カメラの位置からの距離 d で、点の色 Cd を空の色へ f = 1 − exp(−(σd)²) の割合で寄せる。
+// 遠い点ほど彩度が落ちて空の色に近づく。f は haze 属性にも残す(後で透明度や明るさに使える)。
+vector cam = chv("cam_pos");
+vector sky = chv("haze");
+float density = chf("density");
+
+float d = distance(v@P, cam);
+float f = 1 - exp(-pow(density * d, 2));
+
+f@haze = f;
+v@Cd = lerp(v@Cd, sky, f);

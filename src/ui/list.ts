@@ -1,6 +1,6 @@
 /* 一覧(カード)とホーム。カードの絵は書き出し済みの代表コマ(public/posters/<id>.webp)。3D は詳細を開いたときだけ。 */
 import { CATEGORIES, CATEGORY_BY_ID } from "../data/categories";
-import type { ImpressionId, Item, UseId } from "../data/types";
+import type { ImpressionId, ItemMeta, UseId } from "../data/types";
 import { IMPRESSIONS, KINDS, METHOD_LABELS, REQUIRED_METHODS, USES } from "../data/vocab";
 import { el, icon, segmented } from "./dom";
 import type { Filters } from "./search";
@@ -9,7 +9,7 @@ import { favorites } from "./store";
 /** 代表コマの画像(npm run posters で書き出す) */
 export const posterUrl = (id: string): string => `${import.meta.env.BASE_URL}posters/${id}.webp`;
 
-export function poster(it: Item, cls = "poster"): HTMLElement {
+export function poster(it: ItemMeta, cls = "poster"): HTMLElement {
   const fig = el("div", cls);
   const img = el("img");
   img.src = posterUrl(it.id);
@@ -23,7 +23,7 @@ export function poster(it: Item, cls = "poster"): HTMLElement {
   return fig;
 }
 
-export function favButton(it: Item, cls = "fav"): HTMLButtonElement {
+export function favButton(it: ItemMeta, cls = "fav"): HTMLButtonElement {
   const b = el("button", cls);
   b.type = "button";
   b.append(icon("star", 16));
@@ -38,7 +38,7 @@ export function favButton(it: Item, cls = "fav"): HTMLButtonElement {
   return b;
 }
 
-export function card(it: Item): HTMLElement {
+export function card(it: ItemMeta): HTMLElement {
   const art = el("article", "card");
   const a = el("a", "card-link");
   a.href = `#/item/${it.id}`;
@@ -62,7 +62,7 @@ export function card(it: Item): HTMLElement {
   return art;
 }
 
-export function grid(items: Item[]): HTMLElement {
+export function grid(items: ItemMeta[]): HTMLElement {
   const g = el("div", "cards");
   for (const it of items) g.append(card(it));
   return g;
@@ -116,7 +116,7 @@ export function emptyState(text: string, hint: string): HTMLElement {
 }
 
 /** ホームの分類の一覧(件数と中身の見当) */
-export function categoryOverview(items: Item[]): HTMLElement {
+export function categoryOverview(items: ItemMeta[]): HTMLElement {
   const wrap = el("div", "cat-overview");
   for (const kind of ["shader", "motion"] as const) {
     const col = el("section", "cat-col panel");

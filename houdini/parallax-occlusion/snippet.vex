@@ -1,0 +1,69 @@
+// 視差遮蔽(Houdini / Attribute Wrangle・Run Over: Points。ZX 面の Grid につなぐ)
+// 1) 石畳の高さ f@height を作り、点を本当に掘り下げる(比べるための正解の形)。元の位置は v@rest に残す
+// 2) 元の平らな位置から視線を板の中へ段で進め、高さの図と交わった位置を v@pom に入れる(シェーダーと同じ探し方)
+// パラメータ size・depth・scale・steps・view_dir は「スペアパラメータを作る」ボタンで出す。view_dir はカメラへ向かう向き。
+function float hash21(float x; float y) {
+    return frac(sin(x * 127.1 + y * 311.7) * 43758.5453);
+}
+function float vnoise(float x; float y) {
+    float ix = floor(x), iy = floor(y);
+    float fx = x - ix, fy = y - iy;
+    float ux = fx * fx * (3.0 - 2.0 * fx), uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+// 1 = 石の頂、0 = 目地の底
+function float stone_height(float u; float v; float scale) {
+    float px = u * scale, py = v * scale * 1.6;     // 横長の石
+    float row = floor(py);
+    px += 0.5 * (row - 2.0 * floor(row * 0.5));     // 段ごとに半分ずらす
+    float cx = floor(px), cy = floor(py);
+    float id = hash21(cx, cy);
+    float fx = px - cx - 0.5, fy = py - cy - 0.5;
+    float hx = 0.485 - 0.025 * id, hy = 0.47 - 0.025 * id, r = 0.16;
+    float qx = abs(fx) - hx + r, qy = abs(fy) - hy + r;
+    float d = length(set(max(qx, 0.0), max(qy, 0.0))) + min(max(qx, qy), 0.0) - r;
+    float dome = smooth(0.0, 0.17, -d);
+    float grain = vnoise(px * 7.0 + id * 13.0, py * 7.0 + id * 13.0);
+    return dome * (0.74 + 0.16 * id + 0.1 * grain);
+}
+
+float size = chf("size");
+float depth = chf("depth");
+float scale = chf("scale");
+int steps = max(chi("steps"), 1);
+vector V = normalize(chv("view_dir"));
+
+// 板の uv: u は +X、v は −Z の向き(接線 T = +X、従法線 B = −Z、法線 N = +Y)
+float u = @P.x / size + 0.5;
+float v = 0.5 - @P.z / size;
+v@rest = @P;
+float h = stone_height(u, v, scale);
+f@height = h;
+
+// 2) 視差遮蔽: 接空間の視線 Vt = (V·T, V·B, V·N)
+vector Vt = set(V.x, -V.z, V.y);
+float depth_uv = depth / size;
+float layer = 1.0 / steps;
+float su = -Vt.x / max(Vt.z, 0.08) * depth_uv * layer;
+float sv = -Vt.y / max(Vt.z, 0.08) * depth_uv * layer;
+float cu = u, cv = v, cur = 0.0;
+float dmap = 1.0 - h;
+for (int i = 0; i < steps; i++) {
+    if (cur >= dmap) break;
+    cu += su; cv += sv; cur += layer;
+    dmap = 1.0 - stone_height(cu, cv, scale);
+}
+// 最後の 2 段の間を直線で補間
+float pu = cu - su, pv = cv - sv;
+float after = dmap - cur;
+float before = (1.0 - stone_height(pu, pv, scale)) - (cur - layer);
+float w = clamp(after / (after - before + 1e-5), 0.0, 1.0);
+float hu = lerp(cu, pu, w), hv = lerp(cv, pv, w);
+float hd = lerp(cur, cur - layer, w);
+v@pom = set((hu - 0.5) * size, -hd * depth, (0.5 - hv) * size);
+
+// 1) 正解の形: 点を「1 − 高さ」だけ掘り下げる
+@P.y = -(1.0 - h) * depth;
+v@Cd = lerp({0.42, 0.4, 0.37}, {0.79, 0.76, 0.71}, h);

@@ -1,0 +1,20 @@
+// 頂点の波(旗のはためき)(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面の格子を旗にして、竿の側(x の小さい側)からの距離 u で位相を遅らせ、振れ幅も u とともに大きくして P.z を動かす。
+// @Time を使うので再生すると動く(loop 秒で波が 2 周する)。パラメータは「スペアパラメータを作る」ボタンで出す。
+float width = chf("width");       // 旗の幅(格子の Size の X)
+float height = chf("height");     // 旗の高さ(格子の Size の Y)
+float amp = chf("amp");           // 先端の振れ幅
+float waves = chf("waves");       // 旗の長さに乗る波の数
+float flutter = chf("flutter");   // 先端の細かいはためき
+float loop = max(chf("loop"), 1e-3);
+
+// 格子は原点を中心に置くので、左端を竿(u = 0)にする
+float u = clamp(@P.x / width + 0.5, 0.0, 1.0);
+float v = clamp(@P.y / height + 0.5, 0.0, 1.0);
+float t = @Time / loop * 2.0;
+float phase = 2.0 * PI * (u * waves - t) + v * 0.9;
+float z = amp * pow(u, 1.3) * sin(phase)
+        + flutter * u * sin(2.0 * PI * (u * waves * 3.0 - t * 3.0) + v * 5.0);
+
+f@u = u;
+@P.z += z;

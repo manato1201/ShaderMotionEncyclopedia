@@ -33,22 +33,25 @@ npm run preview
 
 ## 項目の足し方(要点)
 
-1 項目 = 次のファイルの組。詳しくは [`docs/authoring.md`](docs/authoring.md)。
+**1 項目 = 1 フォルダ**。フォルダとファイルを足すだけで自動で登録される(一覧・index・分類ごとの配列などの共有ファイルは編集しない)。詳しくは [`docs/authoring.md`](docs/authoring.md)、P1 の割り振りは [`docs/plans/p1-items.md`](docs/plans/p1-items.md)。
 
 ```
-src/data/items/<分類>.ts        項目のデータ(文章・語彙・数値チップ・作り方)。コードは ?raw で読み込む
-src/demos/<id>.ts               デモ(舞台を組み、update(t, on) を返す)
-src/methods/<id>/three.ts       Three.js の作り方(デモが実際に使う。タブにもこのファイルを載せる)
+src/items/<id>/item.ts          一覧・検索・カードに出す項目(最初に全件を読み込む。短く保つ)
+src/items/<id>/notes.ts         詳細を開いたときだけ読み込む文章と作り方の説明(コードは書かない)
+src/items/<id>/demo.ts          デモ(舞台を組み、update(t, on) を返す。詳細を開いたときだけ読み込む)
+src/items/<id>/three.ts         Three.js の作り方(デモが実際に使う。タブにもこのファイルを載せる)
 shaders/<id>.glsl               GLSL(シェーダー項目はデモが使う。モーション項目は最小の舞台で検証)
 shaders/<id>.hlsl               HLSL(// @verify 行で dxc のプロファイルと入口を書く)
 houdini/<id>/snippet.vex|.py    Houdini のコード(タブに載せる)
 houdini/<id>/build.py           ノードを組んで cook し、確かめる(run(here) を持つ)
 ```
 
-1. 上の 6〜7 ファイルを作る(既存の 4 件を写し台にする)。
-2. `npm run verify:data`(コードの貼り間違い・語彙の打ち間違いをここで止める)。
-3. `npm run verify:render -- --only <id>`・`npm run verify:hlsl`・`npm run verify:houdini`。
-4. `npm run posters`、`npm run dev` で見た目を確かめる。
+作り方のコード(three.ts・GLSL・HLSL・Houdini)は、詳細を開いたときに上の決まった場所から読み込んで載せる(一覧の JS には入らない)。
+
+1. 上のファイルを作る(既存の 4 件を写し台にする)。
+2. `npm run verify:data -- --only=<id>`(語彙の打ち間違い・ファイルの不足をここで止める)。
+3. `npm run verify:render -- --only=<id>`・`npm run verify:hlsl -- --only=<id>`・`npm run verify:houdini -- --only=<id>`。
+4. `npm run posters -- --only=<id>`、`npm run dev` で見た目を確かめる。
 
 ## 見た目(ノードグラフ/DCC のビューポート風)
 
@@ -72,7 +75,7 @@ src/
   main.ts                 入口(枠・ハッシュのルーター・ホーム/一覧・詳細の開閉)
   styles.css              土台のレイアウトと色の札(既定はダーク)
   node.css                見た目(ノードのパネル・ワイヤー・HUD)
-  data/                   型・語彙・分類・項目・検証(validate.ts)
+  data/                   型・語彙・分類・登録(index.ts が items/ を自動で拾う)・ファイルの置き場所(files.ts)・検証(validate.ts)
   kit/                    自作の共通キット
     math.ts               イージング・3 次ベジェ・ばね(解析解)・キーフレーム・固定シードの乱数・ノイズ
     studio.ts             舞台: キーライト(影)・溜まり光・環境光・逆光・床・霧・環境マップ。ShaderMaterial へ同じ光と霧を渡す bind()
@@ -81,8 +84,8 @@ src/
     post.ts               仕上げ: ボケ・ブルーム・露出・トーンマッピング・色調・色収差・選択の輪郭線・周辺減光・グレイン
     theme.ts              舞台の色(背景・床の格子・軸・舞台裏・輪郭線)
     hud.ts / glsl.ts      HUD の数値の書式 / GLSL の 2 段への分割
-  demos/                  デモ(1 件 1 ファイル)
-  methods/<id>/three.ts   Three.js の作り方
+  items/<id>/             1 項目 = 1 フォルダ(item.ts・notes.ts・demo.ts・three.ts)
+  demos/                  デモの約束(types.ts)と遅延読み込み(index.ts)
   viewer/                 ビューア(3 視点・比較・再生・ラボ・舞台裏・破棄)
   ui/                     一覧・詳細・サイドバー・検索・関連サイト・キー・コードの色分け・ワイヤー
   verify/main.ts          verify:render 用のページ(verify.html。本番のビルドには入らない)

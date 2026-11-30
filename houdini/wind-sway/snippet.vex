@@ -1,0 +1,26 @@
+// 風の揺れ(Houdini / Attribute Wrangle・Run Over: Points)
+// 草の線(点ごとに f@y01 = 根元からの高さの割合 0..1、f@hgt = 草の高さ、v@root = 根元の位置)を @Time で揺らす。
+// on(sway_on = 1)は高さの割合の 2 乗で曲げ、位相を 風の向きに沿った位置 − 時間 + 位置のノイズ でずらす。
+// off(sway_on = 0)は全部が同じ位相で、まっすぐ傾く。パラメータは「スペアパラメータを作る」ボタンで出す。
+float strength = chf("strength");
+float wave = chf("wave");          // rad/m
+float jitter = chf("jitter");      // rad
+float omega = 2.0 * PI * chf("gusts") / chf("loop");
+int sway_on = chi("sway_on");
+vector wind = normalize(chv("wind_dir"));   // XZ の向き(y は 0)
+
+float y = f@y01;
+vector root = v@root;
+float gust, lean;
+if (sway_on) {
+    float phase = dot(root, wind) * wave - omega * @Time + noise(root * 2.3) * jitter;
+    gust = 0.5 + 0.5 * sin(phase);
+    lean = strength * (0.25 + 0.75 * gust) * y * y;   // 根元は動かない
+} else {
+    gust = 0.5 + 0.5 * sin(-omega * @Time);
+    lean = strength * (0.25 + 0.75 * gust) * y;
+}
+f@gust = gust;
+f@lean = lean;
+@P = root + set(0.0, y * f@hgt, 0.0) + wind * lean * f@hgt;
+@P.y -= 0.5 * lean * lean * f@hgt * y;              // 曲がった分だけ少し低くする

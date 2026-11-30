@@ -1,0 +1,38 @@
+// 遅れてついてくる(フォロースルー)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は根元から先へ並んだ点(0 番 = 支点)。点 i の位置は、0..i−1 番の節の角度を足し合わせて決める。
+// 節 k の角度 = 始まり + Σ 変化量 · spring(@Time − 時刻 − k·遅れ, f_k, ζ_k)。前のループの残りも足してつなぐ。
+function float spring(float t; float freq; float damping) {
+    if (t <= 0) return 0;
+    float w = 2 * PI * freq;
+    if (damping >= 0.999) return 1 - (1 + w * t) * exp(-w * t);
+    float wd = w * sqrt(1 - damping * damping);
+    float e = exp(-damping * w * t);
+    return 1 - e * (cos(wd * t) + damping * w / wd * sin(wd * t));
+}
+
+// 節 k の角度(度)。moves は (時刻, 変化量) の並び。p = (振動数, 振動数を下げる割合, 減衰比を下げる量, 遅れ)
+function float link_angle(int k; float t; float loop; float start; vector2 moves[]; vector4 p) {
+    float f = p.x * (1 - p.y * k);
+    float z = 1 - p.z * k;
+    float lag = k * p.w;
+    float a = start;
+    foreach (vector2 m; moves) {
+        a += m.y * (spring(t - m.x - lag, f, z) + spring(t + loop - m.x - lag, f, z));
+    }
+    return a;
+}
+
+float loop = chf("loop");
+float start = chf("start");
+vector2 moves[] = array(set(chf("move_a_time"), chf("move_a")), set(chf("move_b_time"), chf("move_b")));
+vector4 sp = set(chf("freq"), chf("freq_drop"), chf("damp_drop"), chf("delay"));
+
+vector pos = point(0, "P", 0);
+for (int k = 0; k < @ptnum; k++) {
+    float a = radians(link_angle(k, @Time, loop, start, moves, sp));
+    float len = k == 0 ? chf("rod_length") : chf("link_length");
+    pos += set(-sin(a), cos(a), 0) * len;
+}
+// この点から先へ伸びる節の角度(最後の点は 1 つ手前の節)
+f@angle = link_angle(min(@ptnum, npoints(0) - 2), @Time, loop, start, moves, sp);
+v@P = pos;

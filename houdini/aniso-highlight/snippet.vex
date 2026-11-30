@@ -1,0 +1,29 @@
+// 異方性の鏡面(Houdini / Attribute Wrangle・Run Over: Points)
+// 磨きの筋の向き(接線)を点の属性 v@tangentu に作り、Kajiya-Kay 型の鏡面 sin(T,H)^p を f@spec に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// aniso = 0 にすると、比べるための丸いハイライト (N·H)^p になる。
+vector cam = chv("cam_pos");                 // カメラの位置(ワールド)
+vector L = normalize(chv("light_dir"));      // 光へ向かう向き
+float p = max(chf("shininess"), 1.0);
+int aniso = chi("aniso");
+
+// 筋の向き: Y 軸まわりの円周の向き(同心円の磨き)。軸の上は仮の向き
+vector T = set(-@P.z, 0.0, @P.x);
+if (length(T) < 1e-6) T = {1, 0, 0};
+T = normalize(T);
+v@tangentu = T;
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+
+float spec;
+if (aniso) {
+    float th = dot(T, H);
+    spec = pow(sqrt(max(1.0 - th * th, 0.0)), p);   // T と H が直交する所ほど 1
+} else {
+    spec = pow(max(dot(N, H), 0.0), p);
+}
+f@spec = spec * smooth(0.0, 0.35, ndl);
+v@Cd = {0.44, 0.46, 0.5} * (0.3 + 0.7 * ndl) + {1.0, 0.89, 0.74} * f@spec;

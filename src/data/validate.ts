@@ -1,33 +1,23 @@
 /* データの検証(verify:data から使う。ブラウザでは読み込まない)。
    エラーには code を付け、失敗フィクスチャが「狙った理由で」落ちることを確かめられるようにする。 */
 import { CATEGORY_BY_ID } from "./categories";
-import type { Item, Method } from "./types";
+import { ITEM_FILES, methodFile } from "./files";
+import type { Item } from "./types";
 import { IMPRESSIONS, OPTIONAL_METHODS, REQUIRED_METHODS, USES } from "./vocab";
 
 export type Issue = { id: string; code: string; message: string };
 
-/** ファイルの裏付け(必須 4 種の検証に使うファイルが実在し、載せたコードと一致するか)を調べるための口 */
+/** ファイルの裏付け(1 項目のフォルダと、必須 4 種の検証に使うファイルが実在するか)を調べるための口 */
 export type Evidence = {
   read(path: string): string | null;
+  /** id → 項目のフォルダ名(src/items/<フォルダ>/) */
+  dirOf(id: string): string | undefined;
 };
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function nonEmpty(s: unknown): s is string {
   return typeof s === "string" && s.trim().length > 0;
-}
-
-/** 必須 4 種それぞれの「検証に使うファイル」。コードはこのファイルを ?raw で読み込んだもの */
-export function evidenceFiles(
-  item: Pick<Item, "id" | "kind"> & { houdiniLang?: Method["lang"] },
-): Record<(typeof REQUIRED_METHODS)[number], string> {
-  return {
-    three: `src/methods/${item.id}/three.ts`,
-    glsl: `shaders/${item.id}.glsl`,
-    hlsl: `shaders/${item.id}.hlsl`,
-    // Houdini のコードは VEX(ラングル)か Python(ノードを組む関数)。どちらも build.py が読み込んで cook する
-    houdini: `houdini/${item.id}/snippet.${item.houdiniLang === "python" ? "py" : "vex"}`,
-  };
 }
 
 export function validateItems(items: readonly Item[], ev?: Evidence): Issue[] {
@@ -93,7 +83,7 @@ export function validateItems(items: readonly Item[], ev?: Evidence): Issue[] {
       for (const k of REQUIRED_METHODS) {
         const mm = m[k];
         if (!mm) { add(id, "method-required", `必須の作り方 ${k} がない`); continue; }
-        if (!nonEmpty(mm.code) && !(Array.isArray(mm.steps) && mm.steps.length > 0)) add(id, "method-empty", `${k} にコードも手順もない`);
+        if (mm.code !== undefined) add(id, "method-code-inline", `必須の作り方 ${k} の code は書かない(決まった場所のファイルを載せる)`);
         if (mm.verified !== true) add(id, "method-unverified", `必須の作り方 ${k} が verified: true でない`);
       }
       for (const k of OPTIONAL_METHODS) {
@@ -102,19 +92,22 @@ export function validateItems(items: readonly Item[], ev?: Evidence): Issue[] {
         if (typeof mm.verified !== "boolean") add(id, "method-verified-flag", `${k} の verified が真偽値でない`);
         if (!nonEmpty(mm.code) && !(Array.isArray(mm.steps) && mm.steps.length > 0)) add(id, "method-empty", `${k} にコードも手順もない`);
       }
-      // 裏付けのファイル: 実在し、載せたコードと一致する
-      if (ev && nonEmpty(it.id) && (it.kind === "shader" || it.kind === "motion")) {
-        const files = evidenceFiles({ id: it.id, kind: it.kind, houdiniLang: m.houdini?.lang });
+      const hl = m.houdini?.lang;
+      if (m.houdini && hl !== "vex" && hl !== "python") {
+        add(id, "houdini-lang", "houdini の lang は vex か python(snippet.vex / snippet.py のどちらを載せるか)");
+      }
+      // 裏付けのファイル: 1 項目のフォルダと、必須 4 種のコードの実在
+      if (ev && nonEmpty(it.id)) {
+        const dir = ev.dirOf(it.id);
+        if (dir !== undefined && dir !== it.id) add(id, "dir-mismatch", `フォルダ src/items/${dir}/ と id が違う(フォルダ名 = id にする)`);
+        for (const file of ITEM_FILES) {
+          if (ev.read(`src/items/${it.id}/${file}`) === null) add(id, "evidence-missing", `src/items/${it.id}/${file} がない`);
+        }
         for (const k of REQUIRED_METHODS) {
-          const body = ev.read(files[k]);
-          if (body === null) { add(id, "evidence-missing", `${k} の検証用ファイル ${files[k]} がない`); continue; }
-          const code = m[k]?.code;
-          if (nonEmpty(code) && code.replace(/\r\n/g, "\n") !== body.replace(/\r\n/g, "\n")) {
-            add(id, "evidence-drift", `${k} のコードが ${files[k]} と一致しない(手で貼らず ?raw で読み込む)`);
-          }
+          const p = methodFile({ id: it.id, methods: m }, k);
+          if (ev.read(p) === null) add(id, "evidence-missing", `${k} のコードのファイル ${p} がない`);
         }
         if (ev.read(`houdini/${it.id}/build.py`) === null) add(id, "evidence-missing", `houdini/${it.id}/build.py がない`);
-        if (ev.read(`src/demos/${it.id}.ts`) === null) add(id, "evidence-missing", `デモ src/demos/${it.id}.ts がない`);
       }
     }
 

@@ -1,0 +1,16 @@
+// トゥーンの段階陰影(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の法線 N と光の向きから N·L を出し、steps 段に丸めた値を f@toon に、その明るさの色を Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+vector L = normalize(chv("light_dir"));      // 光へ向かう向き
+float steps = max(rint(chf("steps")), 2.0);  // 段の数
+float soft = chf("edge_soft");               // 境目のぼかし幅(N·L の幅)
+
+float ndl = max(dot(normalize(v@N), L), 0.0);
+float x = ndl * steps;
+float w = clamp(soft * steps, 1e-4, 1.0);
+float level = floor(x) + smooth(1.0 - w, 1.0, frac(x));   // 境目の手前だけなめらかに次の段へ
+level = min(level, steps - 1.0);
+
+f@ndl = ndl;
+f@toon = level / (steps - 1.0);
+v@Cd = lerp({0.22, 0.2, 0.23}, {0.89, 0.87, 0.84}, f@toon);   // 影の段 → 光の段

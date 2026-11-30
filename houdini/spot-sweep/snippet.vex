@@ -1,0 +1,28 @@
+// スポットの走査(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。スポットの的を「移る → 留まる」の区分の式で @Time から決め、各点の明るさ f@light と Cd を出す。
+// 的は X 方向に並んだ stops 個の台座を 0 → 最後 → 0 と往復する。
+int n = chi("stops");
+float spacing = chf("spacing");
+float stp = chf("step");
+float mv = chf("move");
+vector spot = chv("spot_pos");
+
+// 0,1,..,n-1,n-2,..,1 の順に巡る
+int cycle = 2 * n - 2;
+float t = @Time % (cycle * stp);
+int i = int(floor(t / stp));
+int a = (i - 1 + cycle) % cycle, b = i % cycle;
+int ia = a < n ? a : cycle - a;
+int ib = b < n ? b : cycle - b;
+float u = smooth(0, mv, t - i * stp);
+float x = lerp(ia, ib, u) * spacing - (n - 1) * spacing * 0.5;
+vector target = set(x, 0, 0);
+
+vector dir = normalize(target - spot);
+vector toP = normalize(v@P - spot);
+float cone = smooth(cos(radians(chf("outer"))), cos(radians(chf("inner"))), dot(toP, dir));
+float ndl = max(dot({0, 1, 0}, -toP), 0);   // 床の法線
+f@cone = cone;
+f@light = chf("ambient") + cone * ndl;
+i@lit_stop = ib;
+v@Cd = set(1, 0.9, 0.75) * f@light;

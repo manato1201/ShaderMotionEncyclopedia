@@ -48,7 +48,4 @@ export async function launch(extraArgs = []) {
   });
 }
 
-export function argValue(name) {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
+export { argValue, onlyIds } from "./args.mjs";

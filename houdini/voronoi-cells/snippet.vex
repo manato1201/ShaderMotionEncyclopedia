@@ -1,0 +1,41 @@
+// ボロノイ(Houdini / Attribute Wrangle・Run Over: Points)
+// 組み込みのボロノイの関数を使わず、GLSL と同じ自作の格子探索で F1・F2 を出す。
+// 周りの 3×3×3 マスの特徴点との距離を調べ、近い順に 2 つを f@f1・f@f2 に、境目の強さを f@edge に入れる。
+// パラメータは「スペアパラメータを作る」ボタンで出す。phase にキーを打つ(0 → 2π)と細胞がうごめく。
+
+// GLSL の hash33 と同じ式(0..1 の 3 つの乱数)
+vector hash33(vector p) {
+    vector q = set(dot(p, {127.1, 311.7, 74.7}), dot(p, {269.5, 183.3, 246.1}), dot(p, {113.5, 271.9, 124.6}));
+    return set(frac(sin(q.x) * 43758.5453123), frac(sin(q.y) * 43758.5453123), frac(sin(q.z) * 43758.5453123));
+}
+
+float scale = chf("scale");
+float jitter = chf("jitter");
+float phase = chf("phase");
+float w = max(chf("edge_width"), 1e-4);
+
+vector x = v@P * scale;
+vector n = floor(x);
+vector f = x - n;
+float f1 = 8.0;
+float f2 = 8.0;
+vector nearest = n;
+for (int k = -1; k <= 1; k++) {
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vector g = set(i, j, k);
+            vector h = hash33(n + g);
+            vector feat = 0.5 + 0.5 * jitter * set(sin(phase + 2.0 * PI * h.x), sin(phase + 2.0 * PI * h.y), sin(phase + 2.0 * PI * h.z));
+            vector r = g + feat - f;
+            float d = dot(r, r);
+            if (d < f1) { f2 = f1; f1 = d; nearest = n + g; }
+            else if (d < f2) { f2 = d; }
+        }
+    }
+}
+f@f1 = sqrt(f1);
+f@f2 = sqrt(f2);
+f@edge = 1.0 - smooth(0.0, w, f@f2 - f@f1);   // 境目ほど 1
+v@cell = nearest;                               // いちばん近い特徴点のマス
+float tone = hash33(nearest + 7.0).x;
+v@Cd = lerp(lerp({0.89, 0.87, 0.84}, {0.55, 0.58, 0.61}, tone), {0.25, 0.85, 0.78}, f@edge);

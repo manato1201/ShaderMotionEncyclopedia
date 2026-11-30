@@ -1,0 +1,18 @@
+// 放射状のぼかし(Houdini / Attribute Wrangle・Run Over: Points)
+// 1 番目の入力にも同じ格子(色 Cd を持つ板)をつなぎ、その面の色を「中心へ向かう向き」に沿って samples 点読んで平均する。
+// 面の上の色は xyzdist() で一番近い面と面の中の位置を求め、primuv() で補間して読む(テクスチャを読むのと同じ)。
+// パラメータ center・strength・samples は「スペアパラメータを作る」ボタンで出す。
+vector center = chv("center");
+float strength = chf("strength");
+int n = max(chi("samples"), 2);
+vector to_center = center - @P;
+vector sum = 0;
+for (int i = 0; i < n; i++) {
+    float k = float(i) / (n - 1);
+    vector pos = @P + to_center * strength * k;
+    int prim;
+    vector uv;
+    xyzdist(1, pos, prim, uv);
+    sum += primuv(1, "Cd", prim, uv);
+}
+v@Cd = sum / n;

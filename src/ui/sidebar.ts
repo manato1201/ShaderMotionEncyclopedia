@@ -1,6 +1,6 @@
 /* 分類のサイドバー(件数つき)。ホーム・すべて・お気に入りと、種類ごとの分類。件数 0 の分類は「準備中」として薄く出す。 */
 import { CATEGORIES } from "../data/categories";
-import type { CategoryId, Item, Kind } from "../data/types";
+import type { CategoryId, ItemMeta, Kind } from "../data/types";
 import { KINDS } from "../data/vocab";
 import { clear, el, icon } from "./dom";
 
@@ -26,7 +26,7 @@ function link(href: string, label: string, count: number | null, current: boolea
   return li;
 }
 
-export function renderSidebar(nav: HTMLElement, items: Item[], favCount: number, route: Route): void {
+export function renderSidebar(nav: HTMLElement, items: ItemMeta[], favCount: number, route: Route): void {
   clear(nav);
   const top = el("ul", "nav-list");
   top.append(

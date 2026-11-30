@@ -78,7 +78,7 @@ export function createLab(v: Viewer, itemId: string): { root: HTMLElement; sync(
     const col = el("div", "lab-col");
     col.append(el("p", "lab-group mono", g.label));
     for (const s of LAB_SPECS.filter((x) => x.group === g.id)) {
-      const r = slider(s.label, s.min, s.max, s.step, () => v.lab[s.key], (x) => v.setLab({ [s.key]: x } as Partial<LabState>), s.def, s.format);
+      const r = slider(s.label, s.min, s.max, s.step, () => v.lab[s.key], (x) => v.setLab({ [s.key]: x } as Partial<LabState>), v.labBase[s.key], s.format);
       rows.push(r);
       col.append(r.row);
     }

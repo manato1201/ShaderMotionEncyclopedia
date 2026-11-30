@@ -1,0 +1,15 @@
+// 回り込む光(ラップ照明)(Houdini / Attribute Wrangle・Run Over: Points)
+// ふつうの拡散 f@lambert と、影の側へ回り込む f@wrap = max((N·L + w) / (1 + w), 0) を点ごとに出し、
+// 回り込んだ分(f@extra)にだけ暖かい色を混ぜて Cd に入れる。前に Normal SOP で点の法線 N を作っておく。
+vector L = normalize(chv("light_dir"));   // 光へ向かう向き
+float w = max(chf("wrap"), 0.0);          // 回り込みの量
+float scatter = chf("scatter");           // 回り込んだ分に色味を混ぜる割合
+
+float ndl = dot(normalize(v@N), L);
+f@lambert = max(ndl, 0.0);
+f@wrap = max((ndl + w) / (1.0 + w), 0.0);
+f@extra = f@wrap - f@lambert;
+
+vector base = {0.92, 0.9, 0.87};
+vector tint = lerp({1, 1, 1}, {1.0, 0.69, 0.34}, scatter);
+v@Cd = base * f@lambert + base * tint * f@extra;

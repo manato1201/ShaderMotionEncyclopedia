@@ -1,0 +1,19 @@
+// 葉序のらせん(Houdini / Attribute Wrangle・Run Over: Detail)
+// 今の個数 N を @Time から決め、i 番目の粒を角度 i·φ・半径 c·√(N − i) に置く(XZ 平面)。
+// 新しい粒ほど中心にあり、pscale が 0 から育つ。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float grow = chf("grow_time");
+int maxn = chi("max_count");
+float c = chf("spacing");
+float phi = radians(chf("angle"));   // 137.5077640 なら黄金角
+
+float u = clamp((@Time % loop) / grow, 0, 1);
+float count = maxn * (0.5 - 0.5 * cos(PI * u));
+for (int i = 0; i < int(ceil(count)); i++) {
+    float m = count - i;                 // 中心から数えた順位
+    float r = c * sqrt(m);
+    float a = i * phi;
+    int pt = addpoint(0, set(r * cos(a), 0, r * sin(a)));
+    setpointattrib(0, "rank", pt, m);
+    setpointattrib(0, "pscale", pt, min(1, m) * (0.6 + 0.4 * min(1, m / 60)) * chf("size"));
+}

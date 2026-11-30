@@ -17,10 +17,10 @@ const ok = (over: Partial<Item> & { id: string }): Item => ({
   caution: "注意",
   tips: ["一つ目", "二つ目"],
   methods: {
-    three: { code: "x", verified: true },
-    glsl: { code: "x", verified: true },
-    hlsl: { code: "x", verified: true },
-    houdini: { code: "x", verified: true },
+    three: { verified: true },
+    glsl: { verified: true },
+    hlsl: { verified: true },
+    houdini: { lang: "vex", verified: true },
   },
   ...over,
 });
@@ -36,14 +36,22 @@ export const FIXTURE: { item: Item; expect: string }[] = [
   { expect: "loop", item: ok({ id: "loop-x", order: 8, loop: 0 }) },
   { expect: "tips", item: ok({ id: "tips-x", order: 9, tips: ["一つだけ"] }) },
   { expect: "method-required", item: ok({ id: "meth-x", order: 10, methods: {
-    three: { code: "x", verified: true }, glsl: { code: "x", verified: true }, hlsl: { code: "x", verified: true },
+    three: { verified: true }, glsl: { verified: true }, hlsl: { verified: true },
   } as unknown as Item["methods"] }) },
   { expect: "method-unverified", item: ok({ id: "unver-x", order: 11, methods: {
-    three: { code: "x", verified: true }, glsl: { code: "x", verified: true },
-    hlsl: { code: "x", verified: false }, houdini: { code: "x", verified: true },
+    three: { verified: true }, glsl: { verified: true },
+    hlsl: { verified: false }, houdini: { lang: "vex", verified: true },
   } }) },
   { expect: "related-missing", item: ok({ id: "rel-x", order: 12, related: ["no-such-item"] }) },
   { expect: "text-missing", item: ok({ id: "text-x", order: 13, caution: "  " }) },
   { expect: "order-duplicate", item: ok({ id: "order-x", order: 1 }) },
+  { expect: "method-code-inline", item: ok({ id: "inline-x", order: 15, methods: {
+    three: { code: "貼ったコード", verified: true }, glsl: { verified: true },
+    hlsl: { verified: true }, houdini: { lang: "vex", verified: true },
+  } }) },
+  { expect: "houdini-lang", item: ok({ id: "hlang-x", order: 16, methods: {
+    three: { verified: true }, glsl: { verified: true },
+    hlsl: { verified: true }, houdini: { lang: "glsl", verified: true },
+  } }) },
   { expect: "compare", item: ok({ id: "cmp-x", order: 14, compare: { off: "", on: "あり" } }) },
 ];

@@ -1,0 +1,10 @@
+// 網点・ディザ(Houdini / Attribute Wrangle・Run Over: Points。ZX 面の Grid につなぐ)
+// 格子の点を画面の画素と見なし、点の明るさ f@lum(0..1)を 4×4 の Bayer 行列のしきい値と比べて白黒にする。
+// 前の段で f@lum を作っておく(確かめでは横に明るさが段々に上がる帯)。パラメータ levels は「スペアパラメータを作る」ボタンで出す。
+float bayer[] = array(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+int ix = i@ix, iy = i@iy;                     // 画素の番号(前の段で作る)
+int idx = (ix % 4) + (iy % 4) * 4;
+float threshold = (bayer[idx] + 0.5) / 16.0;
+float n = max(chf("levels") - 1.0, 1.0);
+f@dither = clamp(floor(f@lum * n + threshold) / n, 0.0, 1.0);
+v@Cd = set(f@dither, f@dither, f@dither);

@@ -3,7 +3,7 @@ import "./styles.css";
 import "./node.css";
 import { CATEGORY_BY_ID } from "./data/categories";
 import { ITEM_BY_ID, ITEMS } from "./data";
-import type { Item } from "./data/types";
+import type { ItemMeta } from "./data/types";
 import { KINDS } from "./data/vocab";
 import { Detail, hasWebGL2 } from "./ui/detail";
 import { $, clear, el, icon, prefersReducedMotion } from "./ui/dom";
@@ -16,8 +16,8 @@ import { applyTheme, favorites, savedTheme } from "./ui/store";
 import type { Viewer } from "./viewer/Viewer";
 import { mountWires } from "./ui/wires";
 
-/** 「まずはここから」(P0 は見本 4 件) */
-const START_HERE = ["dissolve", "dolly-zoom", "fresnel-rim", "pendulum-wave"];
+/** 「まずはここから」(シェーダーとモーションを交互に 8 件) */
+const START_HERE = ["dissolve", "dolly-zoom", "toon-ramp", "spring-settle", "fresnel-rim", "parallax-layers", "edge-outline", "pendulum-wave"];
 const HERO_ID = "dissolve";
 
 const state = { route: { name: "home" } as Route, filters: emptyFilters(), lastListHash: "#/" };
@@ -53,7 +53,7 @@ function parse(hash: string): { route: Route } | { item: string } {
 }
 
 /** 今の一覧(前後の項目の順番にも使う) */
-function currentList(): Item[] {
+function currentList(): ItemMeta[] {
   const r = state.route;
   let base = ITEMS;
   if (r.name === "fav") base = ITEMS.filter((i) => favorites.has(i.id));
@@ -106,9 +106,9 @@ function renderHome(): void {
   const start = el("section", "block panel");
   start.dataset.node = "start";
   start.dataset.title = "START · まずはここから";
-  start.append(el("h2", "block-title", "まずはここから"), el("p", "block-lead", "見本の 4 件。シェーダー 2 件とモーション 2 件で、詳細画面の使い方がひと通り分かります。"));
+  start.append(el("h2", "block-title", "まずはここから"), el("p", "block-lead", "最初に見る 8 件。シェーダー 4 件とモーション 4 件で、詳細画面の使い方と図鑑の幅がひと通り分かります。"));
   const g = el("ol", "cards cards--start");
-  START_HERE.map((id) => ITEM_BY_ID.get(id)).filter((x): x is Item => !!x).forEach((it, i) => {
+  START_HERE.map((id) => ITEM_BY_ID.get(id)).filter((x): x is ItemMeta => !!x).forEach((it, i) => {
     const li = el("li", "start-item");
     li.append(el("span", "start-n mono", String(i + 1).padStart(2, "0")), card(it));
     g.append(li);
@@ -119,7 +119,7 @@ function renderHome(): void {
   const cats = el("section", "block panel");
   cats.dataset.node = "index";
   cats.dataset.title = "INDEX · 分類";
-  cats.append(el("h2", "block-title", "分類"), el("p", "block-lead", "シェーダー 7 分類・3D モーション 7 分類。件数は P1 で増えていきます。"));
+  cats.append(el("h2", "block-title", "分類"), el("p", "block-lead", "シェーダー 7 分類・3D モーション 7 分類。"));
   cats.append(categoryOverview(ITEMS));
   wrap.append(cats);
   main.append(wrap);

@@ -1,0 +1,19 @@
+// トライプラナー(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の法線 N から 3 方向の重み v@tri_w = |N|^sharp / 合計 を作り、
+// 位置を YZ・XZ・XY に投影した 3 つの模様(ここでは noise の濃淡)をその重みで混ぜて Cd に入れる。
+// 前に Normal SOP で点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+float sharp = max(chf("sharp"), 1.0);
+float scale = chf("scale");
+
+vector n = abs(normalize(v@N));
+vector w = set(pow(n.x, sharp), pow(n.y, sharp), pow(n.z, sharp));
+w /= (w.x + w.y + w.z);
+v@tri_w = w;
+
+// 投影した 2D の座標で同じ模様を引く(z を 0 にして 2D の noise として使う)
+vector p = v@P * scale;
+float tx = noise(set(p.z, p.y, 0.0));   // X 向きの面: YZ 平面
+float ty = noise(set(p.x, p.z, 0.0));   // Y 向きの面: XZ 平面
+float tz = noise(set(p.x, p.y, 0.0));   // Z 向きの面: XY 平面
+f@rock = tx * w.x + ty * w.y + tz * w.z;
+v@Cd = lerp({0.29, 0.3, 0.31}, {0.73, 0.7, 0.66}, smooth(0.25, 0.8, f@rock));

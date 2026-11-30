@@ -1,0 +1,16 @@
+// 枠をくぐって別の場所へ(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 つの場所の点(i@world: 0 = 枠の面より手前の A、1 = 奥の B)。カメラの位置 cam(Camera の t をチャンネル参照)から見て、
+// その点の場所が見えるなら i@visible = 1。後ろの Blast で visible が 0 の点を消すと、カメラから見える物だけが残る。
+vector cam = chv("cam");
+vector rect = chv("portal_rect");     // 開口の中心 x・半幅・高さ
+float pzp = chf("portal_z");          // 枠の面の z
+int on = chi("portal_on");
+
+int viewW = cam.z >= pzp ? 0 : 1;
+int vis = viewW;
+float cz = cam.z - pzp, pz = v@P.z - pzp;
+if (on && cz * pz < 0) {
+    vector x = cam + (v@P - cam) * (cz / (cz - pz));
+    if (abs(x.x - rect.x) < rect.y && x.y > 0 && x.y < rect.z) vis = 1 - viewW;
+}
+i@visible = vis == i@world;

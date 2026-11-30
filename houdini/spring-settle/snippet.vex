@@ -1,0 +1,19 @@
+// ばねで止まる(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は X 方向に並んだ点(Line SOP)。点ごとに減衰比 ζ を変え、減衰ばねの段階応答で高さを決める。
+// 解析解なので @Time だけで決まり、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で箱や球を置く。
+float freq = chf("freq");            // 固有振動数 [Hz]
+float rest = chf("rest");            // 止まる位置の高さ
+float height = chf("height");        // 落とし始める高さの差
+float start = chf("start");          // 落ち始める時刻(秒)
+float zeta = chf("damping_min") + chf("damping_step") * @ptnum;
+
+float t = @Time - start;
+float s = 0;
+if (t > 0) {
+    float w = 2 * PI * freq;
+    float wd = w * sqrt(1 - zeta * zeta);
+    s = 1 - exp(-zeta * w * t) * (cos(wd * t) + (zeta * w / wd) * sin(wd * t));
+}
+f@damping = zeta;
+f@settle = s;
+v@P.y = rest + height * (1 - s);

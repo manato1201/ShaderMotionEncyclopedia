@@ -1,0 +1,17 @@
+// 日の弧と影の回り(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は影を落とす物の点(柱の先端など)。@Time から太陽の向き d を求め、点を光の向きに沿って床(y = 0)へ押しつぶす。
+// 押しつぶした点が影の先端。影の長さ(根元からの水平の距離)は 高さ / tan(仰角)。
+float loop = chf("loop");
+float tilt = radians(chf("tilt"));
+float phi = radians(lerp(chf("phi_from"), chf("phi_to"), (@Time % loop) / loop));
+vector d = set(cos(phi), sin(phi) * cos(tilt), -sin(phi) * sin(tilt));
+
+v@sun = d;
+f@elevation = degrees(asin(d.y));
+if (d.y > 0) {
+    vector base = set(v@P.x, 0, v@P.z);
+    v@P -= d * (v@P.y / d.y);          // 床への投影 = 影の先端
+    f@shadow_len = length(v@P - base);
+} else {
+    f@shadow_len = -1;                 // 夜(影なし)
+}

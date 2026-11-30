@@ -8,8 +8,15 @@ import traceback
 import hou
 
 root = sys.argv[1]
+only = set(sys.argv[2].split(",")) if len(sys.argv) > 2 and sys.argv[2] else None
 dirs = sorted(d for d in os.listdir(root) if os.path.isfile(os.path.join(root, d, "build.py")))
 failed = 0
+if only is not None:
+    missing = sorted(only - set(dirs))
+    for d in missing:
+        print(f"  x {d}: houdini/{d}/build.py がない")
+    failed += len(missing)
+    dirs = [d for d in dirs if d in only]
 
 # 検出の仕組み: わざと壊した VEX が cook で失敗すること
 hou.hipFile.clear(suppress_save_prompt=True)

@@ -1,14 +1,19 @@
 // verify:data — データの検証。
 // 1) 先に失敗フィクスチャ(scripts/fixtures/bad-items.ts)を検証し、各項目が狙ったエラーで落ちることを確かめる。
-// 2) 本物のデータ(src/data/index.ts)を検証する。必須 4 種の検証用ファイルの実在とコードの一致も見る。
-// TS と ?raw の読み込みは Vite の ssrLoadModule に任せる(追加の依存なし)。
-import { readFileSync, existsSync } from "node:fs";
+// 2) 本物のデータ(src/items/<id>/item.ts + notes.ts)を全件まとめて検証する。
+//    1 項目のフォルダのファイル・必須 4 種のコードのファイル・Houdini の build.py の実在も見る。
+//    src/items/ のフォルダのうち item.ts がない(=登録されない)ものも知らせる。
+// --only=a,b : 指定した id の問題だけを出す(id の重複・関連先の有無は全件を見て判断する)。
+// TS の読み込みは Vite の ssrLoadModule に任せる(追加の依存なし)。
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { onlyIds } from "./lib/args.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const onlyFixture = process.argv.includes("--fixture-only");
+const only = onlyIds();
 
 const server = await createServer({
   root,
@@ -38,21 +43,43 @@ try {
 
   // ---- 2) 本物のデータ ----
   if (!onlyFixture) {
-    const { ITEMS } = await server.ssrLoadModule("/src/data/index.ts");
+    const { ITEMS, ITEM_DIRS, loadItem } = await server.ssrLoadModule("/src/data/index.ts");
+    const items = [];
+    const issues = [];
+    for (const m of ITEMS) {
+      try { items.push(await loadItem(m.id)); }
+      catch (e) { issues.push({ id: m.id, code: "notes-missing", message: String(e.message ?? e) }); }
+    }
     const ev = {
       read(p) {
         const abs = resolve(root, p);
         return existsSync(abs) ? readFileSync(abs, "utf8") : null;
       },
+      dirOf: (id) => ITEM_DIRS[id],
     };
-    const issues = validateItems(ITEMS, ev);
-    if (issues.length) {
+    issues.push(...validateItems(items, ev));
+    // item.ts のないフォルダ(登録されない)
+    const itemsDir = resolve(root, "src/items");
+    for (const d of existsSync(itemsDir) ? readdirSync(itemsDir) : []) {
+      if (!statSync(resolve(itemsDir, d)).isDirectory()) continue;
+      if (!existsSync(resolve(itemsDir, d, "item.ts"))) issues.push({ id: d, code: "item-missing", message: `src/items/${d}/item.ts がない(登録されない)` });
+    }
+    if (only) {
+      const unknown = [...only].filter((id) => !ITEMS.some((m) => m.id === id));
+      for (const id of unknown) issues.push({ id, code: "only-unknown", message: `--only の ${id} は登録されていない(src/items/${id}/item.ts を確かめる)` });
+    }
+    const shown = only ? issues.filter((i) => only.has(i.id)) : issues;
+    const target = only ? ITEMS.filter((m) => only.has(m.id)) : ITEMS;
+    if (shown.length) {
       failed = true;
-      for (const i of issues) console.error(`  ✗ ${i.id} [${i.code}] ${i.message}`);
-      console.error(`data: ${ITEMS.length} 件中 ${issues.length} 件の問題`);
+      for (const i of shown) console.error(`  ✗ ${i.id} [${i.code}] ${i.message}`);
+      console.error(`data: ${target.length} 件中 ${shown.length} 件の問題`);
     } else {
-      const shader = ITEMS.filter((i) => i.kind === "shader").length;
-      console.log(`data: ${ITEMS.length} 件 OK(シェーダー ${shader}・モーション ${ITEMS.length - shader})。必須 4 種の検証用ファイルとコードの一致も OK`);
+      const shader = target.filter((i) => i.kind === "shader").length;
+      console.log(
+        `data: ${target.length} 件 OK(シェーダー ${shader}・モーション ${target.length - shader}${only ? `・全 ${ITEMS.length} 件のうち --only の分` : ""})。` +
+          "1 項目のフォルダ・必須 4 種のコードのファイルもそろっている",
+      );
     }
     if (ITEMS.length === 0) { failed = true; console.error("data: 項目が 0 件"); }
   }

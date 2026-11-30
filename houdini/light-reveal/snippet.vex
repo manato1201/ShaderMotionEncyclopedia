@@ -1,0 +1,19 @@
+// 暗転から明かりがつく(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は法線 N のある形(球など)。環境光・キー・逆光の項をそれぞれ別の時刻で 0 → 1 に上げ、f@ambient・f@key・f@rim と Cd に書く。
+// 視線の向きは cam(カメラの位置)から。@Time だけで決まる。
+float fade = 1 - smooth(chf("out_from"), chf("out_to"), @Time);
+float a = smooth(chf("ambient_from"), chf("ambient_to"), @Time) * fade;
+float k = smooth(chf("key_from"), chf("key_to"), @Time) * fade;
+float r = smooth(chf("rim_from"), chf("rim_to"), @Time) * fade;
+
+vector n = normalize(v@N);
+vector v = normalize(chv("cam") - v@P);
+vector rd = normalize(chv("rim_dir"));
+float amb = lerp(0.2, 1.0, n.y * 0.5 + 0.5);
+float key = max(dot(n, normalize(chv("key_dir"))), 0);
+float rim = pow(1 - max(dot(n, v), 0), 3) * max(dot(-v, rd), 0) * max(dot(n, rd) + 0.4, 0);
+
+f@ambient = amb * a;
+f@key = key * k;
+f@rim = rim * r;
+v@Cd = set(0.86, 0.83, 0.78) * (0.25 * f@ambient + f@key) + set(0.75, 0.9, 1.0) * 1.5 * f@rim;

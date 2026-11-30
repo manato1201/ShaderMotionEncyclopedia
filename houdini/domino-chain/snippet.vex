@@ -1,0 +1,25 @@
+// ドミノの連鎖(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は +Z 方向に並んだ支点の点(前の下の辺)。点ごとに倒れる角度 f@angle を閉じた式で決め、p@orient(+X まわりの回転)にする。
+//   θ = 90°·(τ / fall)²、ただし次の板の角度 φ から決まる φ + asin((spacing·cosφ − thick) / height) を超えない。
+// 角度は最後の点から自分の点まで順に決める。後ろの Copy to Points で、支点が原点の板を置く。
+function float rest_angle(float phi; float spacing; float thick; float height) {
+    return phi + asin(clamp((spacing * cos(phi) - thick) / height, -1, 1));
+}
+
+float fall = chf("fall");
+float start = chf("start");
+float h = chf("height"), th = chf("thick"), sp = chf("spacing");
+int sequential = chi("sequential");
+float delay = sequential ? fall * sqrt(rest_angle(0, sp, th, h) / (PI / 2)) : 0;
+
+float next = PI / 2;
+float a = 0;
+for (int j = npoints(0) - 1; j >= @ptnum; j--) {
+    float tau = clamp(@Time - start - j * delay, 0, fall);
+    float free = PI / 2 * pow(tau / fall, 2);
+    float limit = j == npoints(0) - 1 ? PI / 2 : rest_angle(next, sp, th, h);
+    a = min(free, limit);
+    next = a;
+}
+f@angle = a;
+p@orient = quaternion(a, {1, 0, 0});

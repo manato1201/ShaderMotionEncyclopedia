@@ -1,0 +1,24 @@
+// アイリス(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は画面を表す点の格子(Grid SOP を XY・0..1 に置く。P.xy = 画面の位置)。
+// 主役の位置を toNDC でカメラの画面へ写し、そこを中心にした円の内外を mask(1 = 見える、0 = 塗りつぶす)にする。
+// 半径 = 開き具合 open × 中心から最も遠い画面の角までの距離。open は @Time から決める(閉じる → 開く)。
+string cam = chs("camera");
+vector c = toNDC(cam, chv("subject"));                       // 0..1 の画面の位置
+float aspect = ch(cam + "/resx") / ch(cam + "/resy");        // 横 / 縦(真円にするため)
+vector k = set(aspect, 1, 0);
+
+float x = @Time % chf("loop");
+float open = 1;
+if (x >= 2.0 && x < 3.7) open = 1 - smooth(0, 1, (x - 2.0) / 1.4);
+else if (x >= 3.7 && x < 5.1) open = smooth(0, 1, (x - 3.7) / 1.4);
+
+vector corners[] = array({0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0});
+float far = 0;
+foreach (vector corner; corners)
+    far = max(far, length((corner - set(c.x, c.y, 0)) * k));
+float r = open * far;
+float d = length((set(v@P.x, v@P.y, 0) - set(c.x, c.y, 0)) * k);
+
+f@open = open;
+f@mask = d <= r ? 1 : 0;
+v@Cd = lerp(chv("ink"), {1, 1, 1}, f@mask);

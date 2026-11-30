@@ -2,6 +2,7 @@
    update は「時間 t と比較の状態 on だけ」で絵を決める(乱数は固定シード)。カメラは位置・画角と S.target を決めるだけ。
    向き(lookAt)・ラボの補正・描画はビューアが行う。ループ秒数は項目のデータ(Item.loop)が持つ。 */
 import type * as THREE from "three";
+import type { LabState } from "../viewer/lab-spec";
 import type { Hud } from "../kit/hud";
 import type { Materials } from "../kit/materials";
 import type { Props } from "../kit/props";
@@ -39,6 +40,8 @@ export type DemoInstance = {
   update(t: number, on: boolean): void;
   hud?(t: number, on: boolean): Hud;
   uniforms?: LabUniform[];
+  /** この項目だけのラボの初期値(例: 細かい点の絵で色収差のにじみを避ける { ca: 0 })。リセットもこの値へ戻る */
+  lab?: Partial<LabState>;
   /** 主役の物(DCC の選択のように輪郭線で縁取る)。見た目だけで、絵の中身・動きは変えない */
   select?: THREE.Object3D[];
   /** 舞台裏ビューの初期位置(なければ自動) */

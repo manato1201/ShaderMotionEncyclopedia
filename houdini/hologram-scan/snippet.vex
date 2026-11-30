@@ -1,0 +1,22 @@
+// ホログラム(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーの 3 つの項を点ごとに出して属性に入れる: f@lines(高さの縞)・f@fresnel(輪郭の光)・f@sweep(走査の帯)。
+// 足した光の量 f@glow を Cd と Alpha に入れる。ビューポートでは画素ごとの縞は出ないので、点の色で項の値を確かめる用途。
+// 前に Normal SOP で点の法線 N を作っておく。@Time を使うので再生すると縞と帯が動く。
+vector cam = chv("cam_pos");
+float density = chf("line_density");       // 1 単位の高さあたりの縞の本数
+float power = max(chf("fresnel_power"), 0.01);
+float loop = max(chf("loop"), 1e-3);
+float y0 = chf("height_min");              // 走査の帯が通る高さの範囲
+float y1 = chf("height_max");
+
+float t = @Time / loop;
+float s = 0.5 + 0.5 * sin(2.0 * PI * (@P.y * density - t * 6.0));
+f@lines = smooth(0.35, 0.75, s);
+vector V = normalize(cam - @P);
+f@fresnel = pow(1.0 - abs(dot(normalize(v@N), V)), power);
+float yscan = lerp(y0, y1, frac(t * 2.0));
+f@sweep = exp(-pow((@P.y - yscan) / 0.05, 2.0));
+
+f@glow = 0.12 + 0.45 * f@lines + 1.3 * f@fresnel + 1.6 * f@sweep;
+v@Cd = {0.6, 0.55, 1.0} * f@glow;
+f@Alpha = clamp(f@glow, 0.0, 1.0);

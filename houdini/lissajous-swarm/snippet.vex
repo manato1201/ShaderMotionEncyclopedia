@@ -1,0 +1,21 @@
+// リサージュの群れ(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は群れの数だけの点。点ごとに固定シードで周波数の組(整数)と位相を選び、x・y・z を別々の sin で動かす。
+// 周波数はループ 1 周あたりの整数回なので、loop 秒でぴったり元に戻る。速度 v も同じ式の微分で出す。
+float loop = chf("loop");
+float seed = chf("seed");
+vector amp = chv("amp");
+vector center = chv("center");
+
+vector f = set(1 + floor(rand(@ptnum + seed) * 3),
+               2 + floor(rand(@ptnum + seed + 0.31) * 3),
+               1 + floor(rand(@ptnum + seed + 0.67) * 2));
+vector ph = 2 * PI * set(rand(@ptnum + seed + 1.13), rand(@ptnum + seed + 1.57), rand(@ptnum + seed + 1.91));
+float w = 2 * PI / loop;
+vector a = f * w * @Time + ph;
+
+v@freq = f;
+v@P = center + amp * set(sin(a.x), sin(a.y), sin(a.z));
+v@v = amp * f * w * set(cos(a.x), cos(a.y), cos(a.z));
+// 進む向きへ箱を向ける(Copy to Points が N と up を使う)
+v@N = normalize(v@v);
+v@up = {0, 1, 0};

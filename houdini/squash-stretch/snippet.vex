@@ -1,0 +1,25 @@
+// つぶれと伸び(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は原点に置いた球(Sphere SOP の polymesh)。@Time から中心の高さと縦の倍率 sy を決め、
+// 点を (1/√sy, sy, 1/√sy) 倍してから中心へ動かす。sx · sy · sz = 1 なので体積は変わらない。
+float radius = chf("radius");
+float height = chf("height");
+float air = chf("air");              // 空中の時間(秒)
+float contact = chf("contact");      // 接地の時間(秒)
+float k = chf("stretch");            // 伸びの強さ
+float q = chf("squash");             // つぶれの深さ
+
+float x = @Time % (air + contact);
+float y, sy;
+if (x < air) {
+    float u = x / air;
+    y = radius + height * 4 * u * (1 - u);
+    float ramp = smooth(0, 0.1, u) * (1 - smooth(0.9, 1, u));
+    sy = 1 + k * abs(1 - 2 * u) * ramp;
+} else {
+    float w = (x - air) / contact;
+    sy = 1 - q * sin(PI * w);
+    y = radius * sy;                 // 底は地面に付けたまま
+}
+vector s = set(1 / sqrt(sy), sy, 1 / sqrt(sy));
+v@P = v@P * s + set(0, y, 0);
+f@sy = sy;

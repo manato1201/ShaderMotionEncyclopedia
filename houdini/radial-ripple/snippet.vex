@@ -1,0 +1,15 @@
+// 中心から広がる波紋(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床に並べた点(Grid SOP)。中心からの距離 r で遅らせて減衰させた高さ h を求め、
+// 角柱の縦の倍率 scale に入れる。後ろの Copy to Points が scale を読んで、底が y = 0 の箱を伸び縮みさせる。
+float A = chf("amplitude");
+float wavelength = chf("wavelength");
+float period = chf("period");
+float decay = chf("decay");
+float base = chf("base");
+
+float r = length(set(v@P.x, v@P.z));
+float h = A * exp(-r / decay) * sin(2 * PI * (@Time / period - r / wavelength));
+
+f@r = r;
+f@h = h;
+v@scale = set(1, base + h, 1);

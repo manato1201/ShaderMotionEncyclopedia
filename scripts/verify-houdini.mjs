@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onlyIds } from "./lib/args.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const HYTHON = process.env.HYTHON_PATH ?? "C:/Program Files/Side Effects Software/Houdini 22.0.506/bin/hython.exe";
@@ -11,7 +12,9 @@ if (!existsSync(HYTHON)) {
   console.error(`hython が見つからない: ${HYTHON}(HYTHON_PATH で指定できる)`);
   process.exit(1);
 }
-const r = spawnSync(HYTHON, [resolve(root, "scripts/houdini_runner.py"), resolve(root, "houdini")], {
+// --only=a,b: 指定した id の houdini/<id>/build.py だけを実行する
+const only = onlyIds();
+const r = spawnSync(HYTHON, [resolve(root, "scripts/houdini_runner.py"), resolve(root, "houdini"), ...(only ? [[...only].join(",")] : [])], {
   encoding: "utf8",
   env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
   timeout: 600000,

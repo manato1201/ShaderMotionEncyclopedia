@@ -1,0 +1,35 @@
+// フローマップ(Houdini / Attribute Wrangle・Run Over: Points)
+// 水面(XZ 平面の格子)の点ごとに流れの向き v@flow を作り(台座の周りを回り、少し外へ広がる)、
+// @Time から 2 つの層の位相 f@phase0・f@phase1 と重み f@w0・f@w1、ずらした模様の座標 v@uv0・v@uv1 を出す。
+// 流れの向きは Three.js の flowAt と同じ式。パラメータは「スペアパラメータを作る」ボタンで出す。
+float cycle = max(chf("cycle"), 1e-3);    // 位相の周期(秒)
+float strength = chf("strength");         // 1 周期でずらす量
+float tiling = chf("tiling");             // 模様を何枚並べるか
+float R = chf("radius");                  // 水面の半径
+
+float x = @P.x;
+float z = @P.z;
+float r = sqrt(x * x + z * z);
+vector flow = 0;
+if (r > 1e-6) {
+    float th = atan2(z, x);
+    float s = smooth(0.6, 0.95, r) * (1.0 - smooth(1.8, 2.2, r));
+    float outw = 0.3 + 0.25 * sin(3.0 * th);
+    flow = set((-z / r) * 0.9 + (x / r) * outw, 0.0, (x / r) * 0.9 + (z / r) * outw) * s;
+    if (length(flow) > 1.0) flow = normalize(flow);
+}
+v@flow = flow;
+
+float p0 = frac(@Time / cycle);
+float p1 = frac(@Time / cycle + 0.5);
+f@phase0 = p0;
+f@phase1 = p1;
+f@w0 = 1.0 - abs(1.0 - 2.0 * p0);         // 位相が 0 に戻る瞬間は 0
+f@w1 = 1.0 - f@w0;
+
+// 水面の uv(x = ワールドの x、y = ワールドの −z)と、流れの向きへずらした 2 つの層の模様の座標
+vector2 fuv = set(flow.x, -flow.z);
+vector2 base = set(x / (2.0 * R) + 0.5, -z / (2.0 * R) + 0.5) * tiling;
+v@uv0 = set(base.x - fuv.x * p0 * strength, base.y - fuv.y * p0 * strength, 0.0);
+v@uv1 = set(base.x - fuv.x * p1 * strength + 0.5, base.y - fuv.y * p1 * strength + 0.5, 0.0);
+v@Cd = set(flow.x * 0.5 + 0.5, -flow.z * 0.5 + 0.5, 0.35);   // 流れの図と同じ色

@@ -1,0 +1,64 @@
+// 砕けて飛び散る(Houdini / Attribute Wrangle・Run Over: Detail)
+// Voronoi Fracture を使わず、箱を自分で分ける: いちばん大きい破片をその長い辺に沿って 35〜65% の位置で切ることを count 個まで繰り返す。
+// 破片ごとに 1 点を作り、割れる前の中心・大きさ(v@scale)・初速(v@v)・回転の軸と回数を持たせ、@Time から位置と p@orient を決める。
+// 回転は着地までにちょうど 90° × 回数になるので、破片は平らな面で着地する。後ろの Copy to Points で 1 × 1 × 1 の Box を置く。
+vector size = chv("size");
+int count = chi("count");
+int seed = chi("seed");
+float g = chf("gravity");
+vector origin = chv("origin");
+float smin = chf("speed_min"), smax = chf("speed_max");
+
+vector mins[] = array(set(-size.x / 2, 0, -size.z / 2));
+vector maxs[] = array(set(size.x / 2, size.y, size.z / 2));
+int n = 0;
+while (len(mins) < count) {
+    // いちばん大きい破片を探す
+    int big = 0;
+    float bv = -1;
+    for (int i = 0; i < len(mins); i++) {
+        vector d = maxs[i] - mins[i];
+        if (d.x * d.y * d.z > bv) { bv = d.x * d.y * d.z; big = i; }
+    }
+    vector lo = mins[big], hi = maxs[big], d = hi - lo;
+    int ax = d.x >= d.y && d.x >= d.z ? 0 : (d.y >= d.z ? 1 : 2);
+    float cut = getcomp(lo, ax) + getcomp(d, ax) * (0.35 + 0.3 * rand(seed + n * 1.37));
+    vector hi2 = hi, lo2 = lo;
+    setcomp(hi2, cut, ax);
+    setcomp(lo2, cut, ax);
+    removeindex(mins, big);
+    removeindex(maxs, big);
+    append(mins, lo); append(maxs, hi2);
+    append(mins, lo2); append(maxs, hi);
+    n++;
+}
+
+float tau = max(@Time - chf("burst"), 0);
+for (int i = 0; i < len(mins); i++) {
+    vector c0 = (mins[i] + maxs[i]) * 0.5;
+    vector hs = (maxs[i] - mins[i]) * 0.5;
+    vector v = normalize(c0 - origin) * fit01(rand(seed + i * 3.1 + 0.5), smin, smax);
+    v.y += chf("lift");
+    int axis = rand(seed + i * 3.1 + 1.5) < 0.5 ? 0 : 2;
+    int turns = 1 + int(floor(rand(seed + i * 3.1 + 2.5) * 3));
+    float hy = turns % 2 == 0 ? hs.y : (axis == 0 ? hs.z : hs.x);   // 着地したときの縦の半分
+
+    float land = (v.y + sqrt(v.y * v.y + 2 * g * (c0.y - hy))) / g;
+    float tf = min(tau, land);
+    vector p = c0 + v * tf;
+    p.y = c0.y + v.y * tf - 0.5 * g * tf * tf;
+    if (tau > land) {
+        float k = chf("friction");
+        float dd = (1 - exp(-k * (tau - land))) / k;
+        p.x += v.x * chf("slide") * dd;
+        p.z += v.z * chf("slide") * dd;
+        p.y = hy;
+    }
+    float ang = turns * PI / 2 * tf / land;
+    int pt = addpoint(0, p);
+    setpointattrib(0, "scale", pt, hs * 2);
+    setpointattrib(0, "orient", pt, axis == 0 ? quaternion(ang, {1, 0, 0}) : quaternion(-ang, {0, 0, 1}));
+    setpointattrib(0, "rest_center", pt, c0);
+    setpointattrib(0, "land_half", pt, hy);
+    setpointattrib(0, "land_time", pt, land);
+}

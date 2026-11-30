@@ -1,0 +1,16 @@
+// トルシェのタイル(Houdini / Attribute Wrangle・Run Over: Points。ZX 面の Grid につなぐ)
+// セルごとに固定シードの乱数で左右を反転し、向かい合う角を中心にした 4 分円までの距離から線 f@line(0..1)を作る。
+// パラメータ cell・width・seed は「スペアパラメータを作る」ボタンで出す。
+float cs = chf("cell");
+float w = chf("width");
+float px = @P.x / cs, py = @P.z / cs;
+float cx = floor(px), cy = floor(py);
+float fx = px - cx, fy = py - cy;
+
+i@flip = random(set(cx, cy, chf("seed"))) > 0.5;   // セルの向き(固定シード)
+if (i@flip) fx = 1.0 - fx;
+float da = abs(length(set(fx, fy)) - 0.5);           // 角 (0,0) の弧
+float db = abs(length(set(1.0 - fx, 1.0 - fy)) - 0.5); // 角 (1,1) の弧
+f@dist = min(da, db);
+f@line = f@dist <= w * 0.5 ? 1.0 : 0.0;
+v@Cd = lerp({0.03, 0.03, 0.04}, {0.78, 0.74, 0.69}, f@line);

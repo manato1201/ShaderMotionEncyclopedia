@@ -9,7 +9,7 @@ import { ITEM_BY_ID, ITEMS } from "../data";
 import { DEMO_IDS, loadDemo } from "../demos";
 import type { Demo } from "../demos/types";
 import { harnessSpec, splitStages, uniformDefaults } from "../kit/glsl";
-import { LAB_DEFAULTS, LAB_SPECS, type LabState } from "../viewer/lab-spec";
+import { LAB_SPECS, type LabState } from "../viewer/lab-spec";
 import {
   Viewer,
   viewerStats,
@@ -412,7 +412,7 @@ async function poster(id: string, w = 960, hgt = 600): Promise<string> {
     posterSize: { w, h: hgt },
   });
   v.pause();
-  v.setLab({ ...LAB_DEFAULTS, grain: 0.02 });
+  v.setLab({ ...v.labBase, grain: 0.02 });
   v.seek(v.stillTime);
   const url = v.snapshot("image/webp", 0.86);
   v.dispose();

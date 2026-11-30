@@ -1,0 +1,18 @@
+// ねじれの変形(Houdini / Attribute Wrangle・Run Over: Points)
+// 高さ y に比例した角度で点を Y 軸まわりに回し、法線も同じ式で直す(シェーダーと同じ計算)。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータ twist(頂上の角度・度)・height は
+// 「スペアパラメータを作る」ボタンで出す。回すだけの法線を v@N_rot に残す(比べる用)。
+float height = chf("height");
+float k = radians(chf("twist")) / height;   // 高さ 1 あたりの角度
+v@rest = @P;
+float a = k * @P.y;
+float c = cos(a), s = sin(a);
+
+vector n = v@N;
+// 回すだけの法線(比べる用)
+v@N_rot = normalize(set(n.x * c - n.z * s, n.y, n.x * s + n.z * c));
+// 高さで角度が変わる分の傾きを足してから回す
+n.y -= k * (@P.x * n.z - @P.z * n.x);
+v@N = normalize(set(n.x * c - n.z * s, n.y, n.x * s + n.z * c));
+
+@P = set(@P.x * c - @P.z * s, @P.y, @P.x * s + @P.z * c);

@@ -2,9 +2,9 @@
    3D は WebGL 2 が使えるときだけ読み込む。使えない・失敗したときは代表コマの静止画と説明に切り替え、ページは壊さない。
    閉じる・前後へ移るたびにビューアを破棄し、WebGL のコンテキストとジオメトリ・テクスチャを解放する。 */
 import { CATEGORY_BY_ID } from "../data/categories";
-import { ITEM_BY_ID, ITEMS } from "../data";
+import { ITEM_BY_ID, ITEMS, loadItem, loadMethodCode } from "../data";
 import { mountWires } from "./wires";
-import type { Item, MethodId } from "../data/types";
+import type { Item, ItemMeta, MethodId, RequiredMethodId } from "../data/types";
 import { IMPRESSIONS, KINDS, METHOD_LABELS, OPTIONAL_METHODS, REQUIRED_METHODS, USES, VERIFIED_HOW } from "../data/vocab";
 import type { LabState } from "../viewer/lab-spec";
 import type { CompareMode, Viewer, ViewMode } from "../viewer/Viewer";
@@ -44,8 +44,8 @@ export class Detail {
   private info!: HTMLElement;
   private viewer: Viewer | null = null;
   private disposers: (() => void)[] = [];
-  private item: Item | null = null;
-  private list: Item[] = [];
+  private item: ItemMeta | null = null;
+  private list: ItemMeta[] = [];
   private token = 0;
   private settings: Settings = { view: "camera", compare: "on", speed: 1, lab: null, labOpen: false };
   private labPanel: { root: HTMLElement; sync(): void } | null = null;
@@ -67,7 +67,7 @@ export class Detail {
     return this.item?.id ?? null;
   }
 
-  show(item: Item, list: Item[]): void {
+  show(item: ItemMeta, list: ItemMeta[]): void {
     this.list = list.some((i) => i.id === item.id) ? list : [item];
     if (this.item?.id === item.id && this.dialog.open) return;
     this.teardown();
@@ -81,8 +81,9 @@ export class Detail {
     // 狭い画面では右の欄が下へ回るので、閉じるボタンを右上に浮かせて常に押せるようにする
     const floatClose = button({ label: "閉じる", icon: "close", cls: "btn btn--icon d-close-float", onClick: () => this.host.close() });
     this.dialog.append(frame, floatClose);
-    this.renderInfo(item);
+    const slots = this.renderInfo(item);
     if (!this.dialog.open) this.dialog.showModal();
+    void this.fillInfo(item, slots);
     // パネル(ノード)同士をワイヤーでつなぐ
     this.disposers.push(mountWires(this.stage), mountWires(this.info));
     this.info.scrollTop = 0;
@@ -102,7 +103,7 @@ export class Detail {
       this.settings.view = this.viewer.view;
       this.settings.compare = this.viewer.compare;
       this.settings.speed = this.viewer.speed;
-      this.settings.lab = { ...this.viewer.lab };
+      this.settings.lab = this.viewer.labForNext();
     }
     for (const d of this.disposers) d();
     this.disposers = [];
@@ -112,7 +113,7 @@ export class Detail {
   }
 
   /* ---------------- 左: デモ ---------------- */
-  private async renderStage(it: Item): Promise<void> {
+  private async renderStage(it: ItemMeta): Promise<void> {
     const token = this.token;
     const st = this.stage;
     const toolbar = el("div", "d-toolbar");
@@ -160,7 +161,7 @@ export class Detail {
       });
       this.viewer = v;
       v.setSpeed(this.settings.speed);
-      if (this.settings.lab) v.setLab(this.settings.lab);
+      if (this.settings.lab) v.setLab({ ...this.settings.lab, ...v.labOverrides });
       v.setView(this.settings.view);
       v.setCompare(this.settings.compare);
       this.disposers.push(v.on("lost", () => fallback("WebGL のコンテキストが失われました。ページを読み込み直すと戻ります。")));
@@ -204,7 +205,8 @@ export class Detail {
   }
 
   /* ---------------- 右: 説明 ---------------- */
-  private renderInfo(it: Item): void {
+  /** 一覧の項目(meta)だけで描ける所を描き、文章と作り方は差し込む場所(slots)を返す */
+  private renderInfo(it: ItemMeta): { methodsDd: HTMLElement; body: HTMLElement } {
     const box = this.info;
     const idx = this.list.findIndex((i) => i.id === it.id);
     const prev = this.list[(idx - 1 + this.list.length) % this.list.length]!;
@@ -247,15 +249,7 @@ export class Detail {
     row("ループ", `${it.loop}s`);
     row("用途", it.uses.map((u) => USES[u]).join(" · "));
     row("印象", it.impressions.map((i) => IMPRESSIONS[i]).join(" · "));
-    const methodsLine = el("span", "d-methods-line");
-    const all: MethodId[] = [...REQUIRED_METHODS, ...OPTIONAL_METHODS.filter((k) => it.methods[k])];
-    all.forEach((k, i) => {
-      const m = it.methods[k]!;
-      if (i) methodsLine.append(document.createTextNode(" · "));
-      const s = el("span", m.verified ? "is-verified" : "is-unverified", METHOD_LABELS[k]);
-      s.title = m.verified ? `検証済み: ${VERIFIED_HOW[k]}` : "未検証";
-      methodsLine.append(s);
-    });
+    const methodsLine = el("span", "d-methods-line", REQUIRED_METHODS.map((k) => METHOD_LABELS[k]).join(" · "));
     row("作り方", methodsLine);
     const spec = panel("d-spec", "spec", "SPEC · 仕様");
     spec.append(dl);
@@ -266,6 +260,61 @@ export class Detail {
     for (const v of it.values) chips.append(el("li", null, v));
     spec.append(chips);
 
+    // 文章と作り方(notes.ts とコードのファイル)は読み込んでから、ここへ差し込む
+    const body = el("div", "d-body");
+    body.append(el("p", "d-loading-text mono", "LOADING NOTES…"));
+    box.append(body);
+    if (it.related?.length) {
+      const rel = panel("d-rel", "related", "RELATED · 関連");
+      rel.append(el("h3", "d-h", "関連"));
+      const ul = el("ul", "d-related");
+      for (const id of it.related) {
+        const r = ITEM_BY_ID.get(id) ?? null;
+        const a = el("a", "d-related-link");
+        a.href = `#/item/${id}`;
+        a.append(el("span", "mono", CATEGORY_BY_ID.get(r?.cat ?? it.cat)?.name ?? ""), el("span", null, r?.title ?? id));
+        const li = el("li");
+        li.append(a);
+        ul.append(li);
+      }
+      rel.append(ul);
+      box.append(rel);
+    }
+    return { methodsDd: methodsLine, body };
+  }
+
+  /** 文章(notes.ts)と作り方のコードを読み込んで差し込む。途中で別の項目へ移ったら何もしない */
+  private async fillInfo(meta: ItemMeta, slots: { methodsDd: HTMLElement; body: HTMLElement }): Promise<void> {
+    const token = this.token;
+    let it: Item;
+    let codes: Partial<Record<RequiredMethodId, string>>;
+    try {
+      it = await loadItem(meta.id);
+      codes = await loadMethodCode(it);
+    } catch (e) {
+      if (token !== this.token) return;
+      slots.body.replaceChildren(el("p", "fallback-msg", `説明を読み込めませんでした(${String((e as Error).message ?? e)})`));
+      return;
+    }
+    if (token !== this.token) return;
+    const methodsLine = slots.methodsDd;
+    methodsLine.replaceChildren();
+    const all: MethodId[] = [...REQUIRED_METHODS, ...OPTIONAL_METHODS.filter((k) => it.methods[k])];
+    all.forEach((k, i) => {
+      const m = it.methods[k]!;
+      if (i) methodsLine.append(document.createTextNode(" · "));
+      const s = el("span", m.verified ? "is-verified" : "is-unverified", METHOD_LABELS[k]);
+      s.title = m.verified ? `検証済み: ${VERIFIED_HOW[k]}` : "未検証";
+      methodsLine.append(s);
+    });
+    const panel = (cls: string, node: string, title: string) => {
+      const p = el("section", `panel ${cls}`);
+      p.dataset.node = node;
+      p.dataset.title = title;
+      return p;
+    };
+    const box = slots.body;
+    box.replaceChildren();
     const cards = el("div", "d-cards");
     const c1 = el("section", "d-card d-card--look");
     c1.append(el("h3", "mono", "見るポイント"), el("p", null, it.lookFor));
@@ -286,24 +335,7 @@ export class Detail {
     });
     tips.append(ol);
     box.append(tips);
-    box.append(this.methodsSection(it));
-
-    if (it.related?.length) {
-      const rel = panel("d-rel", "related", "RELATED · 関連");
-      rel.append(el("h3", "d-h", "関連"));
-      const ul = el("ul", "d-related");
-      for (const id of it.related) {
-        const r = ITEM_BY_ID.get(id) ?? null;
-        const a = el("a", "d-related-link");
-        a.href = `#/item/${id}`;
-        a.append(el("span", "mono", CATEGORY_BY_ID.get(r?.cat ?? it.cat)?.name ?? ""), el("span", null, r?.title ?? id));
-        const li = el("li");
-        li.append(a);
-        ul.append(li);
-      }
-      rel.append(ul);
-      box.append(rel);
-    }
+    box.append(this.methodsSection(it, codes));
     if (it.refs?.length) {
       box.append(el("h3", "d-h", "出典"));
       const ul = el("ul", "d-refs");
@@ -320,7 +352,9 @@ export class Detail {
     }
   }
 
-  private methodsSection(it: Item): HTMLElement {
+  private methodsSection(it: Item, codes: Partial<Record<RequiredMethodId, string>>): HTMLElement {
+    // 必須 4 種はファイルから読み込んだコード、任意 3 種は notes.ts に書いた短いコード
+    const codeOf = (k: MethodId): string | undefined => (k in codes ? codes[k as RequiredMethodId] : it.methods[k]?.code);
     const sec = el("section", "panel d-methods");
     sec.dataset.node = "methods";
     sec.dataset.title = "METHODS · 作り方";
@@ -375,12 +409,13 @@ export class Detail {
         for (const s of m.steps) ol.append(el("li", null, s));
         panel.append(ol);
       }
-      if (m.code) panel.append(highlight(m.code, m.lang));
+      const code = codeOf(k);
+      if (code) panel.append(highlight(code, m.lang));
       if (m.notes) panel.append(el("p", "method-notes", m.notes));
-      copyB.disabled = !m.code;
+      copyB.disabled = !code;
     };
     copyB.addEventListener("click", async () => {
-      const code = it.methods[current]?.code;
+      const code = codeOf(current);
       if (!code) return;
       status.textContent = (await copyText(code)) ? "コピーしました" : "コピーできませんでした";
       window.setTimeout(() => (status.textContent = ""), 1800);

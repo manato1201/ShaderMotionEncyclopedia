@@ -73,6 +73,8 @@ export class Viewer {
   /** 左右比較の境目(撮影の窓の中の 0..1) */
   split = 0.5;
   lab: LabState = { ...LAB_DEFAULTS };
+  /** ラボの初期値(全体の初期値+この項目だけの初期値) */
+  labBase: LabState = { ...LAB_DEFAULTS };
   private labOverride: LabState | null = null;
 
   private readonly opts: ViewerOptions;
@@ -184,6 +186,8 @@ export class Viewer {
     }
     if (!this.studio) S.studio();
     this.uniforms = this.demo.uniforms ?? [];
+    this.labBase = { ...LAB_DEFAULTS, ...(this.demo.lab ?? {}) };
+    this.lab = { ...this.labBase };
     this.base.pos.copy(this.camera.position);
     this.base.fov = this.camera.fov;
     this.base.target.copy(this.target);
@@ -261,7 +265,7 @@ export class Viewer {
   }
   /** 「元と比べる」: 押している間だけ初期値で描く */
   setCompareOriginal(on: boolean): void {
-    this.labOverride = on ? { ...LAB_DEFAULTS } : null;
+    this.labOverride = on ? { ...this.labBase } : null;
     for (const u of this.uniforms) u.apply(on ? u.value : (this.uniformValues.get(u.key) ?? u.value));
     this.schedulePath();
     this.changed();
@@ -279,8 +283,19 @@ export class Viewer {
     const u = this.uniforms.find((x) => x.key === key);
     return this.uniformValues.get(key) ?? u?.value ?? 0;
   }
+  /** この項目だけのラボの初期値 */
+  get labOverrides(): Partial<LabState> {
+    return this.demo.lab ?? {};
+  }
+  /** 次の項目へ持ち越すラボの値。この項目だけの初期値のまま触っていない値は、全体の初期値に戻す */
+  labForNext(): LabState {
+    const lab = { ...this.lab } as Record<string, unknown>;
+    const ov = this.labOverrides as Record<string, unknown>;
+    for (const k of Object.keys(ov)) if (lab[k] === ov[k]) lab[k] = (LAB_DEFAULTS as Record<string, unknown>)[k];
+    return lab as LabState;
+  }
   resetLab(): void {
-    this.lab = { ...LAB_DEFAULTS };
+    this.lab = { ...this.labBase };
     this.uniformValues.clear();
     for (const u of this.uniforms) u.apply(u.value);
     this.schedulePath();
