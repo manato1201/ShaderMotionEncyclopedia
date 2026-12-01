@@ -192,7 +192,17 @@ function route(): void {
 }
 
 /* ---------------- 枠 ---------------- */
+/** サイドの一覧が画面より背が高いときは追従をやめる(中でスクロールさせないため。styles.css の .side[data-tall]) */
+function fitSide(): void {
+  const tall = nav.scrollHeight > window.innerHeight - 64;
+  if (tall) nav.dataset.tall = "";
+  else delete nav.dataset.tall;
+}
+
 function init(): void {
+  fitSide();
+  window.addEventListener("resize", fitSide);
+  new ResizeObserver(fitSide).observe(nav);
   applyTheme(savedTheme());
   const themeBtn = $<HTMLButtonElement>("theme");
   const syncTheme = () => {

@@ -176,10 +176,12 @@ kbd {
 
 /* ---------- 枠 ---------- */
 .shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: calc(100vh - var(--top-h)); }
+/* サイドの一覧は中でスクロールさせない(下の分類が見切れるため)。画面より背が高いときは追従をやめる(main.ts の fitSide が data-tall を付ける) */
 .side {
-  position: sticky; top: var(--top-h); align-self: start; height: calc(100vh - var(--top-h)); overflow: auto;
+  position: sticky; top: var(--top-h); align-self: start;
   padding: 18px 12px 32px; border-right: 1px solid var(--border);
 }
+.side[data-tall] { position: static; }
 .nav-list { list-style: none; margin: 0 0 6px; padding: 0; }
 .nav-head { margin: 18px 10px 6px; font-size: 10.5px; letter-spacing: .12em; color: var(--faint); text-transform: uppercase; }
 .nav-link {
@@ -451,7 +453,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .steps { margin: 0 0 12px; padding-left: 1.4em; font-size: 13.5px; color: var(--text-2); }
 .steps li { margin-bottom: 4px; }
 .code {
-  margin: 0; padding: 14px 16px; max-height: 520px; overflow: auto; border-radius: var(--radius-s);
+  margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: var(--radius-s);
   background: #0a0c0f; border: 1px solid var(--border); color: #d7dbe0;
   font: 12.5px/1.65 var(--mono); tab-size: 2;
 }
@@ -472,6 +474,13 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .d-close-float { display: none; }
 
 /* ---------- 狭い画面 ---------- */
+/* 画面の低いとき(高さ 760px 以下)は、詳細を 2 つの枠に分けず 1 本のスクロールにする(枠ごとのスクロールで下が見切れるため) */
+@media (max-height: 760px) and (min-width: 1101px) {
+  .detail-frame { display: block; height: 100%; overflow: auto; }
+  .d-stage, .d-info { overflow: visible; }
+  .d-info { border-left: 0; border-top: 1px solid var(--border); }
+  .d-nav { top: 0; }
+}
 @media (max-width: 1100px) {
   .d-close-float {
     display: inline-flex; position: fixed; top: 10px; right: 10px; z-index: 40;
