@@ -1,0 +1,24 @@
+// 摩擦で止まる(滑走距離)(Houdini / Attribute Wrangle・Run Over: Points)
+// 減速度 a = μ·g は一定。位置は x = v0·τ − ½·a·τ²、止まる距離は v0²/(2a)。
+// 入力は Line SOP の 5 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float speed = chf("speed");
+float mu = chf("mu");
+float gravity = chf("gravity");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+vector p;
+if (i < 0.5) {
+    float a = mu * gravity;
+    float tau = clamp(min(x - 0.5, 1.6), 0, speed / a);
+    float px = speed * tau - 0.5 * a * tau * tau;
+    float back = smooth(3.2, 4.4, x);
+    p = set(-1.55 + px * (1 - back), 0.45, 0);
+} else {
+    p = set(-1.55 + (i - 1) * 0.9, 0.16, 0);
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

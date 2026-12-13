@@ -1,0 +1,33 @@
+// 球面調和のライトプローブ(SH)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float exposure = chf("exposure");
+float band2 = chf("band2");
+float probe_angle = chf("probe_angle");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.894, 0.875, 0.839};
+vector accent = {0.247, 0.847, 0.78};
+
+float ca = cos(probe_angle);
+float sa = sin(probe_angle);
+vector pn = set(ca * N.x + sa * N.z, N.y, -sa * N.x + ca * N.z);
+vector envCol = {0.32, 0.34, 0.38}
+  + {0.30, 0.16, 0.02} * pn.x
+  + {0.05, 0.12, 0.22} * pn.y
+  + {0.02, 0.10, 0.16} * pn.z
+  + band2 * ({0.05, 0.03, 0.0} * pn.x * pn.y
+    + {0.0, 0.04, 0.05} * pn.y * pn.z
+    + {-0.06, -0.04, -0.02} * (3.0 * pn.z * pn.z - 1.0)
+    + {0.03, 0.02, 0.0} * pn.x * pn.z
+    + {0.08, 0.04, -0.03} * (pn.x * pn.x - pn.y * pn.y));
+envCol = max(envCol, {0.0, 0.0, 0.0}) * exposure;
+f@term = (envCol.x + envCol.y + envCol.z) / 3.0;
+v@Cd = base * lerp({0.2, 0.2, 0.2} + ndl * 0.8, envCol * 1.7, on);

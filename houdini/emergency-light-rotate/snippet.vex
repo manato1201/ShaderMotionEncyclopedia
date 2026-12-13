@@ -1,0 +1,20 @@
+// 回転灯(警報の光が壁を巡る)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。回転する光の束の方向から円錐を出し、弱い副光束を反対側に重ねる。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+vector beacon_pos = chv("beacon_pos");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float az = 6.2831853 * @Time / loop;
+  vector dirMain = normalize(set(sin(az), -0.35, cos(az)));
+  vector dirSub = normalize(set(-sin(az), -0.35, -cos(az)));
+  vector toP = normalize(v@P - beacon_pos);
+  float coneMain = smooth(cos(radians(26.0)), cos(radians(14.0)), dot(toP, dirMain));
+  float coneSub = smooth(cos(radians(26.0)), cos(radians(14.0)), dot(toP, dirSub));
+  float ndl = max(dot(n, -toP), 0.0);
+  float beam = coneMain + 0.35 * coneSub;
+  vector col = set(0.82, 0.8, 0.77) * (ambient + 0.12 * ndl) + set(1.0, 0.16, 0.1) * beam * (0.3 + 0.7 * ndl) * 1.6;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

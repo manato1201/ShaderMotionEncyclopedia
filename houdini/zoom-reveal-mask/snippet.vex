@@ -1,0 +1,26 @@
+// 円のマスクと拡大で現れる(Houdini / Attribute Wrangle・Run Over: Primitives)
+// 面の中心で出現の順番 field(0..1)を出し、progress を超えた面を消す。境目に近い面には発光の色を付ける。
+// パラメータ progress・radius・edge_width は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float progress = chf("progress");
+float param = chf("radius");
+float ew = max(chf("edge_width"), 1e-4);
+
+vector bmin = getbbox_min(0);
+vector bmax = getbbox_max(0);
+vector c = 0;
+int pts[] = primpoints(0, @primnum);
+foreach (int p; pts) c += point(0, "P", p);
+c /= len(pts);
+vector rel = (c - bmin) / max(bmax - bmin, {0.001, 0.001, 0.001});
+vector cen = rel - 0.5;
+
+float field = clamp(length(set(cen.x, cen.y, 0.0)) * 2.0 / max(param, 0.01), 0.0, 1.0);
+field = 0.02 + 0.96 * clamp(field, 0.0, 1.0);
+f@field = field;
+if (field > progress) {
+    removeprim(0, @primnum, 1);
+} else {
+    float edge = 1.0 - smooth(0.0, ew, progress - field);
+    f@edge = edge;
+    v@Cd = lerp({0.85, 0.83, 0.78}, {2.6, 1.9, 1.2}, edge);
+}

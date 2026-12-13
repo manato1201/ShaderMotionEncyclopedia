@@ -1,0 +1,24 @@
+// 球の衝突(運動量の受け渡し)(Houdini / Attribute Wrangle・Run Over: Points)
+// 衝突後の速度は保存則から v1' = 0、v2' = 1.8。位置は衝突の前後で等速運動を切り替える。
+// 入力は Line SOP の 6 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float v1 = chf("v1");
+float v2 = chf("v2");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+float tau = x < 2.5 ? x - 1.4 : loop - x - 1.4;
+vector p;
+if (i < 0.5) {
+    float px = tau < 0 ? -0.2 + v1 * tau : -0.2;
+    p = set(px, 0.55, 0);
+} else if (i < 1.5) {
+    float px = tau < 0 ? 0.2 + v2 * tau : 0.2 + 1.8 * tau;
+    p = set(px, 0.55, 0);
+} else {
+    p = set(-1.8 + (i - 2) * 1.2, 0.18, 0);
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

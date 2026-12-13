@@ -1,0 +1,18 @@
+// 発光の脈動(呼吸する光)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。cos の脈動を光の強さにし、発光体の中心からの距離で反射を落とす。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+vector orb_pos = chv("orb_pos");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float level = 0.775 + 0.225 * cos(6.2831853 * @Time / loop);
+  vector toP = v@P - orb_pos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.22 * dist * dist);
+  float ndl = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  vector glow = set(0.35, 0.85, 0.78);
+  vector col = set(0.82, 0.8, 0.76) * ambient + glow * level * att * (0.3 + 0.7 * ndl) * 1.7;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

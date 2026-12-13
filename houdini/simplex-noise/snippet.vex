@@ -1,0 +1,98 @@
+// シンプレックスノイズ(斜めの格子)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに回し、f@value・f@accent と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// phase に 0 → 2π のキーを打つと模様が漂って元に戻る。
+
+float hash13(vector p) {
+    vector q = frac(p * 0.1031);
+    q += dot(q, set(q.z, q.y, q.x) + set(31.32, 31.32, 31.32));
+    return frac((q.x + q.y) * q.z);
+}
+vector hash33(vector p) {
+    vector q = frac(p * set(0.1031, 0.1030, 0.0973));
+    q += dot(q, set(q.y, q.x, q.z) + set(33.33, 33.33, 33.33));
+    return frac((set(q.x, q.x, q.y) + set(q.y, q.x, q.x)) * set(q.z, q.y, q.x));
+}
+
+float gnoise(vector p) {
+    vector i = floor(p);
+    vector f = p - i;
+    vector u = f * f * f * (f * (f * 6.0 - set(15.0, 15.0, 15.0)) + set(10.0, 10.0, 10.0));
+    vector one = set(1.0, 1.0, 1.0);
+    float n000 = dot(hash33(i) * 2.0 - one, f);
+    float n100 = dot(hash33(i + set(1, 0, 0)) * 2.0 - one, f - set(1, 0, 0));
+    float n010 = dot(hash33(i + set(0, 1, 0)) * 2.0 - one, f - set(0, 1, 0));
+    float n110 = dot(hash33(i + set(1, 1, 0)) * 2.0 - one, f - set(1, 1, 0));
+    float n001 = dot(hash33(i + set(0, 0, 1)) * 2.0 - one, f - set(0, 0, 1));
+    float n101 = dot(hash33(i + set(1, 0, 1)) * 2.0 - one, f - set(1, 0, 1));
+    float n011 = dot(hash33(i + set(0, 1, 1)) * 2.0 - one, f - set(0, 1, 1));
+    float n111 = dot(hash33(i + set(1, 1, 1)) * 2.0 - one, f - set(1, 1, 1));
+    return lerp(lerp(lerp(n000, n100, u.x), lerp(n010, n110, u.x), u.y),
+                lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y), u.z) * 1.4;
+}
+
+vector mod289v(vector x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vector4 mod289v4(vector4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vector4 permute(vector4 x) { return mod289v4(((x * 34.0) + set(1.0, 1.0, 1.0, 1.0)) * x); }
+vector4 taylorInvSqrt(vector4 r) { return set(1.79284291400159, 1.79284291400159, 1.79284291400159, 1.79284291400159) - 0.85373472095314 * r; }
+float snoise3(vector v) {
+    vector2 C = set(1.0 / 6.0, 1.0 / 3.0);
+    vector4 D = set(0.0, 0.5, 1.0, 2.0);
+    vector i = floor(v + dot(v, set(C.y, C.y, C.y)));
+    vector x0 = v - i + dot(i, set(C.x, C.x, C.x));
+    vector g = set(x0.y <= x0.x ? 1.0 : 0.0, x0.z <= x0.y ? 1.0 : 0.0, x0.x <= x0.z ? 1.0 : 0.0);
+    vector l = set(1.0, 1.0, 1.0) - g;
+    vector i1 = min(g, set(l.z, l.x, l.y));
+    vector i2 = max(g, set(l.z, l.x, l.y));
+    vector x1 = x0 - i1 + set(C.x, C.x, C.x);
+    vector x2 = x0 - i2 + set(C.y, C.y, C.y);
+    vector x3 = x0 - set(D.y, D.y, D.y);
+    i = mod289v(i);
+    vector4 p = permute(permute(permute(
+        set(i.z, i.z + i1.z, i.z + i2.z, i.z + 1.0))
+        + set(i.y, i.y + i1.y, i.y + i2.y, i.y + 1.0))
+        + set(i.x, i.x + i1.x, i.x + i2.x, i.x + 1.0));
+    float n_ = 0.142857142857;
+    vector ns = n_ * set(D.w, D.y, D.z) - set(D.x, D.z, D.x);
+    vector4 j = p - 49.0 * floor(p * ns.z * ns.z);
+    vector4 x_ = floor(j * ns.z);
+    vector4 y_ = floor(j - 7.0 * x_);
+    vector4 x = x_ * ns.x + set(ns.y, ns.y, ns.y, ns.y);
+    vector4 y = y_ * ns.x + set(ns.y, ns.y, ns.y, ns.y);
+    vector4 h = set(1.0, 1.0, 1.0, 1.0) - abs(x) - abs(y);
+    vector4 b0 = set(x.x, x.y, y.x, y.y);
+    vector4 b1 = set(x.z, x.w, y.z, y.w);
+    vector4 s0 = floor(b0) * 2.0 + set(1.0, 1.0, 1.0, 1.0);
+    vector4 s1 = floor(b1) * 2.0 + set(1.0, 1.0, 1.0, 1.0);
+    vector4 sh = set(h.x <= 0.0 ? -1.0 : 0.0, h.y <= 0.0 ? -1.0 : 0.0, h.z <= 0.0 ? -1.0 : 0.0, h.w <= 0.0 ? -1.0 : 0.0);
+    vector4 a0 = set(b0.x, b0.z, b0.y, b0.w) + set(s0.x, s0.z, s0.y, s0.w) * set(sh.x, sh.x, sh.y, sh.y);
+    vector4 a1 = set(b1.x, b1.z, b1.y, b1.w) + set(s1.x, s1.z, s1.y, s1.w) * set(sh.z, sh.z, sh.w, sh.w);
+    vector p0 = set(a0.x, a0.y, h.x);
+    vector p1 = set(a0.z, a0.w, h.y);
+    vector p2 = set(a1.x, a1.y, h.z);
+    vector p3 = set(a1.z, a1.w, h.w);
+    vector4 norm = taylorInvSqrt(set(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+    p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+    vector4 m = max(set(0.6, 0.6, 0.6, 0.6) - set(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), set(0.0, 0.0, 0.0, 0.0));
+    m = m * m;
+    return 42.0 * dot(m * m, set(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+
+
+vector pattern(vector p; vector n) {
+    float v = clamp(snoise3(p) * 0.5 + 0.5, 0.0, 1.0);
+    float line = 1.0 - smooth(0.0, 0.03, abs(v - 0.5));
+    return set(v, line * 0.8, 0.0);
+}
+vector patternOff(vector p; vector n) {
+    return set(clamp(gnoise(p) * 0.5 + 0.5, 0.0, 1.0), 0.0, 0.0);
+}
+
+float scale = chf("scale");
+float phase = chf("phase");
+vector p = v@P * scale + set(sin(phase), 0.0, cos(phase) - 1.0) * 0.18;
+vector pat = pattern(p, normalize(v@N));
+f@value = clamp(pat.x, 0.0, 1.0);
+f@accent = clamp(pat.y, 0.0, 1.0);
+v@Cd = lerp(lerp({0.16, 0.18, 0.2}, {0.89, 0.87, 0.84}, f@value),
+            {0.604, 0.549, 1.000}, f@accent);

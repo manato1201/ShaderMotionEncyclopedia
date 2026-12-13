@@ -1,0 +1,9 @@
+// 待機中の呼吸(アイドル)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = @Time % loop;
+float b = ph < 1.6 ? smooth(0, 1.6, ph) : 1 - smooth(1.6, 4.0, ph);
+f@value = b;
+if (@ptnum == 0) v@P = set(0.21 * (1 + 0.06 * b), 1.26, 0);
+else v@P = set(0.21, 1.26, 0);

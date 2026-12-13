@@ -1,0 +1,10 @@
+// フィルムの粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// 点ごとに乱数を足し、暗い色ほど強くする。frame を進めると粒が変わる。
+float amount = chf("amount");
+float frame = chf("frame");
+float n = rand(@ptnum + frame * 7919) - 0.5;
+vector base = {0.35, 0.38, 0.42};
+float luma = dot(base, {0.2126, 0.7152, 0.0722});
+float dark = 1.0 - clamp(luma, 0.0, 1.0);
+v@Cd = base + n * amount * (0.35 + 0.65 * dark);
+f@grain = n;

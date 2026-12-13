@@ -1,0 +1,9 @@
+// 濡れた表面(Houdini / Attribute Wrangle・Run Over: Points)
+// 濡れ具合のまだらから、Cd の暗さと roughness を決める。
+float wetness = chf("wetness");
+float darken = chf("darken");
+float patchAmt = smooth(0.35, 0.75, noise(@P * 4.0));
+float wet = wetness * (0.55 + 0.45 * patchAmt);
+f@wet = wet;
+f@roughness = lerp(0.85, 0.12, wet);
+v@Cd = {0.62, 0.58, 0.52} * lerp(1.0, darken, wet);

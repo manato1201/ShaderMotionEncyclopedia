@@ -1,0 +1,14 @@
+// 群れの鳥(Houdini / Attribute Wrangle・Run Over: Points)
+// 群れの中心は半径 1.15 の円を回り、各点は中心まわりの固定したずれを持つ。
+// 向き v@v は進路の接線。phase を 0 → 2π で動かすと 1 周する。spread で群れの広がりが変わる。
+float a = chf("phase");
+vector centerPath = set(cos(a) * 1.15, 1.55 + 0.35 * sin(2.0 * a), sin(a) * 1.15);
+vector vel = normalize(set(-sin(a) * 1.15, 0.7 * cos(2.0 * a), cos(a) * 1.15));
+vector off = set(rand(@ptnum * 3 + 11) * 2.0 - 1.0,
+                 (rand(@ptnum * 5 + 7) * 2.0 - 1.0) * 0.55,
+                 rand(@ptnum * 7 + 3) * 2.0 - 1.0);
+@P = centerPath + off * chf("spread");
+v@v = vel;
+p@orient = dihedral(set(0.0, 1.0, 0.0), vel);
+f@value = length(off) * chf("spread");
+v@Cd = rand(@ptnum * 11 + 5) > 0.82 ? {0.25, 0.85, 0.78} : {0.89, 0.87, 0.84};

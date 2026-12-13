@@ -1,0 +1,62 @@
+// パーリンノイズ(勾配の補間)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに回し、f@value・f@accent と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// phase に 0 → 2π のキーを打つと模様が漂って元に戻る。
+
+float hash13(vector p) {
+    vector q = frac(p * 0.1031);
+    q += dot(q, set(q.z, q.y, q.x) + set(31.32, 31.32, 31.32));
+    return frac((q.x + q.y) * q.z);
+}
+vector hash33(vector p) {
+    vector q = frac(p * set(0.1031, 0.1030, 0.0973));
+    q += dot(q, set(q.y, q.x, q.z) + set(33.33, 33.33, 33.33));
+    return frac((set(q.x, q.x, q.y) + set(q.y, q.x, q.x)) * set(q.z, q.y, q.x));
+}
+
+float vnoise(vector p) {
+    vector i = floor(p);
+    vector f = p - i;
+    vector u = f * f * (set(3.0, 3.0, 3.0) - 2.0 * f);
+    float a = lerp(hash13(i), hash13(i + set(1, 0, 0)), u.x);
+    float b = lerp(hash13(i + set(0, 1, 0)), hash13(i + set(1, 1, 0)), u.x);
+    float c = lerp(hash13(i + set(0, 0, 1)), hash13(i + set(1, 0, 1)), u.x);
+    float d = lerp(hash13(i + set(0, 1, 1)), hash13(i + set(1, 1, 1)), u.x);
+    return lerp(lerp(a, b, u.y), lerp(c, d, u.y), u.z);
+}
+
+float gnoise(vector p) {
+    vector i = floor(p);
+    vector f = p - i;
+    vector u = f * f * f * (f * (f * 6.0 - set(15.0, 15.0, 15.0)) + set(10.0, 10.0, 10.0));
+    vector one = set(1.0, 1.0, 1.0);
+    float n000 = dot(hash33(i) * 2.0 - one, f);
+    float n100 = dot(hash33(i + set(1, 0, 0)) * 2.0 - one, f - set(1, 0, 0));
+    float n010 = dot(hash33(i + set(0, 1, 0)) * 2.0 - one, f - set(0, 1, 0));
+    float n110 = dot(hash33(i + set(1, 1, 0)) * 2.0 - one, f - set(1, 1, 0));
+    float n001 = dot(hash33(i + set(0, 0, 1)) * 2.0 - one, f - set(0, 0, 1));
+    float n101 = dot(hash33(i + set(1, 0, 1)) * 2.0 - one, f - set(1, 0, 1));
+    float n011 = dot(hash33(i + set(0, 1, 1)) * 2.0 - one, f - set(0, 1, 1));
+    float n111 = dot(hash33(i + set(1, 1, 1)) * 2.0 - one, f - set(1, 1, 1));
+    return lerp(lerp(lerp(n000, n100, u.x), lerp(n010, n110, u.x), u.y),
+                lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y), u.z) * 1.4;
+}
+
+
+vector pattern(vector p; vector n) {
+    float v = clamp(gnoise(p) * 0.5 + 0.5, 0.0, 1.0);
+    float line = 1.0 - smooth(0.0, 0.03, abs(v - 0.5));
+    return set(v, line * 0.8, 0.0);
+}
+vector patternOff(vector p; vector n) {
+    return set(vnoise(p), 0.0, 0.0);
+}
+
+float scale = chf("scale");
+float phase = chf("phase");
+vector p = v@P * scale + set(sin(phase), 0.0, cos(phase) - 1.0) * 0.18;
+vector pat = pattern(p, normalize(v@N));
+f@value = clamp(pat.x, 0.0, 1.0);
+f@accent = clamp(pat.y, 0.0, 1.0);
+v@Cd = lerp(lerp({0.16, 0.18, 0.2}, {0.89, 0.87, 0.84}, f@value),
+            {1.000, 0.690, 0.337}, f@accent);

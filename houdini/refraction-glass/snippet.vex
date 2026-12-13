@@ -1,0 +1,22 @@
+// 屈折ガラス(背景がずれて見える)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(まっすぐ透ける(屈折なし))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float ior = chf("ior");
+float bend = chf("bend");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+vector incident = -V;
+float eta = 1.0 / ior;
+float cosi = clamp(dot(-incident, N), 0.0, 1.0);
+float k = 1.0 - eta * eta * (1.0 - cosi * cosi);
+vector refr = eta * incident + (eta * cosi - sqrt(max(k, 0.0))) * N;
+vector dir = normalize(lerp(incident, refr, on * bend));
+f@bend_angle = acos(clamp(dot(incident, dir), -1.0, 1.0));
+float ndv = clamp(dot(N, V), 0.0, 1.0);
+float f0v = pow((ior - 1.0) / (ior + 1.0), 2.0);
+float fres = lerp(f0v, 1.0, pow(1.0 - ndv, 5.0));
+v@Cd = {0.75, 0.88, 0.90} * (1.0 - fres) + {1.0, 1.0, 1.0} * fres;

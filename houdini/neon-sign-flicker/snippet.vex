@@ -1,0 +1,23 @@
+// ネオン管のちらつき(点滅の不調)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。消灯の時刻の表で明るさを決め、看板の中心からの距離で反射の届き方を出す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+vector sign_pos = chv("sign_pos");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float ph = @Time - loop * floor(@Time / loop);
+  float level = 0.94 + 0.06 * sin(6.2831853 * 13.0 * @Time);
+  level *= 1.0 - 0.92 * smooth(1.14, 1.2, ph) * (1.0 - smooth(1.32, 1.4, ph));
+  level *= 1.0 - 0.85 * smooth(2.94, 3.0, ph) * (1.0 - smooth(3.06, 3.14, ph));
+  level *= 1.0 - 0.92 * smooth(4.44, 4.5, ph) * (1.0 - smooth(4.56, 4.64, ph));
+  level *= 1.0 - 0.6 * smooth(5.34, 5.4, ph) * (1.0 - smooth(5.46, 5.54, ph));
+  vector toP = v@P - sign_pos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.35 * dist * dist);
+  float ndl = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  vector neon = set(0.25, 0.85, 0.78);
+  vector col = set(0.8, 0.78, 0.74) * (ambient + 0.25 * ndl * att) + neon * level * att * (0.35 + 0.65 * ndl) * 1.4;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

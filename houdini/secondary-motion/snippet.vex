@@ -1,0 +1,10 @@
+// 付随する部分の動き(セカンダリ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float w = 2 * PI / loop;
+float x = 0.9 * sin(w * @Time);
+float deg = 24 * sin(w * (@Time - 0.35)) + 4 * sin(2 * w * (@Time - 0.35));
+f@value = deg;
+if (@ptnum == 0) v@P = set(x + sin(radians(deg)) * 0.7, 0.8 + cos(radians(deg)) * 0.7, 0);
+else v@P = set(x, 0.35, 0);

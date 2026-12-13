@@ -1,0 +1,30 @@
+// 格子変形(FFD)(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    if (on < 0.5) {
+    p.x += amount * 0.35;
+    return p;
+  }
+  float ux = clamp(p.x / 1.4 + 0.5, 0.0, 1.0);
+  float uy = clamp(p.y / 1.4 + 0.5, 0.0, 1.0);
+  float uz = clamp(p.z / 1.4 + 0.5, 0.0, 1.0);
+  vector off = set(0.0, 0.0, 0.0);
+  off += set(-0.1, 0.05, 0.0) * ((1.0 - ux) * uy * (1.0 - uz));
+  off += set(0.45, 0.3, -0.15) * (ux * uy * (1.0 - uz));
+  off += set(0.0, 0.1, 0.2) * ((1.0 - ux) * uy * uz);
+  off += set(0.6, 0.35, 0.1) * (ux * uy * uz);
+  p += off * amount * strength;
+  return p;
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

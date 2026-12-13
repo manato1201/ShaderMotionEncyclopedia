@@ -1,0 +1,20 @@
+// フラットシェーディング(面ごとの法線)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float spec_strength = chf("spec_strength");
+float ambient = chf("ambient");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.498, 0.71, 0.659};
+vector accent = {1.0, 0.435, 0.38};
+
+float spec = pow(max(dot(N, H), 0.0), 48.0) * spec_strength;
+f@term = ndl;
+v@Cd = base * (ambient * 0.35 + 0.85 * ndl) + {1.0, 0.95, 0.9} * spec * on;

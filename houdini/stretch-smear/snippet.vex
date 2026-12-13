@@ -1,0 +1,28 @@
+// 伸びの残像(スミア)(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    float a = amount;
+  if (on < 0.5) {
+    p.x += (a - 0.5) * 1.1;
+    return p;
+  }
+  float sx = 1.0 + strength * a;
+  float sy = 1.0 / sqrt(sx);
+  float taper = 1.0 - 0.25 * a * clamp(-p.x / 0.95, 0.0, 1.0);
+  p.x *= sx;
+  p.y *= sy * taper;
+  p.z *= sy * taper;
+  return p;
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

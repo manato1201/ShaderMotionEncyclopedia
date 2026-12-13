@@ -1,0 +1,24 @@
+// 格子の波(列ごとに遅らせる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は格子に並べた点(Grid SOP・Points)。点の位置から列と行を求め、遅れ = 列 / (列数 − 1) × 2.2s。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で形を置く。
+float loop = chf("loop");
+float start = chf("start");
+float spread = chf("spread");
+float duration = chf("duration");
+float reset = chf("reset");
+int cols = int(chf("cols"));
+int rows = int(chf("rows"));
+float spacing = chf("spacing");
+
+int col = int(floor(v@P.x / spacing + (cols - 1) * 0.5 + 0.5));
+int row = int(floor(v@P.z / spacing + (rows - 1) * 0.5 + 0.5));
+float delay01 = float(col) / float(cols - 1);
+float d = delay01 * spread;
+float tt = @Time % loop;
+float u = clamp((tt - start - d) / duration, 0, 1);
+float a = (u <= 0 || u >= 1) ? 0 : pow(sin(PI * u), 1.5);
+f@delay = d;
+f@amount = a;
+v@P = set(v@P.x, 0.18 + 0.35 * a, v@P.z);
+v@scale = set(1, 0.35 + 0.7 * a, 1);
+v@Cd = lerp({0.55, 0.58, 0.61}, {0.25, 0.85, 0.78}, clamp(a, 0, 1));

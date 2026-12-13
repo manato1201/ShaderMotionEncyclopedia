@@ -1,0 +1,12 @@
+// 疑似の透過光(Houdini / Attribute Wrangle・Run Over: Points)
+// 視線の向きを固定した模式計算。背後の光が抜けてくる分を trans 属性にし、Cd に足す。
+// パラメータ on は、ラングルの「スペアパラメータを作る」ボタンで出す(1 = 透過光あり / 0 = なし)。
+float on = chf("on");
+vector back = normalize({-0.55, 0.35, -0.76});   // 背後の光へ向かう向き
+vector V = normalize({0.3, 0.2, 1.0});           // 視線へ向かう向き(模式)
+vector N = normalize(@N);
+vector through = normalize(-back + N * 0.35);
+float edge = pow(1.0 - max(dot(N, V), 0.0), 1.5);
+float trans = pow(max(dot(V, through), 0.0), 4.0) * 1.2 * (0.25 + 0.75 * edge);
+f@trans = trans * on;
+v@Cd = {0.91, 0.63, 0.52} * 0.25 + {1.0, 0.48, 0.24} * f@trans;

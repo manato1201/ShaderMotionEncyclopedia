@@ -1,0 +1,25 @@
+// 浮力で浮く(喫水と揺れ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 浮く物体は喫水を中心に減衰しながら揺れる。沈む割合は密度比で決まる。
+// 入力は Line SOP の 9 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float draft = chf("draft");
+float amp = chf("amp");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+vector p;
+if (i < 0.5) {
+    float tau = max(x - 0.4, 0);
+    float w = PI;
+    float depth = draft - amp * exp(-0.12 * w * tau) * cos(w * tau);
+    float back = smooth(4.8, 5.8, x);
+    depth = lerp(depth, draft - amp, back);
+    p = set(0, 1.05 - depth + 0.25, 0);
+} else {
+    float k = i - 1;
+    p = set(-0.95 + k * 0.27, 1.05 + 0.02 * sin(PI * t + k), 0.45);
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

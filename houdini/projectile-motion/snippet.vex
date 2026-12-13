@@ -1,0 +1,32 @@
+// 放物運動(投げた物の軌跡)(Houdini / Attribute Wrangle・Run Over: Points)
+// 水平は等速 x = vx·τ、垂直は y = vy·τ − ½·g·τ²。重ねると放物線になる。
+// 入力は Line SOP の 13 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float speed = chf("speed");
+float angle = chf("angle");
+float gravity = chf("gravity");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+float vx = speed * cos(angle);
+float vy = speed * sin(angle);
+float flight = 2 * vy / gravity;
+float range = vx * flight;
+float tau;
+if (i < 0.5) {
+    tau = clamp(x - 0.5, 0, flight);
+} else {
+    tau = flight * i / count;
+}
+float px = vx * tau;
+float py = vy * tau - 0.5 * gravity * tau * tau;
+if (i < 0.5) {
+    float back = smooth(2.4, 3.5, x);
+    px *= 1 - back;
+    py *= 1 - back;
+}
+vector p = set(-range * 0.5 + px, 0.35 + py, 0);
+v@P = p;
+f@frac = i / max(count - 1, 1);

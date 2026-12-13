@@ -1,0 +1,10 @@
+// 膨らみの変形(Houdini / Attribute Wrangle・Run Over: Points)
+// 中心の向きからの距離のガウス重みで、点を法線の向きへ押し出す。
+float amount = chf("amount");
+float sigma = chf("sigma");
+vector center = normalize({0.0, 0.45, 0.8});
+float d = length(normalize(@P) - center);
+float wgt = exp(-d * d / (2.0 * sigma * sigma));
+f@bulge = amount * wgt;
+@P += normalize(@N) * f@bulge;
+v@Cd = lerp({0.30, 0.62, 0.58}, {0.95, 0.75, 0.35}, clamp(wgt, 0.0, 1.0));

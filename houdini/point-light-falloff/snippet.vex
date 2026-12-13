@@ -1,0 +1,25 @@
+// 点光源の距離減衰(逆二乗)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float intensity = chf("intensity");
+float ambient = chf("ambient");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.851, 0.827, 0.784};
+vector accent = {1.0, 0.69, 0.337};
+
+vector lightPos = {0.0, 1.7, 1.3};
+vector toLight = lightPos - @P;
+float dist = length(toLight);
+vector lp = toLight / max(dist, 0.001);
+float ndlP = max(dot(N, lp), 0.0);
+float atten = intensity / (dist * dist + 0.04);
+f@term = lerp(ndl, ndlP * atten, on);
+v@Cd = base * (ambient * 0.3 + accent * f@term * 0.55);

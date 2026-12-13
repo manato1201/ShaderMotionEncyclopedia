@@ -1,0 +1,33 @@
+// PCFの柔らかい影(近傍平均)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float pcf_radius = chf("pcf_radius");
+float shadow_strength = chf("shadow_strength");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.851, 0.827, 0.784};
+vector accent = {1.0, 0.435, 0.38};
+
+vector occCenter = {0.0, 1.05, 0.0};
+vector tang1 = normalize(cross({0.0, 1.0, 0.0}, L));
+vector tang2 = cross(L, tang1);
+float radius = pcf_radius * on;
+float shadowSum = 0.0;
+for (int i = -1; i <= 1; i++) {
+  for (int j = -1; j <= 1; j++) {
+    vector samplePos = @P + (tang1 * i + tang2 * j) * radius;
+    vector toCenter = occCenter - samplePos;
+    float tca = dot(toCenter, L);
+    float d2 = dot(toCenter, toCenter) - tca * tca;
+    if (tca > 0.0 && d2 < 0.55 * 0.55) shadowSum += 1.0;
+  }
+}
+f@term = shadowSum / 9.0;
+v@Cd = base * (0.2 + 0.8 * ndl * (1.0 - f@term * shadow_strength));

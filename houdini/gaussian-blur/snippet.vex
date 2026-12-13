@@ -1,0 +1,18 @@
+// ガウスぼかし(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、5x5 を釣鐘型の重みで平均する。
+// 格子の幅 4 を画面幅 320 px とみなすと、間隔 2 px は step 0.025。パラメータはスペアパラメータで出す。
+float step = chf("step");
+float amount = chf("amount");
+vector sum = 0;
+float wsum = 0;
+for (int y = -2; y <= 2; y++) {
+    for (int x = -2; x <= 2; x++) {
+        float w = exp(-float(x * x + y * y) / (2.0 * 1.2 * 1.2));
+        vector pos = @P + set(x * step, 0, y * step);
+        int prim; vector uv;
+        xyzdist(1, pos, prim, uv);
+        sum += w * primuv(1, "Cd", prim, uv);
+        wsum += w;
+    }
+}
+v@Cd = lerp(v@Cd, sum / wsum, amount);

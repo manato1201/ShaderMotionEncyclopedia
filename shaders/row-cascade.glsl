@@ -1,0 +1,48 @@
+// 行の滝(行ごとに落ちて積む)を頂点シェーダーで動かす(GLSL / インスタンス描画)
+// gl_InstanceID から列と行を求め、遅れ = (上からの行 / 4 × 0.85 + 列 / 6 × 0.15) × 2.2s。
+// CPU で毎フレーム行列を書き換えなくてよいので、数千個の並びでも 1 回の描画で済む。
+// Three.js の ShaderMaterial を InstancedMesh に当てて使う(position・normal・viewMatrix・projectionMatrix は Three.js が渡す)。
+// @harness geometry=sphere radius=0.11 instances=35
+
+//== vertex ==
+uniform float uTime;     // 秒
+uniform float uLoop;     // @default 6
+uniform float uCols;     // @default 7
+uniform float uRows;     // @default 5
+uniform float uSpacing;  // @default 0.48
+uniform float uStart;    // @default 0.4
+uniform float uSpread;   // @default 2.2
+uniform float uDuration; // @default 0.9
+uniform float uReset;    // @default 4.7
+
+varying vec3 vNormalW;
+varying float vAmount;
+
+void main() {
+  float index = float(gl_InstanceID);
+  float col = mod(index, uCols);
+  float row = floor(index / uCols);
+  float x = (col - (uCols - 1.0) * 0.5) * uSpacing;
+  float z = (row - (uRows - 1.0) * 0.5) * uSpacing;
+  float delay01 = ((uRows - 1.0 - row) / (uRows - 1.0)) * 0.85 + (col / (uCols - 1.0)) * 0.15;
+  float d = delay01 * uSpread;
+  float tt = mod(uTime, uLoop);
+  float a = smoothstep(uStart + d, uStart + d + uDuration, tt) * (1.0 - smoothstep(uReset, uReset + 0.9, tt));
+  vec3 p = position;
+  vec3 center;
+  center = vec3(x, 0.35 + row * uSpacing + 1.1 * (1.0 - a), -0.25 * (1.0 - a));
+  vNormalW = normal;
+  vAmount = a;
+  gl_Position = projectionMatrix * viewMatrix * vec4(center + p, 1.0);
+}
+
+//== fragment ==
+varying vec3 vNormalW;
+varying float vAmount;
+
+void main() {
+  vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
+  float ndl = max(dot(normalize(vNormalW), L), 0.0);
+  vec3 base = mix(vec3(0.55, 0.58, 0.61), vec3(0.60, 0.55, 1.0), clamp(vAmount, 0.0, 1.0));
+  gl_FragColor = vec4(base * (0.25 + 0.75 * ndl) + vec3(0.60, 0.55, 1.0) * 0.25 * vAmount, 1.0);
+}

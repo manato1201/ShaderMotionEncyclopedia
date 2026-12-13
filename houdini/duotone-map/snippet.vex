@@ -1,0 +1,10 @@
+// デュオトーン(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd の明るさで、影の色と明部の色を混ぜる。パラメータはスペアパラメータで出す。
+float amount = chf("amount");
+float gamma_ = chf("gamma");
+vector shadow = chv("shadow");
+vector highlight = chv("highlight");
+vector s = v@Cd;
+float l = dot(s, set(0.2126, 0.7152, 0.0722));
+vector duo = lerp(shadow, highlight, pow(l, gamma_));
+v@Cd = clamp(lerp(s, duo, amount), set(0, 0, 0), set(1, 1, 1));

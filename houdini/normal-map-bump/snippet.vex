@@ -1,0 +1,14 @@
+// 法線マップ(凹凸の見せかけ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点で高さの模様の勾配から法線を傾け、陰影を Cd に入れる。形は平らなまま。
+// パラメータ on は、ラングルの「スペアパラメータを作る」ボタンで出す(1 = 凹凸あり / 0 = 平ら)。
+float on = chf("on");
+float scale = 6.0;
+float tau = 6.2831853;
+vector p = @P;
+float gx = cos(tau * scale * (p.x + 0.5)) * sin(tau * scale * (p.z + 0.5)) * tau;
+float gz = sin(tau * scale * (p.x + 0.5)) * cos(tau * scale * (p.z + 0.5)) * tau;
+vector bumped = normalize(set(-gx * 0.08, 1.0, -gz * 0.08));
+@N = lerp(set(0.0, 1.0, 0.0), bumped, on);
+vector L = normalize(set(-0.55, 0.7, 0.45));
+float diff = max(dot(normalize(@N), L), 0.0);
+v@Cd = {0.81, 0.85, 0.87} * (0.1 + diff);

@@ -1,0 +1,10 @@
+// 軌跡のリボン(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の番号を古さ age01 に割り当て、過去の位置 P(t - age01 × span) の上に置く。
+// phase を 0 → 2π で動かすと進路 1 周分進む。span 0 では全点が先端に集まる。
+float age01 = (@ptnum % 220) / 219.0;
+float ts = chf("phase") - age01 * chf("span") / 6.0 * 2.0 * PI;
+float a = ts;
+@P = set(cos(a) * 1.35, 1.45 + 0.55 * sin(2.0 * a + 0.6), sin(a) * 1.35);
+f@value = age01;
+f@pscale = 0.16 * (1.0 - age01);
+v@Cd = lerp({0.25, 0.85, 0.78}, {0.89, 0.87, 0.84}, age01 * 0.6);

@@ -1,0 +1,26 @@
+// 自由落下(加速しながら落ちる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 落下の式 y = h − ½·g·τ² を、主役と等時間間隔の残像に当てる。残像の間隔が下ほど広がるのが加速の証拠。
+// 入力は Line SOP の 9 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float height = chf("height");
+float gravity = chf("gravity");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+float T = sqrt(2 * height / gravity);
+float y;
+vector p;
+if (i < 0.5) {
+    float tau = clamp(x - 0.5, 0, T);
+    y = height - 0.5 * gravity * tau * tau;
+    float back = smooth(2.6, 3.6, x);
+    p = set(0, 0.35 + lerp(y, height, back), 0);
+} else {
+    float tau = T * i / count;
+    y = height - 0.5 * gravity * tau * tau;
+    p = set(-0.85, 0.35 + y, 0);
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

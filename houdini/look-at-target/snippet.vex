@@ -1,0 +1,10 @@
+// 目標を見続ける(注視)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float a = 2 * PI * @Time / loop;
+vector target = set(1.9 * sin(a), 1.15 + 0.55 * sin(2 * a + 0.6), 1.9 * cos(a) - 0.4);
+float yaw = degrees(atan2(target.x, target.z + 0.0));
+f@value = yaw;
+if (@ptnum == 0) v@P = target;
+else v@P = set(0, 1.15, 0);

@@ -1,0 +1,10 @@
+// ハーフランバート(Houdini / Attribute Wrangle・Run Over: Points)
+// 法線と光の向きの内積を (N·L×0.5+0.5)² に写して拡散の明るさにし、Cd に入れる。
+// パラメータ on は、ラングルの「スペアパラメータを作る」ボタンで出す(1 = ハーフランバート / 0 = 通常)。
+float on = chf("on");
+vector L = normalize({-0.55, 0.7, 0.45});   // 光へ向かう向き
+float ndl = dot(normalize(@N), L);
+float wrap = ndl * 0.5 + 0.5;
+float diff = lerp(max(ndl, 0.0), wrap * wrap, on);
+f@diffuse = diff;
+v@Cd = {0.89, 0.87, 0.84} * (0.08 + diff);

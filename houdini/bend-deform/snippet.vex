@@ -1,0 +1,27 @@
+// 曲げの変形(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    float k = amount * strength;
+  if (on < 0.5) {
+    float a = amount * 0.35;
+    float c = cos(a);
+    float s = sin(a);
+    return set(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+  }
+  if (abs(k) < 0.0001) return p;
+  float th = k * p.y;
+  float r = 1.0 / k;
+  return set(r - (r - p.x) * cos(th), (r - p.x) * sin(th), p.z);
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

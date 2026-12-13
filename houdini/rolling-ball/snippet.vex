@@ -1,0 +1,14 @@
+// 転がる球(滑らない条件)(Houdini / Attribute Wrangle・Run Over: Points)
+// 滑らない条件は回転角 = 移動 / 半径。半径が小さい球ほど速く回る。
+// 入力は Line SOP の 3 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float amp = chf("amp");
+float i = @ptnum;
+float t = @Time;
+float w = 2 * PI / loop;
+float x = amp * sin(w * t + i * 0.9);
+vector p = set(x, 0.42 + i * 0.62, -0.4 + i * 0.4);
+v@P = p;
+f@frac = i / max(count - 1, 1);

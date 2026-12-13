@@ -1,0 +1,7 @@
+// 層を剥がして前後を見せる(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
+float gap = 0.12 + 0.85 * (0.5 - 0.5 * cos(2 * PI * @Time / 8.0));
+f@cue = @ptnum / 6.0;
+v@P.z = -@ptnum * gap;
+v@P.x += (@ptnum - 2) * 0.35 * (gap - 0.12) / 0.85;
+v@Cd = lerp(set(0.05, 0.7, 0.62), set(1.0, 0.55, 0.15), f@cue);

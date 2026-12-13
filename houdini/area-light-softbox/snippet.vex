@@ -1,0 +1,32 @@
+// 面光源(ソフトボックス)の柔らかい光(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float width = chf("width");
+float intensity = chf("intensity");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.604, 0.631, 0.663};
+vector accent = {1.0, 0.69, 0.337};
+
+vector rectCenter = {-1.7, 1.85, 1.15};
+vector closest = set(
+  clamp(@P.x, rectCenter.x - width * 0.5, rectCenter.x + width * 0.5),
+  clamp(@P.y, rectCenter.y - 0.55, rectCenter.y + 0.55),
+  rectCenter.z);
+vector repPoint = lerp(rectCenter, closest, on);
+vector toLight = repPoint - @P;
+float dist = length(toLight);
+vector lp = toLight / max(dist, 0.001);
+float ndlP = max(dot(N, lp), 0.0);
+float area = width * 1.1;
+float solid = area * max(lp.z, 0.0) / (dist * dist + area * 0.25);
+float atten = lerp(intensity / (dist * dist + 0.04) * 0.55, intensity * solid, on);
+f@term = ndlP * atten;
+v@Cd = base * (0.08 + accent * f@term);

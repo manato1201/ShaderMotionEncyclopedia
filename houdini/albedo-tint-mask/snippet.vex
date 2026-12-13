@@ -1,0 +1,16 @@
+// アルベドの色替えマスク(塗り分け)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(全体を差し色で染める)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float tint_strength = chf("tint_strength");
+float edge_soft = chf("edge_soft");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float circle = 1.0 - smooth(0.30 - edge_soft, 0.30 + edge_soft, length(set(pos.x + 0.28, pos.y - 0.16, 0.0)));
+float band = 1.0 - smooth(0.10 - edge_soft, 0.10 + edge_soft, abs((pos.x + pos.y * 0.55) - 0.36));
+f@mask = clamp(circle + band, 0.0, 1.0);
+float amount = lerp(1.0, f@mask, on) * tint_strength;
+v@Cd = lerp({0.89, 0.87, 0.84}, {1.0, 0.44, 0.38}, amount) * (0.3 + max(dot(N, light), 0.0));

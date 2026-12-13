@@ -1,0 +1,20 @@
+// ミンナートの縁の暗さ(月の縁)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float k_value = chf("k_value");
+float ambient = chf("ambient");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.847, 0.824, 0.769};
+vector accent = {0.604, 0.549, 1.0};
+
+float limb = pow(ndl, k_value) * pow(max(ndv, 0.05), k_value - 1.0);
+f@term = lerp(ndl, clamp(limb, 0.0, 1.6), on);
+v@Cd = base * (ambient * 0.3 + f@term);

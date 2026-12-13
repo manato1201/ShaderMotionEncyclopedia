@@ -1,0 +1,19 @@
+// レーザーの走査(細い光の線がなぞる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は壁の Grid(XY 平面を z=-1.2 に立てたもの)。着弾点の位置を cos の往復で決め、距離の減衰で光の点を出す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float amp = chf("amp");
+float ambient = chf("ambient");
+vector nrm = {0, 0, 1};   // 壁の法線
+
+  vector n = normalize(nrm);
+  float tx = amp * cos(6.2831853 * @Time / loop);
+  float ty = 1.1 + 0.45 * sin(12.566371 * @Time / loop);
+  vector hit = set(tx, ty, -1.2);
+  float d = length(v@P - hit);
+  float glow = exp(-d * d * 5.0);
+  vector L = normalize(set(0.3, 0.8, 0.5));
+  float ndl = max(dot(n, L), 0.0);
+  vector col = set(0.82, 0.8, 0.76) * (ambient + 0.18 * ndl) + set(1.0, 0.22, 0.16) * glow * 1.8 + set(1.0, 0.9, 0.85) * exp(-d * d * 40.0);
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

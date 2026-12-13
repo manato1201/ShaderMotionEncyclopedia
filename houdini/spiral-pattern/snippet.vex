@@ -1,0 +1,38 @@
+// 渦巻き(角度と距離を混ぜる)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに回し、f@value・f@accent と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// phase に 0 → 2π のキーを打つと模様が漂って元に戻る。
+
+vector2 faceUV(vector p; vector n) {
+    vector a = abs(n);
+    if (a.x >= a.y && a.x >= a.z) return set(p.z, p.y);
+    if (a.y >= a.z) return set(p.x, p.z);
+    return set(p.x, p.y);
+}
+
+
+vector spiral(vector2 uv; float arms) {
+    float r = length(uv);
+    float a = atan2(uv.y, uv.x);
+    float ph = (arms * a - r * 2.2) / 6.2831853;
+    float f = frac(ph);
+    float v = smooth(0.4, 0.6, f);
+    float edge = min(abs(f - 0.5), min(f, 1.0 - f));
+    float line = 1.0 - smooth(0.0, 0.04, edge);
+    return set(v, line * 0.85, 0.0);
+}
+vector pattern(vector p; vector n) {
+    return spiral(faceUV(p, n), 3.0);
+}
+vector patternOff(vector p; vector n) {
+    return spiral(faceUV(p, n), 0.0);
+}
+
+float scale = chf("scale");
+float phase = chf("phase");
+vector p = v@P * scale + set(sin(phase), 0.0, cos(phase) - 1.0) * 0.18;
+vector pat = pattern(p, normalize(v@N));
+f@value = clamp(pat.x, 0.0, 1.0);
+f@accent = clamp(pat.y, 0.0, 1.0);
+v@Cd = lerp(lerp({0.16, 0.18, 0.2}, {0.89, 0.87, 0.84}, f@value),
+            {0.604, 0.549, 1.000}, f@accent);

@@ -1,0 +1,22 @@
+// 移動するスポットライト(光源ごと横へ運ぶ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。器具の位置を cos の往復で決め、円錐の内外と拡散で明るさを出す。環境光はごく弱くして、光の円へ目を集める。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float amp = chf("amp");
+float spot_y = chf("spot_y");
+float spot_z = chf("spot_z");
+float inner = chf("inner");
+float outer = chf("outer");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float sx = amp * cos(6.2831853 * @Time / loop);
+  vector spotPos = set(sx, spot_y, spot_z);
+  vector dir = normalize(set(sx, 0.6, -0.4) - spotPos);
+  vector toP = normalize(v@P - spotPos);
+  float cone = smooth(cos(radians(outer)), cos(radians(inner)), dot(toP, dir));
+  float ndl = max(dot(n, -toP), 0.0);
+  vector col = set(0.86, 0.83, 0.78) * (ambient + cone * ndl * 1.5) + set(0.10, 0.06, 0.02) * cone;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

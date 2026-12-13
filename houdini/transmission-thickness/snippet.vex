@@ -1,0 +1,16 @@
+// 透過と厚み(厚い所ほど色が濃い)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(厚みを一定にする(平らな色))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float sigma = chf("sigma");
+float thickness_scale = chf("thickness_scale");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float ndv = clamp(dot(N, V), 0.0, 1.0);
+f@thickness = lerp(2.0 * 0.62 * 0.66, 2.0 * 0.62 * ndv, on) * thickness_scale;
+vector absorb = set(exp(-sigma * f@thickness * 0.25), exp(-sigma * f@thickness * 0.75), exp(-sigma * f@thickness * 1.40));
+float fres = lerp(0.035, 1.0, pow(1.0 - ndv, 5.0));
+v@Cd = absorb * {1.15, 1.05, 0.95} * (1.0 - fres) + {1.0, 1.0, 1.0} * fres;

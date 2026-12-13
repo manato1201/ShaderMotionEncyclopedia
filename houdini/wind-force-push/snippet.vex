@@ -1,0 +1,29 @@
+// 風の力と抵抗(終端速度)(Houdini / Attribute Wrangle・Run Over: Points)
+// 線形抵抗では v = (F/c)·(1 − e^(−t/τ))、τ = m/c。速さは終端速度へ近づく。
+// 入力は Line SOP の 10 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float force = chf("force");
+float mass = chf("mass");
+float drag = chf("drag");
+float i = @ptnum;
+float t = @Time;
+float x = t - floor(t / loop) * loop;
+float tau = clamp(min(x - 0.5, 2.0), 0, 2.0);
+float vterm = force / drag;
+float tc = mass / drag;
+float e = 1 - exp(-tau / tc);
+float px = vterm * (tau - tc * e);
+float back = smooth(3.2, 4.4, x);
+vector p;
+if (i < 0.5) {
+    p = set(-1.75 + px * (1 - back), 0.55, 0);
+} else {
+    float phase = (i - 1) * 0.37 + 0.6 * x - 0.18 * px * (1 - back);
+    phase = phase - floor(phase);
+    float lane = (i - 1) - floor((i - 1) / 4) * 4;
+    p = set(-2.3 + phase * 4.6, 0.45 + lane * 0.3, -0.4);
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

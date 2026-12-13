@@ -1,0 +1,18 @@
+// 微分バンプ(高さの画面微分で法線を曲げる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(模様の色だけ(平ら))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float bump_strength = chf("bump_strength");
+float pattern_scale = chf("pattern_scale");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float r = length(set(pos.x, pos.y, 0.0));
+float height = 0.5 + 0.5 * sin(r * pattern_scale);
+f@height = height;
+vector radial = r > 0.001 ? normalize(set(pos.x, pos.y, 0.0)) : {1.0, 0.0, 0.0};
+float slope = cos(r * pattern_scale) * 0.5;
+vector n2 = normalize(N - radial * slope * bump_strength * 0.35 * on);
+v@Cd = {0.60, 0.63, 0.64} * (0.25 + max(dot(n2, light), 0.0)) * (0.72 + height * 0.4);

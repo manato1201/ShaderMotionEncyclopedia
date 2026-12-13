@@ -1,0 +1,9 @@
+// 面ごとに分解(Houdini / Attribute Wrangle・Run Over: Primitives)
+// 各面をその面の法線の向きへずらす。頂点を共有したままだと面が割れるので、
+// 前段で Facet の Unique Points で頂点を分けておく。
+// パラメータ dist・progress は、ラングルの「スペアパラメータを作る」ボタンで出す。
+vector n = prim_normal(0, @primnum, 0.5, 0.5);
+float d = chf("dist") * chf("progress");
+foreach (int pt; primpoints(0, @primnum)) {
+    setpointattrib(0, "P", pt, point(0, "P", pt) + n * d);
+}

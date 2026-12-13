@@ -1,0 +1,21 @@
+// ゴボの模様光(型板の影を回す)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。極座標で花びらの模様を作り、回転角を時間で進めて模様を回す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float rot = 3.1415927 * @Time / loop;
+  float dx = v@P.x;
+  float dz = v@P.z + 0.4;
+  float r = sqrt(dx * dx + dz * dz);
+  float ang = atan2(dz, dx) + rot;
+  float petal = 0.5 + 0.5 * sin(ang * 6.0);
+  float ring = smooth(0.25, 0.75, petal) * (1.0 - smooth(1.5, 2.3, r)) * smooth(0.05, 0.45, r);
+  float pattern = ring; // 中心は円盤の影で暗い
+  vector L = normalize(set(0.0, 1.0, 0.25));
+  float ndl = max(dot(n, L), 0.0);
+  vector col = set(0.85, 0.83, 0.79) * (ambient + pattern * (0.3 + 0.7 * ndl) * 1.6) + set(0.07, 0.04, 0.01) * pattern;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

@@ -1,0 +1,101 @@
+// オーロラのカーテン(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、空・星・幕の色を Cd、幕の明るさを aurora に書く。
+// 縦の筋(sin の重ね)に下端の波と高さ方向の包絡を掛け、下は緑・上は紫寄りにする。
+// aurora_on = 0 では星だけの暗い空。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・intensity・ray_freq・wave_amp・aurora_on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+
+// 星: 格子ごとに 1 つ、位置と明るさをハッシュで決める。瞬きの時間係数 3 は整数周期
+float stars(float ux; float uy; float phase)
+{
+    float gx = ux * 220.0;
+    float gy = uy * 124.0;
+    float cx = floor(gx);
+    float cy = floor(gy);
+    float fx = frac(gx) - 0.5;
+    float fy = frac(gy) - 0.5;
+    float rnd = hash21(cx, cy);
+    float ox = (hash21(cx + 17.17, cy + 17.17) - 0.5) * 0.7;
+    float oy = (hash21(cx + 43.43, cy + 43.43) - 0.5) * 0.7;
+    float dx = fx - ox;
+    float dy = fy - oy;
+    float d = sqrt(dx * dx + dy * dy);
+    float core = 1.0 - smooth(0.0, 0.09, d);
+    float twinkle = 0.75 + 0.25 * sin(phase * 3.0 + rnd * TAU);
+    float on = (rnd >= 0.92) ? 1.0 : 0.0;
+    return core * on * (0.35 + 0.65 * frac(rnd * 7.31)) * twinkle;
+}
+
+// 幕 1 枚分。戻り値は (明るさ, 下端からの高さ h)
+vector2 curtain(float ux; float uy; float phase; float base; float shift; float wave_amp; float ray_freq)
+{
+    // 下端の波: 横周期 2 と 5、時間係数 1 と −2(すべて整数周期)
+    float edge = base
+        + wave_amp * sin(ux * TAU * 2.0 + phase + shift)
+        + wave_amp * 0.5 * sin(ux * TAU * 5.0 - phase * 2.0 + shift * 1.7);
+    float h = uy - edge;
+    // 高さの包絡: 下端で立ち上がり、上へ exp でゆっくり落ちる
+    float env = smooth(0.0, 0.07, h) * exp(-max(h, 0.0) * 3.4);
+    env *= 1.0 - smooth(0.82, 1.0, uy);             // 板の上端では消し切る
+    float fringe = exp(-abs(h) * 24.0) * 0.55 * smooth(-0.01, 0.02, h); // 下端の明るい縁
+    // 縦筋: 横位置を高さでずらして曲げ、細かい sin に緩い明暗の帯を重ねる
+    float warp = 0.045 * sin(uy * 5.0 - phase + ux * TAU * 2.0 + shift);
+    float rays = 0.5 + 0.5 * sin((ux + warp) * ray_freq
+        + 1.6 * sin(ux * TAU * 7.0 - phase * 2.0 + shift));
+    rays = pow(rays, 1.8);
+    float bands = 0.55 + 0.45 * sin(ux * TAU * 6.0 + phase
+        + 1.8 * sin(ux * TAU * 2.0 - phase + shift));
+    float side = smooth(0.0, 0.10, ux) * (1.0 - smooth(0.90, 1.0, ux));
+    float b = (env + fringe) * side * (0.30 + 0.70 * rays) * bands;
+    return set(b, h);
+}
+
+// 高さで引く色: 下は緑(#26ff8c)、中ほどは青緑(#3fd8c7)、上は紫寄り(#8a5cff)。線形の値
+vector aurora_color(float h)
+{
+    float g = clamp(h * 1.7, 0.0, 1.0);
+    vector col = lerp({0.02, 1.0, 0.26}, {0.05, 0.69, 0.57}, smooth(0.0, 0.45, g));
+    return lerp(col, {0.25, 0.11, 1.0}, smooth(0.45, 1.0, g));
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float intensity = chf("intensity");
+float ray_freq = chf("ray_freq");
+float wave_amp = chf("wave_amp");
+float aurora_on = chf("aurora_on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+// 暗い空: 地平側と天頂側の色を混ぜ、淡い光を置く(GLSL 版の既定値に合わせた定数)
+vector col = lerp({0.02, 0.02, 0.02}, {0.20, 0.25, 0.30}, uy) * 0.12 + {0.004, 0.008, 0.020};
+float gdx = (ux - 0.36) * 1.78;
+float gdy = uy - 0.72;
+col += {2.6, 2.5, 2.4} * exp(-(gdx * gdx + gdy * gdy) * 8.0) * 0.045;
+
+// 幕 2 枚: 手前は低く明るく、奥は高く薄く紫寄り
+vector2 c1 = curtain(ux, uy, phase, 0.30, 0.0, wave_amp, ray_freq);
+vector2 c2 = curtain(ux, uy, phase, 0.52, 2.1, wave_amp, ray_freq);
+c2.x *= 0.38;
+float bright = (c1.x + c2.x) * intensity * aurora_on;
+
+// 星は幕の明るい所で沈める
+col += {2.6, 2.5, 2.4} * 0.35 * stars(ux, uy, phase) * (1.0 - 0.7 * clamp(bright, 0.0, 1.0));
+
+col += aurora_color(c1.y) * c1.x * intensity * aurora_on;
+col += lerp(aurora_color(c2.y), {0.25, 0.11, 1.0}, 0.5) * c2.x * intensity * aurora_on;
+
+v@Cd = col;
+f@aurora = bright;

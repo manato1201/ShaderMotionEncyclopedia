@@ -1,0 +1,21 @@
+// 質点とばねの布(波が伝わる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 質点の奥行きは、行ごとに位相が遅れる波 z = A·(行の割合)·sin(kx − ωt − 遅れ·行)。
+// 入力は Line SOP の 63 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float spacing = chf("spacing");
+float amp = chf("amp");
+float lag = chf("lag");
+float i = @ptnum;
+float t = @Time;
+float col = i - floor(i / 9) * 9;
+float row = floor(i / 9);
+float x = (col - 4) * spacing;
+float depth = row / 6;
+float w = 2 * PI * 3 / loop;
+float z = amp * depth * sin(1.8 * x - lag * row - w * t);
+float sag = 0.05 * depth * (1 - pow(x / (4 * spacing), 2));
+vector p = set(x, 2.3 - row * spacing - sag, z);
+v@P = p;
+f@frac = i / max(count - 1, 1);

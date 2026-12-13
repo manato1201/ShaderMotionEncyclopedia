@@ -1,0 +1,10 @@
+// 薄膜の虹色(Houdini / Attribute Wrangle・Run Over: Points)
+// 法線と固定した視線方向の角度から色相を回し、Cd に書く。
+float thickness = chf("thickness");
+vector view_dir = normalize({0.45, 0.35, 1.0});
+float ndv = clamp(dot(normalize(@N), view_dir), 0.0, 1.0);
+float film = (1.0 - ndv) * thickness + noise(@P * 3.0) * 0.35;
+f@film_hue = film;
+vector rainbow = 0.55 + 0.45 * cos(6.2831853 * (film + set(0.0, 0.33, 0.67)));
+float fres = pow(1.0 - ndv, 2.0);
+v@Cd = lerp({0.16, 0.18, 0.22}, rainbow, clamp(0.35 + fres, 0.0, 1.0));

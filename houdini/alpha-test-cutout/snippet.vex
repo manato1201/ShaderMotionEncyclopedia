@@ -1,0 +1,18 @@
+// アルファテストの切り抜き(葉の板)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(半透明で重ねる(板の縁が見える))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float cutoff = chf("cutoff");
+float leaf_scale = chf("leaf_scale");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float u = clamp(pos.x * 0.5 + 0.5, 0.0, 1.0);
+float v = clamp(pos.y * 0.5 + 0.5, 0.0, 1.0);
+vector cell = set(frac(u * leaf_scale) - 0.5, frac(v * 4.0) - 0.5, 0.0);
+float leaf = 1.0 - smooth(0.42, 0.5, length(set(cell.x * 2.4, cell.y * 1.05, 0.0)));
+f@alpha = leaf;
+f@keep = leaf >= cutoff ? 1.0 : 0.0;
+v@Cd = lerp({0.18, 0.42, 0.31}, {1.0, 0.69, 0.34}, f@keep * 0.35) * (0.3 + max(dot(N, light), 0.0));

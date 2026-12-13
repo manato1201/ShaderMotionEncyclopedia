@@ -1,0 +1,12 @@
+// 風の筋(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点を流れの断面として、球(中心 0,1.45,0・半径 0.62)の近くで放射状に押し出す。
+// phase が流れの進み具合。deflect 0 でまっすぐな流れになる。
+float x = -2.6 + frac(@P.x / 4.0 + 0.5 + chf("phase") / (2.0 * PI)) * 5.2;
+vector off = set(0.0, @P.z * 0.55, @P.x * 0.0 + (@ptnum % 61) / 60.0 * 2.1 - 1.05);
+float rad = sqrt(off.y * off.y + off.z * off.z);
+float push = exp(-pow(x / 0.9, 2.0)) * max(0.75 - rad, 0.0) * 1.2 * chf("deflect");
+vector n = rad > 0.001 ? set(0.0, off.y, off.z) / rad : set(0.0, 1.0, 0.0);
+@P = set(x, 1.45, 0.0) + off + n * push;
+v@v = normalize(set(1.0, n.y, n.z) * set(1.0, push * (-2.0 * x / 0.81), push * (-2.0 * x / 0.81)));
+f@value = push;
+v@Cd = lerp({0.25, 0.85, 0.78}, {0.89, 0.87, 0.84}, clamp(push, 0.0, 1.0) * 0.7);

@@ -1,0 +1,15 @@
+// 周回する粒(Houdini / Attribute Wrangle・Run Over: Points)
+// 粒ごとに軌道半径と傾きを決め、角速度は内側ほど大きくする。
+// phase を 0 → 2π で動かすとループ 12 秒分進む(内側 2 周・外側 1 周)。spin 0 で止まった分布になる。
+float rad = 0.45 + 0.75 * rand(@ptnum * 3 + 11);
+float ph = rand(@ptnum * 5 + 7) * 2.0 * PI;
+float tilt = (rand(@ptnum * 7 + 3) * 2.0 - 1.0) * 0.6;
+float dirSign = rand(@ptnum * 11 + 5) < 0.18 ? -1.0 : 1.0;
+float cyc = rad < 0.646 ? 2.0 : 1.0; // phase 1 周(12s 相当)で内側 2 周・外側 1 周
+float ang = ph + dirSign * chf("phase") * cyc * chf("spin");
+vector p = set(cos(ang) * rad, sin(ang) * rad * 0.55, sin(ang) * rad * 0.8);
+float c = cos(tilt), s = sin(tilt);
+@P = set(0.0, 1.5, 0.0) + set(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+f@value = rad;
+f@pscale = 0.02;
+v@Cd = lerp({0.6, 0.55, 1.0}, {0.25, 0.85, 0.78}, clamp((rad - 0.45) / 0.75, 0.0, 1.0));

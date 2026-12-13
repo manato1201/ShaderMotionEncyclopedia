@@ -1,0 +1,13 @@
+// 色相回転(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd を、明るさの軸の周りに shift 度回す。パラメータはスペアパラメータで出す。
+float shift = chf("shift");
+float amount = chf("amount");
+float a = radians(shift);
+float ca = cos(a);
+float sa = sin(a);
+vector s = v@Cd;
+vector r = set(
+    dot(s, set(0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.500 * sa)),
+    dot(s, set(0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa)),
+    dot(s, set(0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa)));
+v@Cd = clamp(lerp(s, r, amount), set(0, 0, 0), set(1, 1, 1));

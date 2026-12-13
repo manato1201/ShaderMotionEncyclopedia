@@ -1,0 +1,22 @@
+// ノイズ変位(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    if (on < 0.5) return p;
+  float ph = amount * 6.2831853;
+  float n = sin(p.x * 4.1 + ph) * 0.45 + sin(p.y * 5.3 - ph * 2.0) * 0.35
+          + sin(p.z * 4.7 + ph * 1.0) * 0.35 + sin((p.x + p.y) * 8.0 - ph) * 0.18;
+  p += normalize(p) * n * strength;
+  return p;
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

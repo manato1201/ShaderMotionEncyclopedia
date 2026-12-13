@@ -1,0 +1,56 @@
+// 星のワープ(Houdini / Attribute Wrangle・Run Over: Detail)
+// 星 72 個を、尾と頭の 2 点からなる折れ線として作る。各星は角度と位相の種を持ち、
+// 位相は時間で進んで循環する。半径は位相の 1.6 乗で外へ加速し、筋の長さは速度に比例する。
+// warp = 0 では位相が進まず筋の長さも 0 になり、尾と頭が重なった止まった点になる。
+// パラメータ time・warp・cycles・loop・exposure は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float tsec = chf("time");        // ループ内の時刻(秒)
+float warp = chf("warp");        // 1 = 流れる / 0 = 止まった星
+float cycles = chf("cycles");    // 1 ループで星が何周するか(整数で頭尾一致)
+float loop_sec = chf("loop");    // ループ秒数
+float exposure = chf("exposure");// 筋の長さ = 速度 × この秒数
+
+float r_min = 0.04;              // 星が生まれる半径
+float r_max = 1.85;              // 星が消える半径
+
+addpointattrib(0, "Cd", {1, 1, 1});
+addpointattrib(0, "phase", 0.0);
+addpointattrib(0, "radius", 0.0);
+addpointattrib(0, "pscale", 0.01);
+addprimattrib(0, "star", -1);
+
+for (int i = 0; i < 72; i++) {
+    float h1 = rand(i * 3.0 + 1.0);   // 角度の種
+    float h2 = rand(i * 3.0 + 2.0);   // 位相の種
+    float h3 = rand(i * 3.0 + 3.0);   // 大きさと色の種
+
+    float angle = h1 * 6.2831853;
+    vector dir = set(cos(angle), sin(angle), 0);
+    float ph = h2 + warp * cycles * tsec / loop_sec;
+    ph -= floor(ph);                                    // fract で循環
+    float r = lerp(r_min, r_max, pow(ph, 1.6));         // 外へ加速する
+    float vel = (r_max - r_min) * 1.6 * pow(ph, 0.6) * (cycles / loop_sec);
+    float streak = warp * exposure * vel;               // 筋の長さは速度に比例
+    vector head = dir * r;
+    vector tail = dir * max(r - streak, 0.0);           // 尾は中心方向へ戻る
+
+    float fade = smooth(0.0, 0.08, ph) * (1.0 - smooth(0.85, 1.0, ph));
+    vector tint = lerp({0.75, 0.85, 1.0}, {1.0, 0.9, 0.75}, h3);
+    vector col = tint * fade * lerp(0.45, 1.6, ph) * 2.2;
+    float w = 0.011 * lerp(0.55, 1.9, ph) * (0.7 + 0.7 * h3);
+
+    int pt_tail = addpoint(0, tail);
+    int pt_head = addpoint(0, head);
+    setpointattrib(0, "Cd", pt_tail, col * 0.2, "set"); // 尾ほど薄く
+    setpointattrib(0, "Cd", pt_head, col, "set");
+    setpointattrib(0, "phase", pt_tail, ph, "set");
+    setpointattrib(0, "phase", pt_head, ph, "set");
+    setpointattrib(0, "radius", pt_tail, length(tail), "set");
+    setpointattrib(0, "radius", pt_head, r, "set");
+    setpointattrib(0, "pscale", pt_tail, w, "set");
+    setpointattrib(0, "pscale", pt_head, w, "set");
+
+    int prim = addprim(0, "polyline");
+    addvertex(0, prim, pt_tail);
+    addvertex(0, prim, pt_head);
+    setprimattrib(0, "star", prim, i, "set");
+}

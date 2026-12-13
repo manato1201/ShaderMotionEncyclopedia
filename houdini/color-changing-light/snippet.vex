@@ -1,0 +1,18 @@
+// 色が巡る照明(色相を回す)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。余弦のパレットで光の色を巡らせ、拡散と距離の減衰で白い面を染める。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+vector lamp_pos = chv("lamp_pos");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float hue = @Time / loop;
+  vector tint = set(0.5 + 0.5 * cos(6.2831853 * hue), 0.5 + 0.5 * cos(6.2831853 * (hue + 0.33)), 0.5 + 0.5 * cos(6.2831853 * (hue + 0.67)));
+  vector toP = v@P - lamp_pos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.12 * dist * dist);
+  float ndl = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  vector col = set(0.88, 0.87, 0.85) * ambient + tint * (0.25 + 0.75 * ndl) * att * 1.5;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

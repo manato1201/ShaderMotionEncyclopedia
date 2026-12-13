@@ -1,0 +1,16 @@
+// 平面反射(床に映る天井の光)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(拡散だけの床)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float reflection = chf("reflection");
+float ripple = chf("ripple");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+vector n_rip = normalize(N + set(noise(pos * 6.0) - 0.5, 0.0, noise(pos * 6.0 + {13.1, 13.1, 13.1}) - 0.5) * ripple * 4.0);
+vector dir = reflect(-V, n_rip);
+f@fresnel = lerp(0.32, 1.0, pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0));
+float up = clamp(dir.y, 0.0, 1.0);
+v@Cd = {0.13, 0.14, 0.16} * (0.3 + max(dot(N, light), 0.0)) + {1.0, 0.78, 0.45} * f@fresnel * reflection * on * up;

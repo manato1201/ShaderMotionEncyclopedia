@@ -1,0 +1,8 @@
+// 上向きの面に積もる雪(Houdini / Attribute Wrangle・Run Over: Points)
+// 法線の Y 成分にしきい値を置き、雪のマスクと色を書く。
+float threshold = chf("threshold");
+float width = chf("width");
+float wobble = (noise(@P * 5.0) - 0.5) * 0.16;
+float snow = smooth(threshold - width, threshold + width, normalize(@N).y + wobble);
+f@snow = snow;
+v@Cd = lerp({0.36, 0.34, 0.33}, {0.92, 0.95, 1.0}, snow);

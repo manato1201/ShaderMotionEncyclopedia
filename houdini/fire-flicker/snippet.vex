@@ -1,0 +1,10 @@
+// 炎のゆらぎ(Houdini / Attribute Wrangle・Run Over: Points)
+// 高さと上へ流れるノイズで、炎の色と濃さを作る。
+float rise = chf("rise");
+float time = chf("time");
+float h = clamp(@P.y * 0.5 + 0.5, 0.0, 1.0);
+float n = noise(set(@P.x * 4.0, @P.y * 3.0 - time * rise, 0.0));
+vector col = lerp({1.0, 0.95, 0.75}, {1.0, 0.62, 0.12}, smooth(0.0, 0.45, h));
+col = lerp(col, {0.85, 0.22, 0.03}, smooth(0.45, 1.0, h));
+v@Cd = col * (1.6 + n * 1.2);
+f@alpha = clamp(1.0 - h + (n - 0.5) * 0.55, 0.0, 1.0);

@@ -1,0 +1,23 @@
+// 二重らせんの並び(位相で回す)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は格子に並べた点(Grid SOP・Points)。点の位置から列と行を求め、角度 = 段 / 23 × 720° + 時刻 / 8s × 360°。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で形を置く。
+float loop = chf("loop");
+float start = chf("start");
+float spread = chf("spread");
+float duration = chf("duration");
+float reset = chf("reset");
+int cols = int(chf("cols"));
+int rows = int(chf("rows"));
+float spacing = chf("spacing");
+
+int col = int(floor(v@P.x / spacing + (cols - 1) * 0.5 + 0.5));
+int row = int(floor(v@P.z / spacing + (rows - 1) * 0.5 + 0.5));
+float delay01 = float(col) / float(cols - 1);
+float d = delay01 * spread;
+float tt = @Time % loop;
+float a = frac(@Time / loop);
+f@delay = d;
+f@amount = a;
+float ang = (float(col) / float(cols - 1)) * 4 * PI + row * PI + (@Time / loop) * 2 * PI;
+v@P = set(cos(ang) * 0.85, 0.35 + col * 0.11, sin(ang) * 0.85);
+v@Cd = lerp({0.55, 0.58, 0.61}, {0.25, 0.85, 0.78}, clamp(a, 0, 1));

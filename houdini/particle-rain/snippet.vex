@@ -1,0 +1,11 @@
+// 雨の粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// 点ごとに生まれる場所を乱数で決め、age = frac(phase ÷ 2π + 乱数) で落とす。
+// 速度 v@v の向きが筋の向きになる。slant 0 で真下に落ちる。
+float age = frac(chf("phase") / (2.0 * PI) + rand(@ptnum * 3 + 11));
+float x0 = (rand(@ptnum * 5 + 7) * 2.0 - 1.0) * 2.1;
+float z0 = (rand(@ptnum * 7 + 3) * 2.0 - 1.0) * 1.5;
+float slant = chf("slant");
+@P = set(x0 + slant * (age - 0.5), 3.2 - 3.0 * age, z0);
+v@v = set(slant, -3.0, 0.0);
+f@value = slant;
+v@Cd = {0.62, 0.85, 1.0};

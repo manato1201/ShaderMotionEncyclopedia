@@ -1,0 +1,49 @@
+// ゆっくり始まりゆっくり止まる(Houdini / Attribute Wrangle・Run Over: Points)
+// 点 3 つをレーンとし、点番号 0 等速・1 イーズイン・2 イーズイン・アウトの進み具合で
+// 横へ置く。距離も片道の時間も同じなので、両端には同時に着き、途中だけ離れる。
+// 時刻の割り振りはデモと同じ: 左端で静止 → 往路 → 右端で静止 → 復路(ループ 6 秒)。
+// パラメータ time・loop・half_travel・lane_spacing は、ラングルの
+// 「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop = chf("loop");
+float half_travel = chf("half_travel");
+float lane_spacing = chf("lane_spacing");
+
+int lane = @ptnum;
+
+// 進み具合 u(0..1)の付け替え
+float u = 0.0;
+int returning = 0;
+float x = time - floor(time / loop) * loop;
+float half_hold = loop / 12.0;  // 左端の静止はループの頭と尻に半分ずつ
+float leg = loop / 3.0;         // 片道
+float hold = loop / 6.0;        // 右端の静止
+if (x < half_hold) {
+    u = 0.0;
+} else if (x < half_hold + leg) {
+    u = (x - half_hold) / leg;
+} else if (x < half_hold + leg + hold) {
+    u = 1.0;
+} else if (x < half_hold + 2.0 * leg + hold) {
+    u = (x - half_hold - leg - hold) / leg;
+    returning = 1;
+} else {
+    u = 0.0;
+}
+
+float eased = u;
+if (lane == 1) eased = u * u;
+if (lane == 2) eased = u * u * (3.0 - 2.0 * u);
+// 復路では同じ式を逆向きに使う(静止中は u が端の値なので、そのまま使える)
+float progress = returning ? 1.0 - eased : eased;
+
+@P = set(lerp(-half_travel, half_travel, progress), lane * lane_spacing, 0.0);
+f@progress = progress;
+i@lane = lane;
+if (lane == 2) {
+    v@Cd = {1.0, 0.62, 0.3};
+} else if (lane == 1) {
+    v@Cd = {0.5, 0.53, 0.57};
+} else {
+    v@Cd = {0.85, 0.82, 0.76};
+}

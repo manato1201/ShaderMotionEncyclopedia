@@ -1,0 +1,9 @@
+// 布の光沢(逆フレネル)(Houdini / Attribute Wrangle・Run Over: Points)
+// 法線と固定した視線方向から、縁ほど強い sheen の量を属性に書く。
+float power = chf("sheen_power");
+float amount = chf("sheen_amount");
+vector view_dir = normalize({0.45, 0.35, 1.0});
+float ndv = clamp(dot(normalize(@N), view_dir), 0.0, 1.0);
+float sheen = pow(1.0 - ndv, power) * amount;
+f@sheen = sheen;
+v@Cd = lerp({0.32, 0.10, 0.22}, {0.85, 0.55, 0.70}, clamp(sheen, 0.0, 1.0));

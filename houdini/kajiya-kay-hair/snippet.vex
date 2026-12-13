@@ -1,0 +1,31 @@
+// カジヤ・ケイの髪のハイライト(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float shininess = chf("shininess");
+float shift = chf("shift");
+float spec_strength = chf("spec_strength");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.29, 0.204, 0.157};
+vector accent = {1.0, 0.69, 0.337};
+
+vector tang = {0.0, 1.0, 0.0};
+vector tang1 = normalize(tang + N * shift);
+vector tang2 = normalize(tang - N * shift);
+float th1 = dot(tang1, H);
+float th2 = dot(tang2, H);
+float lobe1 = pow(sqrt(max(1.0 - th1 * th1, 0.0)), shininess);
+float lobe2 = pow(sqrt(max(1.0 - th2 * th2, 0.0)), shininess * 0.35);
+float gate = smooth(-0.25, 0.35, dot(N, L));
+float hairSpec = (lobe1 + lobe2 * 0.65) * gate;
+float roundSpec = pow(max(dot(N, H), 0.0), 48.0) * gate;
+f@term = lerp(roundSpec, hairSpec, on) * spec_strength;
+float diff = clamp((dot(N, L) + 0.5) / 1.5, 0.0, 1.0);
+v@Cd = base * (0.2 + 0.8 * diff) + accent * f@term;

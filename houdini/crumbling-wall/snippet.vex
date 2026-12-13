@@ -1,0 +1,34 @@
+// 崩れる壁(遅れの伝播)(Houdini / Attribute Wrangle・Run Over: Points)
+// れんがの遅れは衝撃点からの距離 / 伝播速度。遅れた分だけ落下の開始がずれる。
+// 入力は Line SOP の 40 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float speed = chf("speed");
+float gravity = chf("gravity");
+float i = @ptnum;
+float t = @Time;
+float col = i - floor(i / 8) * 8;
+float row = floor(i / 8);
+float offset = (row - floor(row / 2) * 2) * 0.21;
+float hx = (col - 3.5) * 0.42 + offset - 0.105;
+float hy = 0.105 + row * 0.21;
+float x = t - floor(t / loop) * loop;
+float tau = x - 0.7;
+float dist = sqrt((hx + 1.7) * (hx + 1.7) + (hy - 0.1) * (hy - 0.1));
+float tt = tau - dist / speed;
+vector p;
+if (tt <= 0) {
+    p = set(hx, hy, 0);
+} else {
+    float h = sin(i * 3 * 127.1) * 43758.5453;
+    h = h - floor(h);
+    float resty = 0.105 + h * 0.16;
+    float fall = sqrt(2 * max(hy - resty, 0.01) / gravity);
+    float y = max(hy - 0.5 * gravity * min(tt, fall) * min(tt, fall), resty);
+    float u = min(tt / fall, 1);
+    p = set(hx + 0.45 * u, y, 0);
+    p = lerp(p, set(hx, hy, 0), smooth(5.4, 6.6, x));
+}
+v@P = p;
+f@frac = i / max(count - 1, 1);

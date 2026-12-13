@@ -1,0 +1,27 @@
+// 稜線の山脈(リジッドノイズ)(Houdini / Attribute Wrangle・Run Over: Points)
+// Grid の各点で 1-|2n-1| の折り返しを重ね、高さ h と標高の色 Cd を書く。P.y にも高さを入れる。
+// パラメータ height・scale・ridged はスペアパラメータで出す(ridged 0 = fBm の丘)。
+float height = chf("height");
+float scale = chf("scale");
+float ridged = chf("ridged");
+
+vector2 p = set(@P.x, @P.z) * scale;
+float v = 0.0;
+float a = 0.5;
+float norm = 0.0;
+for (int i = 0; i < 5; i++) {
+    float n = noise(set(p.x, p.y, 0.0));
+    float ridge = 1.0 - abs(2.0 * n - 1.0);
+    ridge = ridge * ridge;
+    v += a * lerp(n, ridge, ridged);
+    norm += a;
+    p = p * 2.03 + 17.1;
+    a *= 0.5;
+}
+float h = v / norm;
+f@h = h;
+@P.y += h * height;
+vector low = {0.17, 0.29, 0.27};
+vector mid = {0.55, 0.58, 0.61};
+vector high = {0.93, 0.95, 0.96};
+v@Cd = lerp(lerp(low, mid, smooth(0.15, 0.55, h)), high, smooth(0.62, 0.85, h));

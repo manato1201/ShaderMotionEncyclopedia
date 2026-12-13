@@ -1,0 +1,9 @@
+// モザイク(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点の位置を升目へ丸め、升目ごとに同じ色を Cd に入れる。
+// パラメータ cells は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float cells = chf("cells");
+
+vector2 grid = set(cells, cells * 0.625);
+vector2 cell = floor(set(@P.x + 0.5, @P.y + 0.5) * grid);
+f@cell_id = cell.x * 1000.0 + cell.y;
+v@Cd = hsvtorgb(set(rand(cell), 0.55, 0.9));

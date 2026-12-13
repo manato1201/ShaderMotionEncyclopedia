@@ -1,0 +1,20 @@
+// 卓上ランプの調光(暗くなるほど赤みが増す)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。三角波の調光係数で明るさを落とし、色を暖かい橙へ寄せる。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+vector lamp_pos = chv("lamp_pos");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float u = @Time / loop;
+  float tri = 1.0 - abs(1.0 - 2.0 * (u - floor(u)));
+  float level = 0.18 + 0.82 * tri;
+  vector tint = lerp(set(1.0, 0.54, 0.24), set(1.0, 0.85, 0.66), level);
+  vector toP = v@P - lamp_pos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.16 * dist * dist);
+  float ndl = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  vector col = set(0.82, 0.8, 0.76) * ambient + tint * level * att * (0.3 + 0.7 * ndl) * 1.8;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

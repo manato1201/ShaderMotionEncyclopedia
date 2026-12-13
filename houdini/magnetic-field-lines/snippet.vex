@@ -1,0 +1,15 @@
+// 磁力線(Houdini / Attribute Wrangle・Run Over: Points)
+// 点を 24 本 × 48 区間に割り当て、双極子の磁力線 r = L sin²θ の上に置く。
+// 高さは見やすく 1.6 倍に伸ばしている。phase は明るさの波の進み具合。
+int line = (@ptnum / 48) % 24;
+int seg = @ptnum % 48;
+float u = seg / 47.0;
+float theta = lerp(0.18, PI - 0.18, u);
+float phi = (line / 6) * PI * 0.5 + 0.4;
+float L = (0.55 + 0.16 * (line % 6)) * chf("spread");
+float s = sin(theta);
+float r = L * s * s;
+@P = set(cos(phi) * r * s, 1.45 + r * cos(theta) * 1.6, sin(phi) * r * s);
+f@value = length(@P - set(0.0, 1.45, 0.0));
+float dash = 0.5 + 0.5 * sin(2.0 * PI * (u * 3.0 - chf("phase") / (2.0 * PI)));
+v@Cd = lerp({0.89, 0.87, 0.84}, {1.0, 0.44, 0.38}, abs(cos(theta))) * (0.4 + 0.6 * dash);

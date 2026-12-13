@@ -1,0 +1,37 @@
+// 影のバイアスとアクネ(縞の除去)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float bias_value = chf("bias_value");
+float texel = chf("texel");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.851, 0.827, 0.784};
+vector accent = {0.604, 0.549, 1.0};
+
+vector occCenter = {-0.95, 1.05, 0.0};
+float bias = bias_value * on * (@P.x > 0.0 ? 1.0 : 0.0);
+vector tang1 = normalize(cross({0.0, 1.0, 0.0}, L));
+vector tang2 = cross(L, tang1);
+float uCoord = dot(@P, tang1);
+float vCoord = dot(@P, tang2);
+float centerU = (floor(uCoord / texel) + 0.5) * texel;
+float centerV = (floor(vCoord / texel) + 0.5) * texel;
+float planeD = dot(N, @P);
+float denomNL = max(dot(L, N), 0.05);
+float depthCenter = (planeD - centerU * dot(tang1, N) - centerV * dot(tang2, N)) / denomNL;
+float stored = depthCenter;
+float acne = dot(@P, L) + bias < stored ? 1.0 : 0.0;
+vector shadowPos = @P + L * bias * 0.6;
+vector toCenter = occCenter - shadowPos;
+float tca = dot(toCenter, L);
+float d2 = dot(toCenter, toCenter) - tca * tca;
+float castShadow = (tca > 0.0 && d2 < 0.55 * 0.55) ? 1.0 : 0.0;
+f@term = max(acne, castShadow);
+v@Cd = base * (0.2 + 0.8 * ndl * (1.0 - f@term * 0.85));

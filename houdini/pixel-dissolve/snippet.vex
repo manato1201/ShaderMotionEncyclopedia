@@ -1,0 +1,18 @@
+// ピクセル化して消える(Houdini / Attribute Wrangle・Run Over: Primitives)
+// 面の中心を升目に区切り、升目ごとの乱数が progress を下回った面を消す。
+// パラメータ progress・cell は、ラングルの「スペアパラメータを作る」ボタンで出す。
+vector c = 0;
+int pts[] = primpoints(0, @primnum);
+foreach (int p; pts) c += point(0, "P", p);
+c /= len(pts);
+vector cell = floor(c / chf("cell"));
+float progress = chf("progress");
+float n = rand(cell);
+f@cell_hash = n;
+if (n < progress || progress >= 1.0) {
+    removeprim(0, @primnum, 1);
+} else {
+    float edge = (1.0 - smooth(progress, progress + 0.04, n)) * smooth(0.0, 0.04, progress);
+    f@edge = edge;
+    v@Cd = lerp({0.89, 0.87, 0.84}, {0.25, 3.4, 3.1}, edge);
+}

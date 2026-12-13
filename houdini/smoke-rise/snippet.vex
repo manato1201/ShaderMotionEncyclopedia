@@ -1,0 +1,39 @@
+// 立ちのぼる煙(Houdini / Attribute Wrangle・Run Over: Detail)
+// 煙の塊 24 個を点として作る。各点は年齢 age = frac(time / 8 + seed) を持ち、
+// 年齢とともに上がって広がり(pscale)、薄れる(alpha)。animate = 0 では年齢が固定分布になり静止する。
+// できた点に Copy to Points で板や球を写すと煙になる。
+// パラメータ time・loop_seconds・animate・density・sway は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float animate = chf("animate");
+float density = chf("density");
+float sway = chf("sway");
+
+for (int i = 0; i < 24; i++) {
+    float seed = float(i) / 24.0;
+    float h1 = rand(i * 7 + 1);
+    float h2 = rand(i * 13 + 5);
+
+    // 年齢: 0 で生まれ、1 で消える
+    float age = frac(seed + animate * time / loop_seconds);
+
+    // 中心: 下(-0.95)から上(1.00)へ上がり、上がるほど横へ揺れて流れる
+    float x = (h1 - 0.5) * 0.24 + sin(age * 6.2831853 + seed * 6.2831853) * sway * age;
+    float y = lerp(-0.95, 1.0, age);
+    int pt = addpoint(0, set(x, y, 0.0));
+
+    // 広がりながら上がる
+    float pscale = lerp(0.09, 0.34, age) * (0.8 + 0.4 * h2);
+    setpointattrib(0, "pscale", pt, pscale);
+
+    // 出入り: 生まれてすぐ濃くなり、上半分でゆっくり薄れる
+    float envelope = smooth(0.0, 0.12, age) * (1.0 - smooth(0.55, 1.0, age));
+    float alpha = clamp(envelope * density * (0.7 + 0.6 * h2), 0.0, 0.85);
+    setpointattrib(0, "alpha", pt, alpha);
+    setpointattrib(0, "age", pt, age);
+
+    // 根元ほど火の色を受ける
+    float warm = 1.0 - age;
+    vector cd = lerp({0.81, 0.83, 0.85}, {1.0, 0.69, 0.34}, warm * warm * warm * 0.5);
+    setpointattrib(0, "Cd", pt, cd);
+}

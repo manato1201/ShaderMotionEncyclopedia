@@ -1,0 +1,20 @@
+// 光の柱と塵(体積光の筋)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。傾く光の軸からの距離で柱の明るさを出し、軸方向で薄くする。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float sway = 0.35 * cos(6.2831853 * @Time / loop);
+  vector origin = set(-1.6, 4.2, -1.0);
+  vector dir = normalize(set(sway, -1.0, 0.28));
+  vector rel = v@P - origin;
+  float along = dot(rel, dir);
+  float perp = length(rel - dir * along);
+  float shaft = exp(-perp * perp * 1.6) * smooth(0.0, 1.6, along) * (1.0 - smooth(4.6, 6.6, along));
+  vector L = normalize(set(-sway, 1.0, -0.28));
+  float ndl = max(dot(n, L), 0.0);
+  vector col = set(0.83, 0.81, 0.77) * (ambient + 0.14 * ndl) + set(1.0, 0.82, 0.55) * shaft * (0.35 + 0.65 * ndl) * 1.5;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

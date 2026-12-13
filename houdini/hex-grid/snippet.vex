@@ -1,0 +1,20 @@
+// 六角格子(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の XY 座標を六角セルへ写し、中心からの距離で縁を出して Cd に入れる。
+// パラメータ scale・phase は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float scale = chf("scale");
+float phase = chf("phase");
+
+vector2 p = set(@P.x, @P.y) * scale;
+vector2 r = set(1.0, 1.7320508);
+vector2 h = r * 0.5;
+vector2 a = p - r * floor(p / r) - h;
+vector2 q = p - h;
+vector2 b = q - r * floor(q / r) - h;
+vector2 gv = dot(a, a) < dot(b, b) ? a : b;
+float d = max(abs(gv.x), abs(gv.x) * 0.5 + abs(gv.y) * 0.8660254);
+float edge = smooth(0.44, 0.5, d);
+f@edge = edge;
+float wave = 0.5 + 0.5 * sin(phase - length(p) * 0.4);
+float rr = rand(p - gv);
+vector cell = lerp(set(0.10, 0.30, 0.34), set(0.16, 0.55, 0.52), rr);
+v@Cd = lerp(cell * (0.75 + 0.45 * wave), set(0.92, 0.88, 0.78), edge);

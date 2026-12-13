@@ -1,0 +1,6 @@
+// 短縮(向きで見かけの長さが縮む)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
+float ang = radians(68.0) * (0.5 - 0.5 * cos(2 * PI * @Time / 8.0));
+f@cue = 1 - cos(ang);
+f@apparent = 3.6 * cos(ang);
+v@Cd = lerp(v@Cd, set(1.0, 0.55, 0.15), f@cue);

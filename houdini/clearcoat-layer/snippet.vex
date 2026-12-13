@@ -1,0 +1,18 @@
+// クリアコート層(下地の上に薄い艶)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(一層だけ(粗さ0.35))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float coat_amount = chf("coat_amount");
+float coat_roughness = chf("coat_roughness");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float rough_base = lerp(0.35, 0.55, on);
+float ndv = clamp(dot(N, V), 0.0, 1.0);
+vector coat_f = lerp({0.04, 0.04, 0.04}, {1.0, 1.0, 1.0}, pow(1.0 - ndv, 5.0));
+vector H = normalize(light + V);
+float coat_spec = pow(max(dot(N, H), 0.0), 1.0 / max(coat_roughness, 0.02)) * max(dot(N, light), 0.0);
+f@coat = on * coat_amount * (coat_f.x + coat_spec);
+v@Cd = {0.30, 0.05, 0.06} * (0.25 + max(dot(N, light), 0.0)) * (1.1 - rough_base * 0.3) + {1.0, 0.95, 0.9} * f@coat;

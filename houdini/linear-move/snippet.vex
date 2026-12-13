@@ -1,0 +1,13 @@
+// 等速で進む(リニア)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float p = 0;
+if (ph < 0.1) p = 0;
+else if (ph < 0.5) { float u = (ph - 0.1) / 0.4; p = u; }
+else if (ph < 0.6) p = 1;
+else { float u = (ph - 0.6) / 0.4; p = 1 - u * u * (3 - 2 * u); }
+f@value = p;
+if (@ptnum == 0) v@P = set(-1.6 + 3.2 * p, 0.35, 0);
+else v@P = set(1.6, 0.35, 0);

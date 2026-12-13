@@ -1,0 +1,13 @@
+// ジャンプの放物線(Houdini / Attribute Wrangle・Run Over: Points)
+// 滞空の進み具合 jump_u(0..1)から高さ h = jump_height·4u(1-u) を求め、各点を持ち上げる。
+// 縦速度 jump_v は微分 jump_height·4(1-2u)/air_time で、頂点(u=0.5)で 0 になる。
+// パラメータ jump_u・jump_height・air_time は、ラングルの「スペアパラメータを作る」ボタンで出す。
+// jump_u には滞空の区間で 0 → 1 のキーを打つ(休止の区間は 0 か 1 のまま)。
+float u = clamp(chf("jump_u"), 0.0, 1.0);
+float height = chf("jump_height");
+float air_time = max(chf("air_time"), 1e-4);
+
+float h = height * 4.0 * u * (1.0 - u);
+@P.y += h;
+f@jump_h = h;
+f@jump_v = height * 4.0 * (1.0 - 2.0 * u) / air_time;

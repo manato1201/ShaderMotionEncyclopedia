@@ -1,0 +1,20 @@
+// 金属度・粗さマップ(質感の分布図)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(全体が金属度0.5・粗さ0.45)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float cells = chf("cells");
+float rough_max = chf("rough_max");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float u = clamp(pos.x * 0.5 + 0.5, 0.0, 1.0);
+float v = clamp(pos.y * 0.5 + 0.5, 0.0, 1.0);
+float cell_x = min(floor(u * cells), cells - 1.0);
+float cell_y = min(floor(v * cells), cells - 1.0);
+float mx = cells > 1.0 ? cell_x / (cells - 1.0) : 0.0;
+float ry = cells > 1.0 ? cell_y / (cells - 1.0) : 0.0;
+f@metalness = lerp(0.5, mx, on);
+f@roughness = lerp(0.45, lerp(0.10, rough_max, ry), on);
+v@Cd = lerp({0.42, 0.44, 0.47}, {1.0, 0.62, 0.25}, f@metalness) * (1.05 - f@roughness * 0.45);

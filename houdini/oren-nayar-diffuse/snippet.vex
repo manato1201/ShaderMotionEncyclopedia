@@ -1,0 +1,30 @@
+// 粗い面の拡散(オーレン・ネイヤー)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float sigma = chf("sigma");
+float ambient = chf("ambient");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.851, 0.784, 0.706};
+vector accent = {1.0, 0.435, 0.38};
+
+float s2 = sigma * sigma;
+float coefA = 1.0 - 0.5 * s2 / (s2 + 0.33);
+float coefB = 0.45 * s2 / (s2 + 0.09);
+float thetaI = acos(clamp(dot(N, L), -1.0, 1.0));
+float thetaR = acos(clamp(dot(N, V), -1.0, 1.0));
+float alpha = max(thetaI, thetaR);
+float beta = min(thetaI, thetaR);
+vector projL = L - N * dot(N, L);
+vector projV = V - N * dot(N, V);
+float cosPhi = max(dot(projL, projV) / max(length(projL) * length(projV), 0.0001), 0.0);
+float roughTerm = ndl * (coefA + coefB * cosPhi * sin(alpha) * tan(min(beta, 1.45)));
+f@term = lerp(ndl, clamp(roughTerm, 0.0, 1.4), on);
+v@Cd = base * (ambient * 0.3 + f@term);

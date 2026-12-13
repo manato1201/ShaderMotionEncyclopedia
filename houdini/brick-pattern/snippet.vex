@@ -1,0 +1,50 @@
+// レンガ模様(段ごとにずらす)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに回し、f@value・f@accent と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// phase に 0 → 2π のキーを打つと模様が漂って元に戻る。
+
+float hash13(vector p) {
+    vector q = frac(p * 0.1031);
+    q += dot(q, set(q.z, q.y, q.x) + set(31.32, 31.32, 31.32));
+    return frac((q.x + q.y) * q.z);
+}
+vector hash33(vector p) {
+    vector q = frac(p * set(0.1031, 0.1030, 0.0973));
+    q += dot(q, set(q.y, q.x, q.z) + set(33.33, 33.33, 33.33));
+    return frac((set(q.x, q.x, q.y) + set(q.y, q.x, q.x)) * set(q.z, q.y, q.x));
+}
+
+vector2 faceUV(vector p; vector n) {
+    vector a = abs(n);
+    if (a.x >= a.y && a.x >= a.z) return set(p.z, p.y);
+    if (a.y >= a.z) return set(p.x, p.z);
+    return set(p.x, p.y);
+}
+
+
+vector brick(vector2 uv; float shiftOn) {
+    vector2 b = set(uv.x * 0.5, uv.y);
+    float row = floor(b.y);
+    b.x += shiftOn * 0.5 * (row - 2.0 * floor(row * 0.5));
+    vector2 id = floor(b);
+    vector2 f = b - id;
+    float mortar = min(min(f.x * 2.0, (1.0 - f.x) * 2.0), min(f.y, 1.0 - f.y));
+    float line = 1.0 - smooth(0.0, 0.06, mortar);
+    float tone = 0.35 + 0.65 * hash13(set(id.x, id.y, row));
+    return set(tone, line, 0.0);
+}
+vector pattern(vector p; vector n) {
+    return brick(faceUV(p, n), 1.0);
+}
+vector patternOff(vector p; vector n) {
+    return brick(faceUV(p, n), 0.0);
+}
+
+float scale = chf("scale");
+float phase = chf("phase");
+vector p = v@P * scale + set(sin(phase), 0.0, cos(phase) - 1.0) * 0.18;
+vector pat = pattern(p, normalize(v@N));
+f@value = clamp(pat.x, 0.0, 1.0);
+f@accent = clamp(pat.y, 0.0, 1.0);
+v@Cd = lerp(lerp({0.16, 0.18, 0.2}, {0.89, 0.87, 0.84}, f@value),
+            {1.000, 0.690, 0.337}, f@accent);

@@ -1,0 +1,19 @@
+// チルトシフト(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、focus_z の帯から離れるほど強く横にぼかす。
+// 格子の奥行き 4 を画面の高さとみなす。帯の半幅 band 0.16 は格子では 0.64、最大の間隔 step 0.05。
+// パラメータはスペアパラメータで出す。
+float focus_z = chf("focus_z");
+float band = chf("band");
+float step = chf("step");
+float k = smooth(band, band + 1.0, abs(@P.z - focus_z));
+vector sum = 0;
+float wsum = 0;
+for (int x = -2; x <= 2; x++) {
+    float w = exp(-float(x * x) / (2.0 * 1.2 * 1.2));
+    vector pos = @P + set(x * step * k, 0, 0);
+    int prim; vector uv;
+    xyzdist(1, pos, prim, uv);
+    sum += w * primuv(1, "Cd", prim, uv);
+    wsum += w;
+}
+v@Cd = lerp(v@Cd, sum / wsum, k);

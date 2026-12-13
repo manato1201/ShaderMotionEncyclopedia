@@ -1,0 +1,20 @@
+// リムライトの周回(輪郭の光が移る)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。視線と法線のなす角で輪郭を出し、後ろを振れる光の方位で偏りを付ける。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float swing = chf("swing");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float az = 3.1415927 + swing * cos(6.2831853 * @Time / loop);
+  vector lampPos = set(3.2 * sin(az), 1.9, 3.2 * cos(az));
+  vector viewDir = normalize(set(-v@P.x, 1.4 - v@P.y, 6.0 - v@P.z));
+  float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
+  vector toP = v@P - lampPos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.1 * dist * dist);
+  float back = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  vector col = set(0.8, 0.79, 0.76) * ambient + set(0.62, 0.85, 1.0) * rim * (0.25 + 0.75 * back) * att * 2.2;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

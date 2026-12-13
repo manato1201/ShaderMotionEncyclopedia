@@ -1,0 +1,18 @@
+// ボックスぼかし(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、半径 radius 点ぶんの四角い範囲を均等に平均する。
+// 格子の幅 4 を画面幅 320 px とみなすと、1 px は step 0.0125。パラメータはスペアパラメータで出す。
+int radius = chi("radius");
+float step = chf("step");
+float amount = chf("amount");
+vector sum = 0;
+int n = 0;
+for (int y = -radius; y <= radius; y++) {
+    for (int x = -radius; x <= radius; x++) {
+        vector pos = @P + set(x * step, 0, y * step);
+        int prim; vector uv;
+        xyzdist(1, pos, prim, uv);
+        sum += primuv(1, "Cd", prim, uv);
+        n += 1;
+    }
+}
+v@Cd = lerp(v@Cd, sum / max(n, 1), amount);

@@ -1,0 +1,16 @@
+// 姿勢で止める(ホールド)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = @Time % loop;
+float seg = floor(ph / 1.5);
+float local = ph - seg * 1.5;
+float poses[] = array(-50, 10, 55, -15);
+float a0 = poses[int(seg) % 4];
+float a1 = poses[(int(seg) + 1) % 4];
+float u = local < 1.0 ? 0 : smooth(1.0, 1.5, local);
+float ang = lerp(a0, a1, u);
+f@value = ang;
+float r = radians(ang);
+if (@ptnum == 0) v@P = set(sin(r) * 1.2, 0.55 + cos(r) * 1.2, 0);
+else v@P = set(0, 0.55, 0);

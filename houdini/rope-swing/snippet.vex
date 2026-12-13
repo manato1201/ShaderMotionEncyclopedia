@@ -1,0 +1,26 @@
+// ロープの揺れ(先が遅れる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 区間ごとの角度 θ(s) = A·cos(ωt − 遅れ·s) を積み上げると、しなるロープになる。
+// 入力は Line SOP の 17 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float length = chf("length");
+float amp = chf("amp");
+float lag = chf("lag");
+float i = @ptnum;
+float t = @Time;
+float s = i / (count - 1);
+float w = 2 * PI / loop;
+float px = 0;
+float py = 0;
+int n = 24;
+float ds = length * s / n;
+for (int k = 0; k < n; k++) {
+    float u = (k + 0.5) / n * s;
+    float theta = amp * cos(w * t - lag * u);
+    px += ds * sin(theta);
+    py -= ds * cos(theta);
+}
+vector p = set(px, 2.35 + py, 0);
+v@P = p;
+f@frac = i / max(count - 1, 1);

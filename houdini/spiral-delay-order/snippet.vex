@@ -1,0 +1,32 @@
+// 渦巻きの順番(外周から中心へ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は格子に並べた点(Grid SOP・Points)。点の位置から列と行を求め、遅れ = 渦巻きの順番 / 48 × 2.6s。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で形を置く。
+float loop = chf("loop");
+float start = chf("start");
+float spread = chf("spread");
+float duration = chf("duration");
+float reset = chf("reset");
+int cols = int(chf("cols"));
+int rows = int(chf("rows"));
+float spacing = chf("spacing");
+
+int col = int(floor(v@P.x / spacing + (cols - 1) * 0.5 + 0.5));
+int row = int(floor(v@P.z / spacing + (rows - 1) * 0.5 + 0.5));
+int layer = min(min(col, row), min(cols - 1 - col, rows - 1 - row));
+int side = cols - 2 * layer;
+int start_n = cols * cols - side * side;
+int off = 0;
+if (row == layer) off = col - layer;
+else if (col == cols - 1 - layer) off = side - 1 + (row - layer);
+else if (row == rows - 1 - layer) off = 2 * (side - 1) + (cols - 1 - layer - col);
+else off = 3 * (side - 1) + (rows - 1 - layer - row);
+float delay01 = float(start_n + off) / float(cols * cols - 1);
+float d = delay01 * spread;
+float tt = @Time % loop;
+float u = clamp((tt - start - d) / duration, 0, 1);
+float a = (u <= 0 || u >= 1) ? 0 : pow(sin(PI * u), 1.5);
+f@delay = d;
+f@amount = a;
+v@P = set(v@P.x, 0.18 + 0.35 * a, v@P.z);
+v@scale = set(1, 0.35 + 0.7 * a, 1);
+v@Cd = lerp({0.55, 0.58, 0.61}, {1.0, 0.69, 0.34}, clamp(a, 0, 1));

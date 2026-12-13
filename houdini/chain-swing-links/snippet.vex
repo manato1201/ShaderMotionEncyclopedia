@@ -1,0 +1,23 @@
+// 鎖の揺れ(輪ごとの遅れ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 輪ごとの角度 θ(k) = A·cos(ωt − 遅れ·k) を積み上げると、うねる鎖になる。
+// 入力は Line SOP の 14 点。点番号を部品の番号として使い、@Time だけで位置を決めるので、
+// どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float loop = chf("loop");
+float count = chf("count");
+float amp = chf("amp");
+float lag = chf("lag");
+float step = chf("step");
+float i = @ptnum;
+float t = @Time;
+float w = 2 * PI / loop;
+float px = 0;
+float py = 0;
+for (int k = 0; k < 14; k++) {
+    if (k > i) break;
+    float theta = amp * cos(w * t - lag * k);
+    px += step * sin(theta);
+    py -= step * cos(theta);
+}
+vector p = set(px, 2.35 + py, 0);
+v@P = p;
+f@frac = i / max(count - 1, 1);

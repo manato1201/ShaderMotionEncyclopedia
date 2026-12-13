@@ -1,0 +1,19 @@
+// ディテール法線の合成(粗い凹凸+細かい凹凸)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(粗い法線だけ)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float detail_strength = chf("detail_strength");
+float detail_scale = chf("detail_scale");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float h_coarse = noise(pos * 3.0);
+float h_detail = noise(pos * detail_scale + {7.3, 7.3, 7.3});
+f@detail = (h_detail - 0.5) * detail_strength * on;
+vector tangent = cross({0.0, 1.0, 0.0}, N);
+if (length(tangent) < 0.01) tangent = {1.0, 0.0, 0.0};
+tangent = normalize(tangent);
+vector n2 = normalize(N + tangent * f@detail + cross(N, tangent) * (h_coarse - 0.5) * 0.4);
+v@Cd = {0.42, 0.44, 0.40} * (0.25 + max(dot(n2, light), 0.0));

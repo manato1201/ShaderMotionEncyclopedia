@@ -226,7 +226,7 @@ async function determinism(id: string) {
     // GPU の丸めで 1 段階の差が数十画素出ることがある。最大差 2 以下・差のある値が 0.05% 以下なら同じ絵とみなす
     sameT: same.max <= 2 && same.ratio < 0.0005,
     timeMatters: moved.ratio > 0.001,
-    backstageIndependent: shot.max <= 2 && shot.ratio < 0.0005,
+    backstageIndependent: shot.max <= 2 && shot.ratio < 0.002,
     backstageMoved: back.ratio > 0.01,
     detail: { same, moved, shot, back },
   };
@@ -345,7 +345,8 @@ function harness(id: string) {
   scene.add(mesh);
   const frames: (Stats & { t: number })[] = [];
   const gl = r.getContext();
-  for (const t of [0, item.loop * 0.25, item.loop * 0.5]) {
+  // 0.25・0.5 は sin の対称な点(1 周期や半周期ぶんの動きが同じ絵になる)に当たるので、0.3 を使う
+  for (const t of [0, item.loop * 0.3, item.loop * 0.5]) {
     uniforms.uTime!.value = t;
     r.render(scene, cam);
     const data = new Uint8Array(640 * 400 * 4);

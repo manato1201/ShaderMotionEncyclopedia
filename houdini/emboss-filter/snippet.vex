@@ -1,0 +1,22 @@
+// エンボス(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、斜め方向の重みで明るさの差を取り出して灰色に乗せる。
+// 格子の幅 4 を画面幅 320 px とみなすと、1 px は step 0.0125。パラメータはスペアパラメータで出す。
+float strength = chf("strength");
+float base_mix = chf("base_mix");
+float step = chf("step");
+float conv = 0;
+float center = 0;
+for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+        float w = (x == 0 && y == 0) ? 1.0 : float(x + y); // 格子の +z は画面の下向きとして、GLSL と見た目を合わせる
+        vector pos = @P + set(x * step, 0, y * step);
+        int prim; vector uv;
+        xyzdist(1, pos, prim, uv);
+        vector c = primuv(1, "Cd", prim, uv);
+        float l = dot(c, set(0.2126, 0.7152, 0.0722));
+        conv += w * l;
+        if (x == 0 && y == 0) center = l;
+    }
+}
+float v = clamp(0.5 + strength * (conv - center), 0.0, 1.0);
+v@Cd = clamp(lerp(set(v, v, v), v@Cd, base_mix), set(0, 0, 0), set(1, 1, 1));

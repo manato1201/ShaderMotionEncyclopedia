@@ -1,0 +1,5 @@
+// 色反転(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd を 1 から引く。パラメータはスペアパラメータで出す。
+float amount = chf("amount");
+vector s = v@Cd;
+v@Cd = clamp(lerp(s, set(1, 1, 1) - s, amount), set(0, 0, 0), set(1, 1, 1));

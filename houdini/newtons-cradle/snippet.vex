@@ -1,0 +1,29 @@
+// ニュートンのゆりかご(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は X 方向に並んだ5個の点(Line SOP)。周期を4区間に分け、左右の端の点だけに
+// 振れ角 f@angle を付け、支点からひもの長さだけ下がった位置へ点を移す。中央は静止。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float amplitude = chf("amplitude");        // 振れ角の最大(rad)
+float period = chf("period");              // 周期(秒)
+float spacing = chf("spacing");            // 球の間隔
+float string_length = chf("string_length"); // 支点から球の中心までの長さ
+float pivot_y = chf("pivot_y");            // 支点の高さ
+
+float phase = @Time - period * floor(@Time / period);
+float quarter = period * 0.25;
+int q = min(3, int(floor(phase / quarter)));
+float u = (phase - q * quarter) / quarter;
+float rise = sin(3.14159265 * 0.5 * u);  // 0 → 1(衝突点で速く、頂点で止まる)
+float fall = cos(3.14159265 * 0.5 * u);  // 1 → 0(頂点で止まり、衝突点で速い)
+
+float angle = 0;
+if (@ptnum == 0) {
+    if (q == 0) angle = -amplitude * fall;
+    else if (q == 3) angle = -amplitude * rise;
+} else if (@ptnum == 4) {
+    if (q == 1) angle = amplitude * rise;
+    else if (q == 2) angle = amplitude * fall;
+}
+f@angle = angle;
+
+float pivot_x = (@ptnum - 2) * spacing;
+v@P = set(pivot_x + string_length * sin(angle), pivot_y - string_length * cos(angle), 0);

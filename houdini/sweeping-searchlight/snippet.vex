@@ -1,0 +1,22 @@
+// サーチライトの首振り(光の柱が空を掃く)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。首振りの角度から的を決め、細い円錐と拡散で明るさを出す。光の柱そのものは描かず、照らされた所だけを出す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float amp_deg = chf("amp_deg");
+vector spot_pos = chv("spot_pos");
+float reach = chf("reach");
+float inner = chf("inner");
+float outer = chf("outer");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float az = radians(amp_deg) * cos(6.2831853 * @Time / loop);
+  vector target = set(reach * sin(az), 0.4, 1.2);
+  vector dir = normalize(target - spot_pos);
+  vector toP = normalize(v@P - spot_pos);
+  float cone = smooth(cos(radians(outer)), cos(radians(inner)), dot(toP, dir));
+  float ndl = max(dot(n, -toP), 0.0);
+  vector col = set(0.84, 0.86, 0.88) * (ambient + cone * ndl * 1.6) + set(0.05, 0.06, 0.08) * cone;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

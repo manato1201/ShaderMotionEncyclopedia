@@ -1,0 +1,16 @@
+// 燃える縁で消える(Houdini / Attribute Wrangle・Run Over: Points)
+// ノイズ値としきい値を比べ、燃え尽きた点に burn=1、境目の点に炭と発光の色を付ける。
+// パラメータ progress・edge_width・char_width・noise_scale はスペアパラメータで出す。
+float progress = chf("progress");
+float ew = max(chf("edge_width"), 1e-4);
+float cw = max(chf("char_width"), 1e-4);
+float scale = chf("noise_scale");
+
+float n = smooth(0.22, 0.78, noise(@P * scale));
+float cut = progress * (1.0 + ew + cw) - (ew + cw);   // progress 0 で穴も炭も出ない
+f@burn = (n <= cut) ? 1.0 : 0.0;
+float edge = 1.0 - smooth(cut, cut + ew, n);
+float char_band = 1.0 - smooth(cut + ew, cut + ew + cw, n);
+f@edge = edge;
+vector base = {0.85, 0.79, 0.66} * (1.0 - 0.88 * char_band);
+v@Cd = base + {1.0, 0.29, 0.10} * edge * 6.0;   // 縁は 1 を超える色(レンダーで光る)

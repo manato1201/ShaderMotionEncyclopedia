@@ -1,0 +1,20 @@
+// 逆光の上昇(影が縮んでいく)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。三角波で光の高さを往復させ、拡散と距離の減衰で逆光の明るさを出す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float u = @Time / loop;
+  float tri = 1.0 - abs(1.0 - 2.0 * (u - floor(u)));
+  float h = 0.4 + 2.2 * tri;
+  vector lampPos = set(0.0, h, -4.2);
+  vector toP = v@P - lampPos;
+  float dist = length(toP);
+  float att = 1.0 / (1.0 + 0.05 * dist * dist);
+  float ndl = max(dot(n, -toP / max(dist, 0.001)), 0.0);
+  float halo = exp(-(v@P.x * v@P.x + (v@P.y - h) * (v@P.y - h)) * 0.8);
+  vector col = set(0.82, 0.8, 0.76) * ambient + set(1.0, 0.72, 0.42) * (ndl * att * 1.4 + halo * 0.35);
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

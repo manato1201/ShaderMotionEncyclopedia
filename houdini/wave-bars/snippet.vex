@@ -1,0 +1,21 @@
+// 波打つバーの列(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の列(間隔 spacing で x 方向に並ぶ)に対して、i 本目の高さを
+//   h = base_height + amplitude * sin(2π * time / loop - i * phase_step)
+// で決め、@scale の y に入れる。位相差を本数 i に比例させるので、山が列に沿って進んで見える。
+// phase_step = 0 なら全本そろって動く。
+// 後段は Copy to Points(1 番目に高さ 1 の Box、2 番目にこのラングル)。
+// 点の y を h/2 にしておくと、箱の底が y=0 にそろう。
+// パラメータ time・loop・phase_step・base_height・amplitude は、
+// ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop = chf("loop");
+float phase_step = chf("phase_step");
+float base_height = chf("base_height");
+float amplitude = chf("amplitude");
+
+float theta = 6.2831853 * time / loop - @ptnum * phase_step;
+float h = base_height + amplitude * sin(theta);
+
+f@height = h;
+v@scale = set(1.0, h, 1.0);
+@P.y = h * 0.5;

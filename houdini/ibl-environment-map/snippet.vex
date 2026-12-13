@@ -1,0 +1,32 @@
+// IBL(環境マップによる照明)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float roughness = chf("roughness");
+float metalness = chf("metalness");
+float env_strength = chf("env_strength");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.788, 0.659, 0.416};
+vector accent = {0.247, 0.847, 0.78};
+
+vector reflDir = 2.0 * ndv * N - V;
+float horizon = smooth(-0.25, 0.08, reflDir.y);
+vector sky = lerp({0.55, 0.42, 0.30}, {0.16, 0.30, 0.48}, smooth(0.0, 0.75, reflDir.y));
+vector sharp = lerp({0.05, 0.045, 0.04}, sky, horizon);
+vector sunDir = normalize({-0.55, 0.62, 0.45});
+float sun = pow(max(dot(reflDir, sunDir), 0.0), 220.0) * 3.0;
+sharp += {1.0, 0.92, 0.80} * sun;
+vector blurred = lerp({0.05, 0.045, 0.04},
+  lerp({0.42, 0.36, 0.30}, {0.24, 0.34, 0.46}, smooth(-0.2, 0.8, reflDir.y)), horizon);
+vector env = lerp(sharp, blurred, clamp(roughness * 1.6, 0.0, 1.0)) * env_strength * on;
+vector f0 = lerp({0.04, 0.04, 0.04}, base, metalness);
+vector fres = f0 + (1.0 - f0) * pow(1.0 - ndv, 5.0);
+f@term = (env.x + env.y + env.z) / 3.0;
+v@Cd = base * (1.0 - metalness) * (0.15 + 0.85 * ndl) + env * fres;

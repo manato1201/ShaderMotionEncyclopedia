@@ -1,0 +1,14 @@
+// 鏡面反射(Blinn-Phong)(Houdini / Attribute Wrangle・Run Over: Points)
+// 視線の向きを固定した模式計算。ハーフベクトルと法線の内積を指数で累乗して spec 属性にし、Cd に足す。
+// パラメータ on・shininess は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float on = chf("on");
+float shininess = chf("shininess");
+vector L = normalize({-0.5, 0.75, 0.45});   // 光へ向かう向き
+vector V = normalize({0.35, 0.25, 1.0});    // 視線へ向かう向き(模式)
+vector N = normalize(@N);
+float ndl = dot(N, L);
+vector H = normalize(L + V);
+float spec = pow(max(dot(N, H), 0.0), shininess) * 0.55;
+spec *= smooth(-0.1, 0.1, ndl);
+f@spec = spec * on;
+v@Cd = {0.5, 0.7, 0.79} * (0.08 + max(ndl, 0.0)) + {1.0, 0.98, 0.94} * f@spec;

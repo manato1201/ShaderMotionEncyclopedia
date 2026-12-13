@@ -1,0 +1,25 @@
+// 布の波打つシート(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    float w = clamp((0.75 - p.y) / 1.5, 0.0, 1.0);
+  if (on > 0.5) {
+    p.z += sin(p.x * 3.2 - amount * 12.5663706 + p.y * 1.8) * strength * w;
+    p.z += sin(p.x * 7.0 - amount * 25.1327412) * 0.03 * w;
+    p.x += sin(amount * 6.2831853 + p.y * 2.0) * 0.05 * w;
+  } else {
+    p.z += sin(amount * 6.2831853) * 0.08;
+  }
+  return p;
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

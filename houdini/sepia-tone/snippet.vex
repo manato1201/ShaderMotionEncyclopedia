@@ -1,0 +1,9 @@
+// セピア調(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd に茶色寄りの配合の行列を掛ける。パラメータはスペアパラメータで出す。
+float amount = chf("amount");
+vector s = v@Cd;
+vector sepia = set(
+    dot(s, set(0.393, 0.769, 0.189)),
+    dot(s, set(0.349, 0.686, 0.168)),
+    dot(s, set(0.272, 0.534, 0.131)));
+v@Cd = clamp(lerp(s, sepia, amount), set(0, 0, 0), set(1, 1, 1));

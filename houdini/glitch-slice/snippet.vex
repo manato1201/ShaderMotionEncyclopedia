@@ -1,0 +1,8 @@
+// 横ずれのグリッチ登場(Houdini / Attribute Wrangle・Run Over: Points)
+// 高さの帯ごとに、切り替え回数で変わる乱数の量だけ点を左右へずらす。
+// パラメータ time・amp・band は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float band = clamp(floor((@P.y + 1.0) / chf("band")), 0.0, 11.0);
+float r = rand(band * 17.0 + floor(chf("time") * 8.0));
+float shift = (r - 0.5) * 2.0 * chf("amp");
+if (r > 0.92) shift *= 2.2;
+@P.x += shift;

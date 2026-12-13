@@ -1,0 +1,85 @@
+// 高さで薄れて現れる(柔らかい境目)(HLSL / Shader Model 6.0)
+// GLSL 版と同じ計算: 高さの field から透明度を作り、境目の帯を光らせる。霧は除く。
+// エンジンに依存しない形(定数バッファ+頂点/ピクセルシェーダー)。
+// @verify vs_6_0 VSMain
+// @verify ps_6_0 PSMain
+
+cbuffer PerObject : register(b0)
+{
+    float4x4 World;
+    float4x4 ViewProj;
+    float3   CameraPos;
+    float    Progress;
+    float3   BaseColor;
+    float    Param;
+    float3   EdgeColor;
+    float    EdgeWidth;
+    float3   Center;
+    float    EdgeGlow;
+    float3   LightDir;
+    float    Fade;
+    float3   LightColor;
+    float    Delay;
+    float3   SkyColor;
+    float    Side;
+    float3   GroundColor;
+    float    _pad0;
+};
+
+struct VSIn
+{
+    float3 pos    : POSITION;
+    float3 normal : NORMAL;
+    float2 uv     : TEXCOORD0;
+};
+
+struct VSOut
+{
+    float4 pos     : SV_Position;
+    float3 objPos  : TEXCOORD0;
+    float3 normalW : TEXCOORD1;
+    float3 posW    : TEXCOORD2;
+    float2 uv      : TEXCOORD3;
+    float  local   : TEXCOORD4;
+};
+
+VSOut VSMain(VSIn v)
+{
+    VSOut o;
+    o.local = 1.0;
+    float3 pos = v.pos;
+    float4 world = mul(World, float4(pos, 1.0));
+    o.pos = mul(ViewProj, world);
+    o.objPos = v.pos;
+    o.normalW = normalize(mul((float3x3)World, v.normal));
+    o.posW = world.xyz;
+    o.uv = v.uv;
+    return o;
+}
+
+float4 PSMain(VSOut i, bool front : SV_IsFrontFace) : SV_Target
+{
+    float3 rel = i.posW - Center;
+    float shadeMul = 1.0;
+    float3 baseTint = float3(1.0, 1.0, 1.0);
+    float field = clamp((rel.y + 0.9) / 1.8, 0.0, 1.0);
+    float alpha;
+    float edge = 0.0;
+    if (Fade > 0.5) { alpha = Progress; }
+    else {
+        float soft = max(Param, 0.01);
+        alpha = clamp((Progress * (1.0 + soft) - field) / soft, 0.0, 1.0);
+        edge = alpha * (1.0 - alpha) * 4.0 * (1.0 - smoothstep(0.92, 1.0, Progress));
+    }
+    clip(alpha - 0.004);
+    float3 N = normalize(i.normalW) * (front ? 1.0 : -1.0);
+    float3 V = normalize(CameraPos - i.posW);
+    float3 H = normalize(LightDir + V);
+    float ndl = saturate(dot(N, LightDir));
+    float spec = pow(saturate(dot(N, H)), 48.0) * 0.22 * ndl;
+    float3 ambient = lerp(GroundColor, SkyColor, N.y * 0.5 + 0.5);
+    float3 baseCol = BaseColor * baseTint * shadeMul * (front ? 1.0 : 0.3);
+    float3 col = baseCol * (ambient + LightColor * ndl) / 3.14159265 + LightColor * spec;
+    col += EdgeColor * edge * edge * EdgeGlow;
+    return float4(col, alpha);
+}

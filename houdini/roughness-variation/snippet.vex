@@ -1,0 +1,17 @@
+// 粗さのムラ(指紋と汚れのつや消し)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(粗さ0.35で一様)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float variation = chf("variation");
+float smudge_scale = chf("smudge_scale");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+float smudge = noise(pos * smudge_scale);
+float m = smooth(0.38, 0.72, smudge);
+f@roughness = clamp(0.35 + on * m * variation, 0.03, 1.0);
+vector H = normalize(light + V);
+float spec = pow(max(dot(N, H), 0.0), 8.0 + 90.0 * (1.0 - f@roughness)) * max(dot(N, light), 0.0);
+v@Cd = {0.16, 0.19, 0.23} * (0.3 + max(dot(N, light), 0.0)) + {1.0, 0.98, 0.95} * spec;

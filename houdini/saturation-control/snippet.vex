@@ -1,0 +1,6 @@
+// 彩度の調整(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd を輝度の灰色から saturation 倍遠ざける。パラメータはスペアパラメータで出す。
+float saturation = chf("saturation");
+vector s = v@Cd;
+float l = dot(s, set(0.2126, 0.7152, 0.0722));
+v@Cd = clamp(lerp(set(l, l, l), s, saturation), set(0, 0, 0), set(1, 1, 1));

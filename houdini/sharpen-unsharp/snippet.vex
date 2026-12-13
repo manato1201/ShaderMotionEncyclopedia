@@ -1,0 +1,17 @@
+// アンシャープマスク(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、3x3 の重み付き平均との差を amount 倍して足す。
+// 格子の幅 4 を画面幅 320 px とみなすと、半径 2 px は step 0.025。パラメータはスペアパラメータで出す。
+float amount = chf("amount");
+float step = chf("step");
+vector blur = 0;
+for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+        float w = (x == 0 && y == 0) ? 4.0 : (x == 0 || y == 0) ? 2.0 : 1.0;
+        vector pos = @P + set(x * step, 0, y * step);
+        int prim; vector uv;
+        xyzdist(1, pos, prim, uv);
+        blur += w * primuv(1, "Cd", prim, uv);
+    }
+}
+blur /= 16.0;
+v@Cd = max(v@Cd + amount * (v@Cd - blur), set(0, 0, 0));

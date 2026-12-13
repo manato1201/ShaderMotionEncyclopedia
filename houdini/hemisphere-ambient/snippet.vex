@@ -1,0 +1,11 @@
+// 半球の環境光(Houdini / Attribute Wrangle・Run Over: Points)
+// 法線の上下で空の色と地面の色を混ぜ、環境光として Cd に入れる。
+// パラメータ on は、ラングルの「スペアパラメータを作る」ボタンで出す(1 = 半球 / 0 = 一様)。
+float on = chf("on");
+vector sky = {0.37, 0.66, 1.00};      // 空の色 #5ea9ff 相当
+vector ground = {0.69, 0.42, 0.21};   // 地面の色 #b06a35 相当
+vector N = normalize(@N);
+vector hemi = lerp(ground, sky, N.y * 0.5 + 0.5);
+vector env = lerp((sky + ground) * 0.5, hemi, on);
+v@env = env;
+v@Cd = {0.89, 0.87, 0.84} * env * 2.6;

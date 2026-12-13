@@ -1,0 +1,24 @@
+// 重なりで奥行きを伝える(Houdini / Attribute Wrangle・Run Over: Detail)
+// 奥行きの違う 5 つの箱の置き場所(点)を作る。Box を Copy to Points で複写する前提で、
+// @scale の Y に箱ごとの高さを入れる(Box は 0.9 x 1 x 0.9)。
+// パラメータ gather・spread_step・overlap_step・depth_step は、ラングルの「スペアパラメータを作る」ボタンで出す。
+//   gather 0: 横間隔 spread_step で並べただけ(重なりなし)
+//   gather 1: 横ずれ overlap_step ずつで視線方向に寄せ、手前の箱が奥の箱を隠す
+float gat = clamp(chf("gather"), 0.0, 1.0);
+float step = lerp(chf("spread_step"), chf("overlap_step"), gat);
+float depth_step = chf("depth_step");
+
+for (int i = 0; i < 5; i++) {
+    float c = i - 2.0;                       // -2(手前) .. 2(奥)
+    float height = 1.2 + 0.3 * i;            // 奥ほど高い(1.2 -> 2.4)。上端がのぞく
+    vector p = set(c * step, height * 0.5, -c * depth_step);
+    int pt = addpoint(0, p);
+    setpointattrib(0, "height", pt, height);
+    setpointattrib(0, "rank", pt, i);
+    setpointattrib(0, "scale", pt, set(1.0, height, 1.0));
+    // 手前だけ差し色、隣同士で明暗を変えて重なりの境目を残す
+    vector cd = {0.89, 0.87, 0.84};
+    if (i == 0) cd = {1.0, 0.69, 0.34};
+    else if (i % 2 == 1) cd = {0.16, 0.18, 0.20};
+    setpointattrib(0, "Cd", pt, cd);
+}

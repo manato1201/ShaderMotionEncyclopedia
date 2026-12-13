@@ -1,0 +1,13 @@
+// ばねの連鎖(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は X 方向に並んだ 7 個の点(Line SOP)。点番号が大きいほど位相が遅れ、振幅が小さくなる。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球などを置く。
+float period = chf("period");        // 揺れの周期(秒)
+float amplitude = chf("amplitude");  // 先頭の振幅
+float delay = chf("delay");          // 隣への遅れ(秒)
+float decay = chf("decay");          // 1 個ごとの振幅の減衰
+float rest_y = chf("restY");         // 静止時の高さ
+
+float i = @ptnum;
+f@amplitude = amplitude * pow(decay, i);
+f@offset = f@amplitude * sin(6.2831853 * (@Time / period - i * delay / period));
+v@P.y = rest_y + f@offset;

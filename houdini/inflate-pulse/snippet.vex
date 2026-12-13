@@ -1,0 +1,5 @@
+// 拍動する膨らみ(Houdini / Attribute Wrangle・Run Over: Points)
+// 中心が原点の球を前提に、点の向きへ pulse の量だけ押し出す。
+// パラメータ amp・pulse は、ラングルの「スペアパラメータを作る」ボタンで出す。
+// pulse には 0.5 + 0.5 * sin(2π * $T / 2) のような式を入れて周期 2 秒で揺らす。
+@P += normalize(@P) * chf("amp") * chf("pulse");

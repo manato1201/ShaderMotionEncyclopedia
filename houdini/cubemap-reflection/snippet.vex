@@ -1,0 +1,18 @@
+// キューブマップ反射(環境を映す金属)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(キューブマップなし(式の環境反射+鏡面))。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float roughness = chf("roughness");
+float reflection = chf("reflection");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+vector dir = reflect(-V, N);
+f@fresnel = lerp(0.9, 1.0, pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0));
+float sky = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+vector env = lerp({0.05, 0.05, 0.06}, {0.65, 0.75, 0.85}, sky);
+float window = pow(max(dot(dir, normalize({-0.45, 0.75, 0.48})), 0.0), 24.0);
+env += {1.2, 1.1, 0.95} * window;
+v@Cd = lerp({0.25, 0.26, 0.28} * (0.3 + max(dot(N, light), 0.0)), env * f@fresnel * reflection, on * (1.0 - roughness * 0.45));

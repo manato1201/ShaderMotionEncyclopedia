@@ -1,0 +1,27 @@
+// ブレンドシェイプのしわ(Houdini / Attribute Wrangle・Run Over: Points)
+// シェーダーと同じ deform の計算。パラメータ amount・strength・on は
+// 「スペアパラメータを作る」ボタンで出す。変形前の位置を v@rest、移動量を f@disp に残す。
+float sstep(float a; float b; float x)
+{
+    float t = clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+vector deform(vector p; float amount; float strength; float on)
+{
+    if (on < 0.5) return p;
+  float front = sstep(0.1, 0.7, p.z);
+  float dy = (p.y - 0.28) / 0.16;
+  float brow = exp(-dy * dy);
+  float groove = 0.5 + 0.5 * sin(p.y * 34.0);
+  float d = strength * amount * front * brow * (0.35 + 0.65 * groove);
+  p -= normalize(p) * d;
+  p.y -= 0.06 * amount * front * brow;
+  float cy = (p.y + 0.25) / 0.2;
+  p.z += 0.04 * amount * front * exp(-cy * cy);
+  return p;
+}
+
+v@rest = @P;
+@P = deform(@P, chf("amount"), chf("strength"), chf("on"));
+f@disp = length(@P - v@rest);

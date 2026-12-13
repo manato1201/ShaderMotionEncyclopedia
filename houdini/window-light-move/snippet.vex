@@ -1,0 +1,19 @@
+// 窓明かりの移動(太陽の向きで影が滑る)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は床の Grid。太陽の方位で明るい帯を滑らせ、桟の影を帯の切れ目として出す。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。各点の明るさ f@light と Cd を出す。
+float loop = chf("loop");
+float amp_deg = chf("amp_deg");
+float ambient = chf("ambient");
+vector nrm = {0, 1, 0};   // 床の法線
+
+  vector n = normalize(nrm);
+  float az = radians(amp_deg) * cos(6.2831853 * @Time / loop);
+  vector L = normalize(set(-0.75, 0.8, 0.35 + 0.6 * sin(az)));
+  float ndl = max(dot(n, L), 0.0);
+  float q = v@P.x * 0.55 + v@P.z * 0.9 - 2.4 * sin(az) + v@P.y * 0.4;
+  float qf = q - floor(q);
+  float mullion = smooth(0.04, 0.16, abs(qf - 0.5));
+  float patch = (1.0 - smooth(1.4, 2.6, abs(v@P.x - 2.2 * sin(az)))) * (1.0 - smooth(1.2, 2.4, abs(v@P.z + 0.4)));
+  vector col = set(0.84, 0.82, 0.78) * (ambient + ndl * (0.15 + patch * mullion * 1.5)) + set(0.08, 0.05, 0.01) * patch * mullion;
+f@light = (col.x + col.y + col.z) / 3;
+v@Cd = col;

@@ -1,0 +1,14 @@
+// 灯台の回る光(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は灯台を中心とする円周上の点。点の方向 atan2(z, x) と束の角度の差から
+// 明るさ brightness(0..1)を決め、Cd にも書く。
+// 束の角度は 2π・@Time/loop で、@Time だけで決まる。on=0 は固定の -0.7rad。
+float loop = chf("loop");   // ループ秒数(8。この間に 1 回転)
+float on = chf("on");       // 1 = 回る、0 = 固定の光
+
+float beam = on > 0.5 ? 6.2831853 * @Time / loop : -0.7;
+float here = atan2(@P.z, @P.x);   // この点が灯台から見てどの方向にあるか
+float brightness = pow(max(cos(here - beam), 0.0), 18.0);
+
+f@brightness = brightness;
+f@beam_angle = beam;
+v@Cd = set(1.0, 0.69, 0.34) * brightness;

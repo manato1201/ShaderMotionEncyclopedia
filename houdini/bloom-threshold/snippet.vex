@@ -1,0 +1,11 @@
+// ブルーム(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点の明るさから、しきい値を超えた分を Cd に足す簡略版(ぼかしによる広がりは無い)。
+// パラメータ threshold・strength は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float threshold = chf("threshold");
+float strength = chf("strength");
+
+float lum = 0.5 + 0.5 * sin(@P.x * 6.0) * cos(@P.y * 6.0);
+vector base = lerp({0.08, 0.10, 0.14}, {1.2, 1.1, 0.9}, lum);
+float over = max(lum - threshold, 0.0);
+f@over = over;
+v@Cd = base + over * strength;

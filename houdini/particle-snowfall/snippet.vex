@@ -1,0 +1,13 @@
+// 雪の粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// 点ごとに位相を散らし、age = frac(phase ÷ 2π + 乱数) で落としながら横へ揺らす。
+// sway 0 でまっすぐ落ちる。揺れは寿命の間に 2 周するので頭と尻がつながる。
+float age = frac(chf("phase") / (2.0 * PI) + rand(@ptnum * 3 + 11));
+float x0 = (rand(@ptnum * 5 + 7) * 2.0 - 1.0) * 2.0;
+float z0 = (rand(@ptnum * 7 + 3) * 2.0 - 1.0) * 1.4;
+float ph = rand(@ptnum * 11 + 5) * 2.0 * PI;
+float amp = 0.18 * chf("sway") * (0.5 + rand(@ptnum * 13 + 2));
+float swayx = amp * sin(age * 4.0 * PI + ph);
+@P = set(x0 + swayx, 3.1 - 2.7 * age, z0 + amp * 0.7 * cos(age * 2.0 * PI + ph * 1.7));
+f@value = swayx;
+f@pscale = 0.026 * (0.6 + 0.8 * rand(@ptnum * 17 + 4));
+v@Cd = lerp({0.89, 0.87, 0.84}, {0.62, 0.85, 1.0}, rand(@ptnum * 19 + 1) * 0.35);

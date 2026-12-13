@@ -1,0 +1,14 @@
+// 落ち葉の粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// age = frac(phase ÷ 2π + 乱数) で落としながら横へ揺らし、orient で葉の回転を渡す。
+// Copy to Points で薄い板を写すと舞い落ちる葉になる。sway 0 で横揺れが止まる。
+float age = frac(chf("phase") / (2.0 * PI) + rand(@ptnum * 3 + 11));
+float x0 = (rand(@ptnum * 5 + 7) * 2.0 - 1.0) * 1.5;
+float z0 = (rand(@ptnum * 7 + 3) * 2.0 - 1.0) * 1.0;
+float ph = rand(@ptnum * 11 + 5) * 2.0 * PI;
+float swayx = 0.35 * chf("sway") * sin(age * 4.0 * PI + ph);
+@P = set(x0 + swayx, 2.9 - 2.4 * age, z0 + 0.21 * chf("sway") * cos(age * 2.0 * PI + ph));
+p@orient = quaternion(age * 4.0 * PI + ph, normalize(set(1.0, 0.3, 0.0)));
+f@value = swayx;
+f@pscale = 0.11;
+float rr = rand(@ptnum * 13 + 2);
+v@Cd = lerp(set(1.0, 0.69, 0.34), set(1.0, 0.44, 0.38), rr);

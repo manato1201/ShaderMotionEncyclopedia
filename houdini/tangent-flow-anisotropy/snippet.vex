@@ -1,0 +1,20 @@
+// 接線方向の異方性(円盤の筋に沿う光)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// on = 0 は比較用(等方性の丸いハイライト)。点ごとの計算なので、画素単位の効果は近似になる。
+vector cam = chv("cam_pos");
+vector light = normalize(chv("light_dir"));
+float on = chf("on");
+float anisotropy = chf("anisotropy");
+float shininess = chf("shininess");
+vector pos = v@P;
+vector N = normalize(v@N);
+vector V = normalize(cam - pos);
+vector tangent = cross({0.0, 1.0, 0.0}, N);
+if (length(tangent) < 0.01) tangent = {1.0, 0.0, 0.0};
+tangent = normalize(tangent - N * dot(tangent, N));
+vector H = normalize(light + V);
+float th = clamp(dot(tangent, H), -1.0, 1.0);
+float strand = pow(sqrt(max(0.0, 1.0 - th * th)), shininess);
+float iso = pow(max(dot(N, H), 0.0), shininess);
+f@aniso_spec = lerp(iso, strand, on * anisotropy);
+v@Cd = {0.55, 0.58, 0.62} * (0.25 + max(dot(N, light), 0.0)) + {1.0, 0.95, 0.9} * f@aniso_spec * max(dot(N, light), 0.0);

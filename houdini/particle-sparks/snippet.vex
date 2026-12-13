@@ -1,0 +1,15 @@
+// 火花の粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// 初速と重力の放物線で飛ばし、天面 y=0.62 より下は折り返して 0.45 倍に弱める。
+// age = frac(phase ÷ 2π + 乱数)。gravity 0 ではまっすぐ飛ぶ。
+float age = frac(chf("phase") / (2.0 * PI) + rand(@ptnum * 3 + 11));
+float tsec = age * 1.5;
+float ang = rand(@ptnum * 5 + 7) * 2.0 * PI;
+float up = 0.55 + 0.75 * rand(@ptnum * 7 + 3);
+float sp = 1.2 + 1.4 * rand(@ptnum * 11 + 5);
+vector vel = normalize(set(cos(ang) * (1.0 - up * 0.55), up, sin(ang) * (1.0 - up * 0.55))) * sp;
+vector p = set(0.0, 1.02, 0.0) + vel * tsec + set(0.0, -0.5 * chf("gravity") * tsec * tsec, 0.0);
+if (p.y < 0.62) p.y = 0.62 + (0.62 - p.y) * 0.45;
+@P = p;
+f@value = p.y;
+f@pscale = 0.015 * (1.0 - 0.6 * age);
+v@Cd = lerp({1.0, 0.69, 0.34}, {1.0, 0.44, 0.38}, age);

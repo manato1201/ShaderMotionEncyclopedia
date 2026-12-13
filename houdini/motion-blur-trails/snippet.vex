@@ -1,0 +1,15 @@
+// モーションブラー(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、進む向き dir の反対側へ length ぶん samples 点読んで平均する。
+// 格子の幅 4 を画面幅とみなすと、length 0.16 uv は 0.64。パラメータはスペアパラメータで出す。
+vector dir = chv("dir");
+float length_ = chf("length");
+int n = max(chi("samples"), 2);
+vector sum = 0;
+for (int i = 0; i < n; i++) {
+    float k = float(i) / (n - 1);
+    vector pos = @P - dir * length_ * k;
+    int prim; vector uv;
+    xyzdist(1, pos, prim, uv);
+    sum += primuv(1, "Cd", prim, uv);
+}
+v@Cd = sum / n;

@@ -1,0 +1,14 @@
+// 木目(Houdini / Attribute Wrangle・Run Over: Points)
+// 中心軸からの距離の sin にノイズの揺れを足し、年輪の縞を ring 属性と Cd に書く。
+// パラメータ ring_freq・warp・noise_scale はスペアパラメータで出す。
+float freq = chf("ring_freq");
+float warp_amt = chf("warp");
+float scale = chf("noise_scale");
+
+vector2 c = set(@P.x - 0.07, @P.z + 0.05);
+float r = length(c);
+float warp = (noise(@P * scale) - 0.5) * warp_amt;
+float wave = 0.5 + 0.5 * sin((r + warp) * freq);
+float late = smooth(0.72, 0.95, wave);
+f@ring = late;
+v@Cd = lerp({0.79, 0.60, 0.37}, {0.48, 0.29, 0.13}, late);

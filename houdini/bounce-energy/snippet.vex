@@ -1,0 +1,50 @@
+// 弾むたびに低くなる(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は点1個。反発係数 e で最高点が e の2乗倍ずつ下がる弾みの高さを、
+// 飛行時間の積算で決めて f@height / i@bounce / f@apex に入れる。
+// 弾み終わって静止したあと、lift_start からループの終わりまで元の高さへ持ち上げて循環させる。
+// @Time だけで決まるので、どのフレームから再生しても同じ姿になる。後ろに Copy to Points で球を置く。
+float restitution = chf("restitution");  // 反発係数
+float height0 = chf("height0");          // 初めの高さ
+float gravity = chf("gravity");          // 重力加速度
+float loop = chf("loop");                // ループ秒数
+float lift_start = chf("lift_start");    // 持ち上げを始める時刻(秒)
+float radius = chf("radius");            // 球の半径
+
+float x = @Time - loop * floor(@Time / loop);
+float height = 0;
+int bounce = 16;
+float apex = height0;
+
+if (x >= lift_start) {
+    float u = (x - lift_start) / (loop - lift_start);
+    height = height0 * u * u * (3 - 2 * u);  // 元の高さへ持ち上げる
+    bounce = 0;
+    apex = height0;
+} else {
+    float fall_time = sqrt(2 * height0 / gravity);
+    if (x < fall_time) {
+        height = height0 - 0.5 * gravity * x * x;  // 最初の自由落下
+        bounce = 0;
+        apex = height0;
+    } else {
+        float elapsed = fall_time;
+        apex = height0;
+        for (int k = 1; k <= 16; k++) {
+            apex *= restitution * restitution;  // 最高点は毎回 e の2乗倍
+            float flight = 2 * sqrt(2 * apex / gravity);
+            if (x < elapsed + flight) {
+                float tau = x - elapsed;
+                float v = sqrt(2 * gravity * apex);  // 跳ね上がりの速さ
+                height = v * tau - 0.5 * gravity * tau * tau;
+                bounce = k;
+                break;
+            }
+            elapsed += flight;
+        }
+    }
+}
+
+f@height = height;
+i@bounce = bounce;
+f@apex = apex;
+v@P = set(0, radius + height, 0);

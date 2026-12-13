@@ -1,0 +1,23 @@
+// ソーベル輪郭検出(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力 1 にも同じ格子(色 Cd)をつなぎ、明るさの左右・上下の差から輪郭の強さを作る。
+// 格子の幅 4 を画面幅 320 px とみなすと、1 px は step 0.0125。パラメータはスペアパラメータで出す。
+float gain = chf("gain");
+float base_mix = chf("base_mix");
+float step = chf("step");
+float gx = 0;
+float gy = 0;
+for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+        vector pos = @P + set(x * step, 0, y * step);
+        int prim; vector uv;
+        xyzdist(1, pos, prim, uv);
+        vector c = primuv(1, "Cd", prim, uv);
+        float l = dot(c, set(0.2126, 0.7152, 0.0722));
+        float wx = float(x) * (y == 0 ? 2.0 : 1.0);
+        float wy = float(y) * (x == 0 ? 2.0 : 1.0);
+        gx += wx * l;
+        gy += wy * l;
+    }
+}
+float edge = clamp(sqrt(gx * gx + gy * gy) * gain, 0.0, 1.0);
+v@Cd = clamp(v@Cd * base_mix + set(edge, edge, edge), set(0, 0, 0), set(1, 1, 1));

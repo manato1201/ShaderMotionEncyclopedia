@@ -1,0 +1,14 @@
+// 滝のシート(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の x を横、z を高さとして幕の点を作り、列ごとの乱数と流れる位相で縦の筋の明るさ f@value を決める。
+// phase を 0 → 2π で動かすと流れ 1 周分進む。flow 0 で筋が止まる。
+float u = @P.x / 1.5 + 0.5;
+float v = @P.z / 2.5 + 0.5;
+float colId = floor(u * 90.0);
+float seed = rand(colId * 3 + 7);
+float flowT = chf("phase") / (2.0 * PI) * chf("flow");
+float stripe = 0.5 + 0.5 * sin(v * 14.0 + flowT * 2.0 * PI + seed * 2.0 * PI);
+float bendTop = pow(smooth(0.72, 1.0, v), 2.0);
+float bendBot = pow(smooth(0.18, 0.0, v), 2.0);
+@P = set(@P.x * (1.0 + 0.25 * (1.0 - v)), 0.3 + v * 2.5, 0.15 - 0.55 * bendTop + 0.25 * bendBot);
+f@value = stripe;
+v@Cd = lerp({0.11, 0.44, 0.48}, {0.81, 0.93, 0.95}, stripe * 0.65);

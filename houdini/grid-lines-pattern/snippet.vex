@@ -1,0 +1,38 @@
+// 格子の線(端からの距離で引く)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに回し、f@value・f@accent と色 Cd に入れる。
+// 前に Normal SOP を置いて点の法線 N を作っておく。パラメータは「スペアパラメータを作る」ボタンで出す。
+// phase に 0 → 2π のキーを打つと模様が漂って元に戻る。
+
+vector2 faceUV(vector p; vector n) {
+    vector a = abs(n);
+    if (a.x >= a.y && a.x >= a.z) return set(p.z, p.y);
+    if (a.y >= a.z) return set(p.x, p.z);
+    return set(p.x, p.y);
+}
+
+
+vector pattern(vector p; vector n) {
+    vector2 uv = faceUV(p, n);
+    vector2 f = uv - floor(uv);
+    vector2 e = min(f, set(1.0, 1.0) - f);
+    float line = 1.0 - smooth(0.0, 0.05, min(e.x, e.y));
+    vector2 g = abs(frac(uv * 0.2) - set(0.5, 0.5));
+    float major = smooth(0.44, 0.5, max(g.x, g.y));
+    return set(0.12 + 0.25 * major, line, 0.0);
+}
+vector patternOff(vector p; vector n) {
+    vector2 uv = faceUV(p, n);
+    vector2 f = uv - floor(uv);
+    vector2 e = min(f, set(1.0, 1.0) - f);
+    float dotMask = 1.0 - smooth(0.0, 0.14, length(e));
+    return set(0.12, dotMask, 0.0);
+}
+
+float scale = chf("scale");
+float phase = chf("phase");
+vector p = v@P * scale + set(sin(phase), 0.0, cos(phase) - 1.0) * 0.18;
+vector pat = pattern(p, normalize(v@N));
+f@value = clamp(pat.x, 0.0, 1.0);
+f@accent = clamp(pat.y, 0.0, 1.0);
+v@Cd = lerp(lerp({0.16, 0.18, 0.2}, {0.89, 0.87, 0.84}, f@value),
+            {0.247, 0.847, 0.780}, f@accent);

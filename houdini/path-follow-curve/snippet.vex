@@ -1,0 +1,17 @@
+// 曲線の道筋を進む(パス追従)(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float u = 0;
+if (ph < 0.1) u = 0;
+else if (ph < 0.5) u = smooth(0.1, 0.5, ph);
+else if (ph < 0.6) u = 1;
+else u = 1 - smooth(0.6, 1.0, ph);
+vector p0 = set(-1.7, 0.35, 0.7); vector p1 = set(-0.7, 0.35, -1.1);
+vector p2 = set(0.8, 0.35, 1.0); vector p3 = set(1.7, 0.35, -0.5);
+float w = 1 - u;
+vector pos = w*w*w*p0 + 3*w*w*u*p1 + 3*w*u*u*p2 + u*u*u*p3;
+f@value = u;
+if (@ptnum == 0) v@P = pos;
+else v@P = p3;

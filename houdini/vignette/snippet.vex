@@ -1,0 +1,10 @@
+// 周辺減光(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点の位置を画面座標とみなし、中心からの距離で暗くした色を Cd に入れる。
+// パラメータ radius・strength は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float radius = chf("radius");
+float strength = chf("strength");
+
+vector2 d = set(@P.x * 1.25, @P.y);
+float f = smooth(radius, radius + 0.45, length(d));
+f@darken = strength * f;
+v@Cd = {0.85, 0.82, 0.76} * (1.0 - strength * f);

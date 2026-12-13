@@ -1,0 +1,32 @@
+// GGX鏡面反射(粗さで広がるハイライト)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL と同じ計算を点ごとに行き、f@term と色 Cd に入れる。前に Normal SOP を置いて点の法線 N を作っておく。
+// パラメータは「スペアパラメータを作る」ボタンで出す。on = 0 で比較の off になる。
+vector cam = chv("cam_pos");
+vector L = normalize(chv("light_dir"));
+float on = chf("on");
+float roughness = chf("roughness");
+float f0 = chf("f0");
+float spec_strength = chf("spec_strength");
+
+vector N = normalize(v@N);
+vector V = normalize(cam - @P);
+vector H = normalize(L + V);
+float ndl = max(dot(N, L), 0.0);
+float ndv = max(dot(N, V), 0.0);
+vector base = {0.553, 0.576, 0.608};
+vector accent = {1.0, 0.69, 0.337};
+
+float rough = clamp(roughness, 0.03, 1.0);
+float alpha = rough * rough;
+float a2 = alpha * alpha;
+float ndh = max(dot(N, H), 0.0);
+float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+float dist = a2 / (3.14159265 * denom * denom);
+float k = (rough + 1.0) * (rough + 1.0) / 8.0;
+float gL = ndl / (ndl * (1.0 - k) + k + 0.0001);
+float gV = ndv / (ndv * (1.0 - k) + k + 0.0001);
+float fres = f0 + (1.0 - f0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+float ggx = dist * gL * gV * fres / max(4.0 * ndl * ndv, 0.001);
+float blinn = pow(ndh, 64.0) * 0.35;
+f@term = lerp(blinn, ggx, on) * spec_strength * ndl;
+v@Cd = base * (0.25 + 0.75 * ndl) + {1.0, 0.95, 0.9} * f@term;

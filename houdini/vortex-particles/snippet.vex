@@ -1,0 +1,12 @@
+// 渦の粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// age = frac(phase ÷ 2π + 乱数) で上がる間に回転し、半径が 1.15 から 0.18 へ絞られる。
+// spin 0 で回転が止まる。
+float age = frac(chf("phase") / (2.0 * PI) + rand(@ptnum * 3 + 11));
+float ph = rand(@ptnum * 5 + 7) * 2.0 * PI;
+float spread = 0.75 + 0.45 * rand(@ptnum * 7 + 3);
+float ang = ph + age * 4.4 * PI * chf("spin");
+float rad = lerp(1.15, 0.18, age) * spread;
+@P = set(cos(ang) * rad, 0.35 + 2.3 * age, sin(ang) * rad);
+f@value = rad;
+f@pscale = 0.02 * (1.0 - 0.4 * age);
+v@Cd = lerp({0.25, 0.85, 0.78}, {0.89, 0.87, 0.84}, age * 0.7);

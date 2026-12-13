@@ -23,11 +23,12 @@ const GL_BASE = { textures: 4, buffers: 1, framebuffers: 3 };
 const fails = [];
 const fail = (id, msg) => { fails.push(`${id}: ${msg}`); console.error(`  ✗ ${id}: ${msg}`); };
 
-function checkFrame(id, label, f) {
-  if (f.std < MIN_STD) fail(id, `${label} t=${f.t.toFixed(2)} の分散が小さい(std ${f.std.toFixed(2)})`);
-  if (f.mean < 3) fail(id, `${label} t=${f.t.toFixed(2)} が真っ黒(mean ${f.mean.toFixed(1)})`);
+// dark=true: 点滅・閃光のように、消えている瞬間が暗く平らなのが正しい項目(@harness allow=dark)。真っ白・エラーの検査は残す
+function checkFrame(id, label, f, dark = false) {
+  if (!dark && f.std < MIN_STD) fail(id, `${label} t=${f.t.toFixed(2)} の分散が小さい(std ${f.std.toFixed(2)})`);
+  if (!dark && f.mean < 3) fail(id, `${label} t=${f.t.toFixed(2)} が真っ黒(mean ${f.mean.toFixed(1)})`);
   if (f.mean > 248 || f.white > 0.6) fail(id, `${label} t=${f.t.toFixed(2)} が真っ白に近い(mean ${f.mean.toFixed(1)}, white ${(f.white * 100).toFixed(0)}%)`);
-  if (f.black > 0.97) fail(id, `${label} t=${f.t.toFixed(2)} がほぼ黒(black ${(f.black * 100).toFixed(0)}%)`);
+  if (!dark && f.black > 0.97) fail(id, `${label} t=${f.t.toFixed(2)} がほぼ黒(black ${(f.black * 100).toFixed(0)}%)`);
 }
 function checkErrors(id, label, r) {
   for (const e of r.shaderErrors ?? []) fail(id, `${label} シェーダーのエラー: ${e.slice(0, 300)}`);
@@ -101,8 +102,9 @@ try {
       if (it.kind === "motion") {
         const h = await page.evaluate((id) => window.__verify.harness(id), it.id);
         checkErrors(it.id, "glsl-harness", h);
-        for (const f of h.frames) checkFrame(it.id, "glsl-harness", f);
-        const diff = Math.abs(h.frames[0].mean - h.frames[2].mean) + Math.abs(h.frames[0].std - h.frames[2].std) + (h.frames[0].hash !== h.frames[2].hash ? 1 : 0);
+        for (const f of h.frames) checkFrame(it.id, "glsl-harness", f, h.spec.allow === "dark");
+        const pair = (a, b) => Math.abs(h.frames[a].mean - h.frames[b].mean) + Math.abs(h.frames[a].std - h.frames[b].std) + (h.frames[a].hash !== h.frames[b].hash ? 1 : 0);
+        const diff = Math.max(pair(0, 1), pair(0, 2), pair(1, 2));
         if (diff === 0) fail(it.id, "GLSL のハーネスで時間を進めても絵が変わらない");
         extra = ` · GLSL ハーネス ${h.frames.length} コマ`;
       }

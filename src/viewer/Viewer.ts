@@ -470,6 +470,9 @@ export class Viewer {
     const cam = this.camera;
     cam.position.copy(this.base.pos);
     cam.fov = this.base.fov;
+    // update が画面座標のマスク等で aspect を読むので、update の前に今の窓の aspect にしておく
+    // (後だと初回や窓の切り替え直後だけ古い aspect で絵が決まり、同じ t でも絵が変わる)
+    cam.aspect = aspect;
     this.target.copy(this.base.target);
     this.demo.update(this.t, on);
     this.applyCameraLab(aspect);

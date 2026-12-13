@@ -1,0 +1,14 @@
+// 球と立方体のモーフ(Houdini / Attribute Wrangle・Run Over: Points)
+// 中心が原点の球(r 0.58)の点と、同じ向きの立方体表面(半辺 0.5)の点を混ぜる。
+// パラメータ morph は、ラングルの「スペアパラメータを作る」ボタンで出す。
+vector dir = normalize(@P);
+float m = max(max(abs(dir.x), abs(dir.y)), abs(dir.z));
+vector sph = dir * 0.58;
+vector cube = dir / m * 0.5;
+float morph = chf("morph");
+vector ad = abs(dir);
+vector cube_n = set(0, 0, sign(dir.z));
+if (ad.x >= ad.y && ad.x >= ad.z) cube_n = set(sign(dir.x), 0, 0);
+else if (ad.y >= ad.z) cube_n = set(0, sign(dir.y), 0);
+v@N = normalize(lerp(dir, cube_n, morph));
+@P = lerp(sph, cube, morph);

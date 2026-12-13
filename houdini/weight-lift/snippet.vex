@@ -1,0 +1,44 @@
+// 重さの表現(Houdini / Attribute Wrangle・Run Over: Points)
+// 2 つの箱を合わせたジオメトリに使う。点には i@heavy(重い方 1・軽い方 0)と
+// f@cx(その箱の中心の x)を付けておく。底は y=0 に置く。
+// 重い方は持ち上げ前に 12% 沈み、1.2s から 1.8s の smootherstep で遅く上がって 3.0s に到達する。
+// 軽い方は 3% だけ沈み、0.8s から 0.8s の easeOutCubic で素早く上がって 1.6s に到達する。
+// どちらも持ち上げ高さは 1.10。パラメータ time(秒)と on は、ラングルの
+// 「スペアパラメータを作る」ボタンで出す。on が 0 のときは同じ動きになる。
+
+float seg(float t; float a; float b) {
+    return clamp((t - a) / (b - a), 0.0, 1.0);
+}
+float smooth01(float u) { return u * u * (3.0 - 2.0 * u); }
+float smoother01(float u) { return u * u * u * (u * (u * 6.0 - 15.0) + 10.0); }
+float ease_out_cubic(float u) { return 1.0 - pow(1.0 - u, 3.0); }
+float ease_in_cubic(float u) { return u * u * u; }
+float sink_pulse(float t; float a; float b; float c) {
+    return smooth01(seg(t, a, b)) - smooth01(seg(t, b, c));
+}
+
+float t = chf("time") % 6.0;
+float on = chf("on");
+float lift = 1.10;
+float y = 0.0;
+float squash = 1.0;
+
+if (on < 0.5) {
+    y = lift * (smooth01(seg(t, 0.6, 2.2)) - smooth01(seg(t, 3.6, 5.2)));
+} else if (i@heavy > 0) {
+    y = lift * (smoother01(seg(t, 1.2, 3.0)) - smoother01(seg(t, 3.6, 5.2)));
+    squash = 1.0 - 0.12 * sink_pulse(t, 0.6, 1.2, 1.9)
+                 - 0.08 * sink_pulse(t, 5.2, 5.45, 6.0);
+} else {
+    y = lift * (ease_out_cubic(seg(t, 0.8, 1.6)) - ease_in_cubic(seg(t, 3.6, 4.2)));
+    squash = 1.0 - 0.03 * sink_pulse(t, 0.6, 0.8, 1.1)
+                 - 0.06 * sink_pulse(t, 4.2, 4.35, 4.8);
+}
+
+// 底(y=0)を基準に縦へ縮め、沈んだぶんの半分だけ横へ広げてから持ち上げる
+float widen = 1.0 + (1.0 - squash) * 0.5;
+@P.x = f@cx + (@P.x - f@cx) * widen;
+@P.z = @P.z * widen;
+@P.y = @P.y * squash + y;
+f@lift = y;
+f@squash = squash;

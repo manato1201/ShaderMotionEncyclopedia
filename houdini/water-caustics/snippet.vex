@@ -1,0 +1,13 @@
+// 水底の光の網(Houdini / Attribute Wrangle・Run Over: Points)
+// 点の位置のノイズ勾配から、明るい筋の色を作る。
+float scale = chf("scale");
+float time = chf("time");
+vector p = @P * scale + set(time * 0.35, 0, time * 0.21);
+float e = 0.08;
+float n1 = noise(p);
+float gx = noise(p + set(e, 0, 0)) - n1;
+float gz = noise(p + set(0, 0, e)) - n1;
+float grad = length(set(gx, gz)) / e;
+float web = pow(clamp(1.0 - grad * 0.8, 0.0, 1.0), 10.0);
+v@Cd = {0.10, 0.28, 0.31} + web * 0.32;
+f@web = web;

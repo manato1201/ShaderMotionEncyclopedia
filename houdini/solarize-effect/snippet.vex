@@ -1,0 +1,11 @@
+// ソラリゼーション(Houdini / Attribute Wrangle・Run Over: Points)
+// 表示色の Cd のうち threshold より大きい成分だけを 1 から引いて折り返す。
+// パラメータはスペアパラメータで出す。
+float threshold = chf("threshold");
+float amount = chf("amount");
+vector s = v@Cd;
+vector folded = set(
+    s.x > threshold ? 1.0 - s.x : s.x,
+    s.y > threshold ? 1.0 - s.y : s.y,
+    s.z > threshold ? 1.0 - s.z : s.z);
+v@Cd = clamp(lerp(s, folded, amount), set(0, 0, 0), set(1, 1, 1));
