@@ -12,6 +12,7 @@ import { card, categoryOverview, emptyState, filterBar, grid, poster } from "./u
 import { bindSitesMenu, renderRelated } from "./ui/related-sites";
 import { applyFilters, emptyFilters, isFiltered } from "./ui/search";
 import { renderSidebar, routeHash, type Route } from "./ui/sidebar";
+import { renderUpdates } from "./ui/updates";
 import { applyTheme, favorites, savedTheme } from "./ui/store";
 import type { Viewer } from "./viewer/Viewer";
 import { mountWires } from "./ui/wires";
@@ -48,6 +49,7 @@ function parse(hash: string): { route: Route } | { item: string } {
   if (a === "item" && b) return { item: decodeURIComponent(b) };
   if (a === "all") return { route: { name: "all" } };
   if (a === "fav") return { route: { name: "fav" } };
+  if (a === "updates") return { route: { name: "updates" } };
   if (a === "cat" && b && CATEGORY_BY_ID.has(b as never)) return { route: { name: "cat", cat: b as never } };
   return { route: { name: "home" } };
 }
@@ -168,7 +170,8 @@ function render(): void {
   disposeHero();
   clear(main);
   renderSidebar(nav, ITEMS, favorites.all().size, state.route);
-  if (state.route.name === "home" && !state.filters.q.trim()) renderHome();
+  if (state.route.name === "updates") renderUpdates(main);
+  else if (state.route.name === "home" && !state.filters.q.trim()) renderHome();
   else renderList();
 }
 
@@ -187,7 +190,7 @@ function route(): void {
   if (detail.isOpen) detail.hide();
   state.route = p.route;
   state.lastListHash = routeHash(p.route);
-  document.title = "シェーダー・3Dモーション図鑑";
+  document.title = p.route.name === "updates" ? "更新情報 — シェーダー・3Dモーション図鑑" : "シェーダー・3Dモーション図鑑";
   render();
 }
 

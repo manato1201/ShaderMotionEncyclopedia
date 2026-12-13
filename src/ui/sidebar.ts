@@ -8,6 +8,7 @@ export type Route =
   | { name: "home" }
   | { name: "all" }
   | { name: "fav" }
+  | { name: "updates" }
   | { name: "cat"; cat: CategoryId };
 
 export function routeHash(r: Route): string {
@@ -33,6 +34,7 @@ export function renderSidebar(nav: HTMLElement, items: ItemMeta[], favCount: num
     link("#/", "ホーム", null, route.name === "home", "home"),
     link("#/all", "すべて", items.length, route.name === "all", "grid"),
     link("#/fav", "お気に入り", favCount, route.name === "fav", "star"),
+    link("#/updates", "更新情報", null, route.name === "updates", "log"),
   );
   nav.append(top);
   for (const kind of ["shader", "motion"] as Kind[]) {

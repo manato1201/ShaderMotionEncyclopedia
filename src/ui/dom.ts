@@ -62,6 +62,7 @@ const ICONS: Record<string, string[]> = {
     "M13.5 13.5h6v6h-6z",
   ],
   menu: ["M4 7h16", "M4 12h16", "M4 17h16"],
+  log: ["M5 5h14", "M5 10h14", "M5 15h9", "M5 20h6"],
 };
 
 export function icon(
