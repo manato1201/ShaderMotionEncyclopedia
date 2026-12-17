@@ -18,7 +18,16 @@ export type CategoryId =
   | "array"
   | "transition"
   | "lightmove"
-  | "physics";
+  | "physics"
+  | "optics"
+  | "sampling"
+  | "colorscience"
+  | "sdf"
+  | "geometryproc"
+  | "volumetrics"
+  | "interpolation"
+  | "uimotion"
+  | "constraints";
 
 export type UseId = "ui" | "film" | "game" | "product" | "diagram";
 export type ImpressionId =

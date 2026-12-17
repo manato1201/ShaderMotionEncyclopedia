@@ -16,6 +16,15 @@ export const CATEGORIES: Category[] = [
   { id: "transition", kind: "motion", name: "空間の遷移", examples: "場面のつなぎ・入れ替え" },
   { id: "lightmove", kind: "motion", name: "光の動き", examples: "光の走査・影の移動" },
   { id: "physics", kind: "motion", name: "物理・破壊", examples: "落下・衝突・崩れ" },
+  { id: "optics", kind: "shader", name: "光学現象", examples: "屈折・分散・干渉・偏光" },
+  { id: "sampling", kind: "shader", name: "標本化と再構成", examples: "アンチエイリアス・標本分布・再構成" },
+  { id: "colorscience", kind: "shader", name: "色の科学", examples: "色空間・トーンマッピング・知覚" },
+  { id: "sdf", kind: "shader", name: "距離場とレイマーチング", examples: "SDF・CSG・球面追跡" },
+  { id: "geometryproc", kind: "shader", name: "幾何処理", examples: "メッシュ・分割・簡略化・法線" },
+  { id: "volumetrics", kind: "shader", name: "体積と散乱", examples: "体積描画・散乱・吸収" },
+  { id: "interpolation", kind: "motion", name: "補間と時間の原理", examples: "補間曲線・時間操作・フレーム" },
+  { id: "uimotion", kind: "motion", name: "UIモーションの原理", examples: "操作の手応え・状態遷移の原理" },
+  { id: "constraints", kind: "motion", name: "拘束とリグ", examples: "IK・拘束・関節の原理" },
 ];
 
 export const CATEGORY_BY_ID = new Map<CategoryId, Category>(CATEGORIES.map((c) => [c.id, c]));

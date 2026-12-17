@@ -1,0 +1,56 @@
+// ボケの絞り形状(GLSL)
+// 点の格子の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
+// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+//== vertex ==
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+void main() {
+  vUv = uv;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vPosW = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+
+//== fragment ==
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 6
+uniform float uOn; // @default 1
+uniform float uFreq; // @default 13
+uniform float uCycles; // @default 3
+uniform float uAmp; // @default 0.32
+uniform vec3 uColorA; // @default 0.1333, 0.1333, 0.2314
+uniform vec3 uColorB; // @default 0.6039, 0.5490, 0.5961
+uniform vec3 uColorC; // @default 0.9490, 0.9137, 0.8941
+uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
+uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
+uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
+uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
+uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+const float TAU = 6.28318530718;
+void main() {
+  vec2 uv = vUv;
+  vec2 p = uv - 0.5;
+  float r = length(p) * 2.0;
+  float ang = atan(p.y, p.x);
+  float ph = fract(uTime / uLoop);
+  vec2 cell = fract(uv * uFreq) - 0.5; float v = 1.0 - smoothstep(0.12, 0.34, length(cell) - 0.08 * sin((ph * uCycles + uv.x) * TAU));
+  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
+  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
+  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
+  vec3 col = mix(base, pat3, uOn);
+  vec3 N = normalize(vNormalW);
+  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
+  float rim = pow(1.0 - abs(N.z), 3.0);
+  col *= 0.72 + 0.38 * ndl;
+  col += uColorC * rim * 0.35 * uOn;
+  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
+  col = mix(col, uFogColor, fogF);
+  gl_FragColor = vec4(col, 1.0);
+}
