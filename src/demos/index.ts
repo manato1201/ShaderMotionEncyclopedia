@@ -16,5 +16,7 @@ export async function loadDemo(id: string): Promise<Demo> {
     throw new Error(
       `src/items/${id}/demo.ts の id が ${m.default.id} になっている`,
     );
+  if (m.default.models)
+    await (await import("../kit/models")).preloadModels(m.default.models);
   return m.default;
 }

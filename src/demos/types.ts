@@ -2,6 +2,7 @@
    update は「時間 t と比較の状態 on だけ」で絵を決める(乱数は固定シード)。カメラは位置・画角と S.target を決めるだけ。
    向き(lookAt)・ラボの補正・描画はビューアが行う。ループ秒数は項目のデータ(Item.loop)が持つ。 */
 import type * as THREE from "three";
+import type { ModelId } from "../kit/models";
 import type { LabState } from "../viewer/lab-spec";
 import type { Hud } from "../kit/hud";
 import type { Materials } from "../kit/materials";
@@ -53,5 +54,7 @@ export type Demo = {
   id: string;
   /** 代表コマ(動きを減らす設定・サムネイル・検証で使う時刻) */
   still: number;
+  /** setup の前に読み込むモデル(src/kit/models.ts) */
+  models?: readonly ModelId[];
   setup(S: Stage): DemoInstance;
 };

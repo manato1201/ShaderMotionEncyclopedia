@@ -1,18 +1,21 @@
-/* 明るい所から現れる出現。大きな満月を背にした人物が、月やランタンなど
-   明るい所から順に浮かぶかどうかを見る。月と重なった上半身はシルエットで
-   読め、月の縁を越えた腕や暗部の脚は闇に消える。
+/* 明るい所から現れる出現。月夜の湖の絵を板に映し、月・灯籠・水面の反射・霧と山・
+   松の影の順に浮かぶかを見る。
    比較の off は「全体が一様に現れる」、on は「明るい所から順に現れる」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { LOOP, createLuminanceMaterial } from "./three";
+import { paintMoonlitLake } from "../../kit/painting";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
   id: "luminance-key-reveal",
-  still: 2.6,   // 出現約57%。月・顔・帯・ランタン・月明かりの地面が現れ、暗部は闇に消える中間状態
+  still: 2.6, // 出現約57%。月・灯籠・反射と霧が現れ、松と葦はまだ闇の中
   setup(S) {
     S.studio({ floor: "plain", keyIntensity: 1.2, focus: new THREE.Vector3(0, 1.6, 0) });
-    const mat = S.track(createLuminanceMaterial());
+    const picture = S.track(new THREE.CanvasTexture(paintMoonlitLake()));
+    picture.colorSpace = THREE.SRGBColorSpace;
+    picture.anisotropy = 8;
+    const mat = S.track(createLuminanceMaterial(picture));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 3.31), mat);
     plate.position.y = 1.72;
