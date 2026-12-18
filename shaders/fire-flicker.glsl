@@ -46,7 +46,8 @@ float flameBody(vec2 p, float t) {
   float x = abs(p.x - 0.5 + sway) * 2.0;
   float n = vnoise(vec2(p.x * 4.0, p.y * 3.0 - t * uRise));
   n = 0.65 * n + 0.35 * vnoise(vec2(p.x * 9.0, p.y * 7.0 - t * uRise * 1.7));
-  return 1.0 - p.y - x * (0.55 + 0.45 * p.y) + (n - 0.5) * 0.55;
+  return 1.0 - p.y - x * (0.55 + 0.45 * p.y) + (n - 0.5) * 0.55
+    - max(x - 0.18 - p.y * 2.2, 0.0) * 1.8; // 根元はすぼめて丸くする
 }
 
 void main() {
@@ -58,12 +59,12 @@ void main() {
                 vnoise(vec2(p.x * 4.0, p.y * 3.0 - (tt - uLoop) * uRise)), tt / uLoop);
   // 輪郭: 高さと横距離で細くなり、ノイズで削れる。ループの頭と尻で一致するよう 1 周前と混ぜる
   float body = mix(flameBody(p, tt), flameBody(p, tt - uLoop), tt / uLoop);
-  float alpha = smoothstep(0.0, 0.18, body);
+  float alpha = smoothstep(0.0, 0.18, body) * smoothstep(0.02, 0.2, p.y); // 根元は薪の中へ溶かす
   if (alpha < 0.004) discard;
-  // 色: 根元の白→黄→橙→先端の赤
-  vec3 col = mix(vec3(1.0, 0.95, 0.75), vec3(1.0, 0.62, 0.12), smoothstep(0.0, 0.45, p.y));
-  col = mix(col, vec3(0.85, 0.22, 0.03), smoothstep(0.45, 1.0, p.y));
-  col *= 1.6 + n * 1.2;                        // 1 を超える明るさで光らせる
+  // 外縁は赤、内側は橙、芯だけが黄白
+  vec3 col = mix(vec3(0.85, 0.2, 0.02), vec3(1.0, 0.55, 0.08), smoothstep(0.02, 0.4, body));
+  col = mix(col, vec3(1.0, 0.9, 0.62), smoothstep(0.5, 1.0, body) * (1.0 - p.y));
+  col *= 0.9 + n * 0.8; // 1 を超える明るさで光らせる
   float fog = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
   gl_FragColor = vec4(col, alpha);

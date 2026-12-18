@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { candleFlicker } from "./three";
+import { createSprites } from "../../kit/sprites";
 import type { Demo } from "../../demos/types";
 
 const BASE_LIGHT = 16; // PointLight の基本の強さ(intensity の倍率を掛ける)
@@ -25,7 +26,7 @@ const demo: Demo = {
     });
 
     // 後ろの壁と柱列(明るさの変化を受ける面)
-    const wall = S.props.block(7.5, 3.8, 0.25, S.mat.matte("bone"));
+    const wall = S.props.block(7.5, 3.8, 0.25, S.mat.matte("#5d554d"));
     wall.position.set(0, 0, -3.2);
     S.scene.add(wall);
     for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) {
@@ -39,12 +40,19 @@ const demo: Demo = {
     S.scene.add(pedestal);
     const top = pedestal.userData.top as number; // 台座の天面の高さ
     const candleH = 0.85;
-    const candle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.17, candleH, 40),
-      S.mat.ceramic("bone"),
-    );
-    candle.position.y = top + candleH / 2;
+    // 縁が溶けてくぼみ、蝋の垂れた胴
+    const profile = [[0.001, 0], [0.175, 0], [0.163, 0.1], [0.16, candleH * 0.9], [0.166, candleH - 0.01], [0.15, candleH + 0.012],
+      [0.12, candleH - 0.012], [0.07, candleH - 0.035], [0.001, candleH - 0.03]].map(([x, y]) => new THREE.Vector2(x, y));
+    const wax = new THREE.MeshStandardMaterial({ color: "#efe4cf", roughness: 0.45, emissive: "#6a3a14", emissiveIntensity: 0.12 });
+    const candle = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), wax);
+    candle.position.y = top;
     candle.castShadow = candle.receiveShadow = true;
+    for (const [a, len] of [[0.5, 0.34], [1.9, 0.18], [3.5, 0.5], [5.2, 0.24]] as const) {
+      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, len, 4, 10), wax);
+      drip.position.set(Math.cos(a) * 0.162, top + candleH - len / 2 - 0.01, Math.sin(a) * 0.162);
+      drip.castShadow = true;
+      S.scene.add(drip);
+    }
     const wick = new THREE.Mesh(
       new THREE.CylinderGeometry(0.012, 0.012, 0.07, 10),
       S.mat.rubber(),
@@ -56,24 +64,28 @@ const demo: Demo = {
     const flameY = top + candleH + 0.05;
     const flame = new THREE.Group();
     flame.position.set(0, flameY, 0);
-    const flameMat = S.mat.glow("amber", 2.6);
-    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.09, 32, 24), flameMat);
-    outer.scale.set(0.75, 1.9, 0.75);
-    outer.position.y = 0.14;
-    const coreMat = S.mat.glow("bone", 3.2);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 18), coreMat);
-    core.scale.set(0.8, 1.8, 0.8);
-    core.position.y = 0.08;
-    // 炎のまわりの淡い光の膜
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color("#ffb056"),
-      transparent: true,
-      opacity: 0.16,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), haloMat);
-    halo.position.y = 0.14;
+    const teardrop = (r: number, h: number) =>
+      new THREE.LatheGeometry(
+        Array.from({ length: 25 }, (_, i) => {
+          const v = i / 24;
+          return new THREE.Vector2(Math.max(r * Math.sin(Math.PI * Math.min(v * 1.15, 1)) ** 0.8 * (1 - v ** 2.4), 0.001), v * h);
+        }),
+        32,
+      );
+    const flameMat = S.mat.glow("amber", 1.5);
+    const outer = new THREE.Mesh(teardrop(0.075, 0.36), flameMat);
+    const coreMat = S.mat.glow("bone", 1.9);
+    const core = new THREE.Mesh(teardrop(0.038, 0.17), coreMat);
+    core.position.y = 0.02;
+    core.scale.set(1.02, 1, 1.02);
+    core.renderOrder = 2;
+    flameMat.transparent = true;
+    flameMat.opacity = 0.72;
+    flameMat.depthWrite = false;
+    // 炎のまわりの淡い光
+    const halo = createSprites(1, "glow", { additive: true });
+    S.track(halo);
+    const haloColor = new THREE.Color("#ff9a3c");
     flame.add(outer, core, halo);
     S.scene.add(flame);
 
@@ -86,7 +98,7 @@ const demo: Demo = {
     S.scene.add(light);
 
     S.camera.fov = 38;
-    S.camera.position.set(2.6, 2.0, 4.6);
+    S.camera.position.set(1.7, 1.85, 3.1);
     S.camera.updateProjectionMatrix();
     S.target.set(0, 1.35, -0.3);
 
@@ -95,13 +107,14 @@ const demo: Demo = {
         const f = candleFlicker(t, on);
         flame.rotation.z = -f.lean; // 正の lean で +X 側へ傾く
         flame.scale.y = f.stretch;
-        flameMat.emissiveIntensity = 2.6 * f.intensity;
-        coreMat.emissiveIntensity = 3.2 * f.intensity;
-        haloMat.opacity = 0.16 * f.intensity;
+        flameMat.emissiveIntensity = 1.5 * f.intensity;
+        coreMat.emissiveIntensity = 1.9 * f.intensity;
+        halo.put(0, [0, 0.16, 0], 0.5, haloColor, 0.22 * f.intensity);
+        halo.done();
         light.intensity = BASE_LIGHT * f.intensity;
         light.position.set(
           Math.sin(f.lean) * 0.3,
-          flameY + 0.16 * f.stretch,
+          flameY + 0.3 * f.stretch,
           0,
         );
       },

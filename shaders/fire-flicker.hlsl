@@ -58,7 +58,8 @@ float FlameBody(float2 p, float t)
     float x = abs(p.x - 0.5 + sway) * 2.0;
     float n = ValueNoise(float2(p.x * 4.0, p.y * 3.0 - t * Rise));
     n = 0.65 * n + 0.35 * ValueNoise(float2(p.x * 9.0, p.y * 7.0 - t * Rise * 1.7));
-    return 1.0 - p.y - x * (0.55 + 0.45 * p.y) + (n - 0.5) * 0.55;
+    return 1.0 - p.y - x * (0.55 + 0.45 * p.y) + (n - 0.5) * 0.55
+    - max(x - 0.18 - p.y * 2.2, 0.0) * 1.8; // 根元はすぼめて丸くする
 }
 
 float4 PSMain(VSOut i) : SV_Target
@@ -70,10 +71,11 @@ float4 PSMain(VSOut i) : SV_Target
     float n = lerp(ValueNoise(float2(p.x * 4.0, p.y * 3.0 - tt * Rise)),
                    ValueNoise(float2(p.x * 4.0, p.y * 3.0 - (tt - Loop) * Rise)), tt / Loop);
     float body = lerp(FlameBody(p, tt), FlameBody(p, tt - Loop), tt / Loop);
-    float alpha = smoothstep(0.0, 0.18, body);
+    float alpha = smoothstep(0.0, 0.18, body) * smoothstep(0.02, 0.2, p.y);
     if (alpha < 0.004) discard;
-    float3 col = lerp(float3(1.0, 0.95, 0.75), float3(1.0, 0.62, 0.12), smoothstep(0.0, 0.45, p.y));
-    col = lerp(col, float3(0.85, 0.22, 0.03), smoothstep(0.45, 1.0, p.y));
-    col *= 1.6 + n * 1.2;
+  // 外縁は赤、内側は橙、芯だけが黄白
+  float3 col = lerp(float3(0.85, 0.2, 0.02), float3(1.0, 0.55, 0.08), smoothstep(0.02, 0.4, body));
+  col = lerp(col, float3(1.0, 0.9, 0.62), smoothstep(0.5, 1.0, body) * (1.0 - p.y));
+  col *= 0.9 + n * 0.8; // 1 を超える明るさで光らせる
     return float4(col, alpha);
 }

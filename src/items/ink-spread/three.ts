@@ -17,7 +17,7 @@ export function createInkSpreadMaterial(): THREE.ShaderMaterial {
       uNoiseScale: { value: 3 },
       uWetWidth: { value: 0.07 },
       uTime: { value: 0 },
-      uSeedDir: { value: new THREE.Vector3(0.4, 0.55, 0.73) },
+      uSeedDir: { value: new THREE.Vector3(-0.78, 0.45, 0.43).normalize() },
       uInkColor: { value: new THREE.Color("#232a5e") },
       uWetColor: { value: new THREE.Color("#6f7fe8") },
       uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },

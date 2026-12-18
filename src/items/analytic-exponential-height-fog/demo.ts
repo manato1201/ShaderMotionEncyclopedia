@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, rng } from "../../kit/math";
+import { mountain, pine } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 export const LOOP = 5;
@@ -53,28 +54,19 @@ const demo: Demo = {
     sky.position.set(0, 4.2, -11);
     S.scene.add(sky);
 
-    const rockMat = S.mat.matte("#4a5d68");
-    const rockMat2 = S.mat.matte("#5d7268");
-    const snowMat = S.mat.ceramic("#eef4f8");
     const peaks: THREE.Mesh[] = [];
-    const mountain = (x: number, z: number, r: number, h: number, m: THREE.Material) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m);
-      cone.position.set(x, h / 2 - 0.15, z);
-      cone.rotation.y = x * 0.7;
-      cone.castShadow = true;
-      cone.receiveShadow = true;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), snowMat);
-      cap.position.set(x, h - 0.15 - h * 0.17, z);
-      cap.rotation.y = cone.rotation.y;
-      S.scene.add(cone, cap);
-      peaks.push(cone);
+    const peak = (x: number, z: number, r: number, h: number, color: string) => {
+      const m = mountain(r * 1.15, h, Math.round(Math.abs(x) * 10) + 1, color, 0.55);
+      m.position.set(x, -0.15, z);
+      S.scene.add(m);
+      peaks.push(m);
     };
-    mountain(-4.6, -5.2, 3.4, 4.6, rockMat);
-    mountain(-1.4, -6.4, 4.0, 5.6, rockMat2);
-    mountain(2.6, -5.6, 3.2, 4.2, rockMat);
-    mountain(5.4, -4.6, 2.6, 3.4, rockMat2);
-    mountain(-6.8, -3.4, 2.4, 3.0, rockMat2);
-    mountain(7.2, -3.2, 2.2, 2.7, rockMat);
+    peak(-4.6, -5.2, 3.4, 4.6, "#5d6b78");
+    peak(-1.4, -6.4, 4.0, 5.6, "#4f5d68");
+    peak(2.6, -5.6, 3.2, 4.2, "#5d6b78");
+    peak(5.4, -4.6, 2.6, 3.4, "#4f5d68");
+    peak(-6.8, -3.4, 2.4, 3.0, "#4f5d68");
+    peak(7.2, -3.2, 2.2, 2.7, "#5d6b78");
 
     const slope = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), S.mat.matte("#3d5c4a"));
     slope.scale.set(9, 1.1, 3.4);
@@ -89,16 +81,9 @@ const demo: Demo = {
       const z = -3.4 + rand() * 2.6;
       const y = 0.12 + Math.max(0, 0.5 - Math.abs(x) * 0.05) * rand();
       const s = 0.55 + rand() * 0.8;
-      const pine = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.3, 8), trunkMat);
-      trunk.position.y = 0.15;
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.85, 10), pineMat);
-      crown.position.y = 0.68;
-      crown.castShadow = true;
-      pine.add(trunk, crown);
-      pine.position.set(x, y, z);
-      pine.scale.setScalar(s);
-      S.scene.add(pine);
+      const tree = pine(s * 0.68, pineMat, trunkMat, i * 2.3);
+      tree.position.set(x, y, z);
+      S.scene.add(tree);
     }
 
     const tower = new THREE.Group();

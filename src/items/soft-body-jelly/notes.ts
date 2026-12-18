@@ -14,7 +14,7 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "球の頂点を、高さごとの位相ずれと側面の膨らみ付きで潰して震わせる。最大の潰れ52%はGLSL/HLSL/VEXタブと共通。off は変形なしで跳ねる。",
+      notes: "ゼリーの頂点を、高さごとの位相ずれと側面の膨らみ付きで潰して震わせる。最大の潰れ52%はGLSL/HLSL/VEXタブと共通。off は変形なしで跳ねる。",
       verified: true,
     },
     glsl: {

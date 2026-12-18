@@ -4,6 +4,9 @@ import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { rng } from "../../kit/math";
 import { createSnowOnTopMaterial } from "./three";
+import { lantern } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -15,16 +18,23 @@ const demo: Demo = {
     S.scene.add(ped, S.props.mark(1.3, "teal"));
     const top = ped.userData.top as number;
     const mat = studio.bind(createSnowOnTopMaterial());
-    const hero = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 3), mat);
-    hero.position.set(-0.3, top + 0.55, 0);
-    hero.scale.set(1.15, 0.85, 1);
-    const blockA = S.props.block(0.8, 0.5, 0.7, mat);
-    blockA.position.set(0.62, top, 0.15);
-    blockA.rotation.y = 0.4;
-    const blockB = S.props.block(0.55, 0.34, 0.55, mat);
-    blockB.position.set(0.45, top + 0.5, 0.1);
-    blockB.rotation.y = -0.25;
-    S.scene.add(hero, blockA, blockB);
+    // 雪の境目が分かる形: 岩と石灯籠と倒木
+    // なめらかな法線にして、雪の境目が面ごとに割れないようにする
+    const stone = rockGeometry(7, 2);
+    stone.deleteAttribute("normal");
+    stone.deleteAttribute("uv");
+    const smooth = mergeVertices(stone);
+    smooth.computeVertexNormals();
+    const hero = new THREE.Mesh(smooth, mat);
+    hero.scale.set(0.62, 0.48, 0.56);
+    hero.position.set(-0.36, top + 0.3, 0.12);
+    const lamp = lantern(mat);
+    lamp.position.set(0.5, top, -0.12);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.85, 28, 6), mat);
+    trunk.rotation.set(0, 0.35, Math.PI / 2);
+    trunk.position.set(0.28, top + 0.15, 0.48);
+    for (const m of [hero, trunk]) m.castShadow = m.receiveShadow = true;
+    S.scene.add(hero, lamp, trunk);
 
     // snowfall: 固定シードの粒を時間で落とす(同じ t なら同じ絵)
     const COUNT = 260;

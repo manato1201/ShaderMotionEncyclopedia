@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { EXPLOSION_FIREBALL_LOOP, createExplosionFireballMaterial } from "./three";
+import { barrel, crate } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -15,24 +16,17 @@ const demo: Demo = {
     plate.position.set(0, 2.0, -2.9);
     S.scene.add(plate);
     // ドラム缶と木箱(手前の影)
-    const barrelMat = S.mat.metal("#7a4a30");
     for (const [x, z] of [[-1.9, -0.5], [-1.45, -0.85], [2.0, -0.7]] as const) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.88, 28), barrelMat);
-      barrel.position.set(x, 0.44, z);
-      barrel.castShadow = true;
-      S.scene.add(barrel);
-      for (const y of [0.22, 0.66]) {
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.018, 8, 36), S.mat.metal("graphite"));
-        rib.position.set(x, y, z);
-        rib.rotation.x = Math.PI / 2;
-        S.scene.add(rib);
-      }
+      const drum = barrel(x > 0 ? "#5a6b4a" : "#8a4a2e");
+      drum.position.set(x, 0, z);
+      drum.rotation.y = x * 2.3;
+      S.scene.add(drum);
     }
-    for (const [x, y, z, s, r] of [[1.35, 0.32, -0.3, 0.64, 0.2], [1.42, 0.92, -0.35, 0.52, -0.15], [-2.55, 0.28, -0.2, 0.56, 0.35]] as const) {
-      const crate = S.props.block(s, s, s, S.mat.matte("#8a6a44"));
-      crate.position.set(x, y - s / 2, z);
-      crate.rotation.y = r;
-      S.scene.add(crate);
+    for (const [x, y, z, s, r] of [[1.35, 0, -0.3, 0.64, 0.2], [1.42, 0.64, -0.35, 0.52, -0.15], [-2.55, 0, -0.2, 0.56, 0.35]] as const) {
+      const box = crate(s);
+      box.position.set(x, y, z);
+      box.rotation.y = r;
+      S.scene.add(box);
     }
     const blastLight = new THREE.PointLight("#ffb056", 0, 12, 1.6);
     blastLight.position.set(0, 1.6, -1.2);
@@ -63,7 +57,6 @@ const demo: Demo = {
           ],
         };
       },
-      select: [plate],
       uniforms: [
         { key: "uBlastSize", label: "火球の大きさ", min: 0.5, max: 1.6, step: 0.05, value: 1.0, digits: 2, apply: (v) => (u.uBlastSize!.value = v) },
         { key: "uSmokeAmt", label: "煙の濃さ", min: 0, max: 1, step: 0.05, value: 0.8, digits: 2, apply: (v) => (u.uSmokeAmt!.value = v) },

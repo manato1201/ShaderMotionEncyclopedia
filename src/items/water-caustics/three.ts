@@ -12,11 +12,11 @@ export function createWaterCausticsMaterial(): THREE.ShaderMaterial {
     fragmentShader: fragment,
     uniforms: {
       uTime: { value: 0 },
-      uScale: { value: 11 },
-      uGain: { value: 0.32 },
+      uScale: { value: 7 },
+      uGain: { value: 0.2 },
       uOn: { value: 1 },
       uLoop: { value: 6 },
-      uBaseColor: { value: new THREE.Color("#2e6f79") },
+      uBaseColor: { value: new THREE.Color("#5a8a80") },
       // 光と霧(舞台に合わせて差し替える)
       uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
       uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },

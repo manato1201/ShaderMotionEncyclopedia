@@ -52,23 +52,36 @@ float ValueNoise(float2 p)
     return lerp(a, b, u.y);
 }
 
-float Caustic(float2 p, float t)
-{
-    float n1 = ValueNoise(p + float2(t * 0.35, t * 0.21));
-    float n2 = ValueNoise(p * 1.7 - float2(t * 0.27, t * 0.31));
-    float e = 0.08;
-    float gx = ValueNoise(p + float2(e, 0.0) + float2(t * 0.35, t * 0.21)) - n1;
-    float gy = ValueNoise(p + float2(0.0, e) + float2(t * 0.35, t * 0.21)) - n1;
-    float grad = length(float2(gx, gy)) / e;
-    float web = pow(saturate(1.0 - grad * 0.8), 10.0);
-    return web * (0.55 + 0.45 * n2);
+// 動く母点の細胞の境目に光が集まる。母点はループ 1 周で元の位置へ戻る
+float2 cellPoint(float2 c, float ph) {
+  float2 h = float2(frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453), frac(sin(dot(c, float2(269.5, 183.3))) * 43758.5453));
+  return 0.5 + 0.38 * sin(ph + 6.2831853 * h);
+}
+float cellEdge(float2 p, float ph) {
+  float2 i = floor(p);
+  float2 f = frac(p);
+  float f1 = 8.0, f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      float2 g = float2(float(x), float(y));
+      float d = length(g + cellPoint(i + g, ph) - f);
+      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+    }
+  }
+  return f2 - f1;
+}
+float caustic(float2 p, float t) {
+  float ph = t / Loop * 6.2831853;
+  float2 warp = float2(sin(p.y * 1.7 + ph), cos(p.x * 1.5 - ph)) * 0.18;
+  float a = pow(1.0 - smoothstep(0.0, 0.3, cellEdge(p + warp, ph)), 3.0);
+  float b = pow(1.0 - smoothstep(0.0, 0.36, cellEdge(p * 1.63 - warp + 7.3, -ph)), 3.0);
+  return a * 1.5 + b * 0.55 + a * b * 2.0;
 }
 
 float4 PSMain(VSOut i) : SV_Target
 {
     float3 col = BaseColor * 0.55;
-    float tt = fmod(Time, Loop);
-    float web = lerp(Caustic(i.uv * Scale, tt), Caustic(i.uv * Scale, tt - Loop), tt / Loop);
-    col += float3(1.0, 0.98, 0.92) * web * Gain * On;
+    float web = caustic(i.uv * Scale, Time);
+    col += float3(0.75, 0.93, 0.98) * web * Gain * On;
     return float4(col, 1.0);
 }

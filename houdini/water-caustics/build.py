@@ -28,7 +28,7 @@ def run(here=HERE):
     w.setInput(0, sphere)
     w.parm("class").set("point")
     w.parm("snippet").set(vex)
-    add_float(w, "scale", "Scale", 11.0)
+    add_float(w, "scale", "Scale", 7.0)
     add_float(w, "time", "Time", 0.0)
     w.setDisplayFlag(True)
     w.cook(force=True)
@@ -38,6 +38,7 @@ def run(here=HERE):
     assert "Cd" in names and "web" in names, names
     vals = [pt.attribValue("web") for pt in g.points()]
     assert vals and all(v == v for v in vals), "値に NaN がある"
+    assert max(vals) - min(vals) > 0.1, "筋と暗い所の差がない"
     return [f"点 {len(vals)} 個・属性 Cd/web あり・web の範囲 {min(vals):.3f}..{max(vals):.3f}"]
 
 

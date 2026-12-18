@@ -19,6 +19,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -56,6 +57,7 @@ void main() {
   float alpha = 1.0;
   float glow = 0.0;
   vLocal = position;
+  vSeed = hash11(id * 5.3 + 0.7);
   vUv = uv;
   float rad = 0.45 + 0.75 * hash11(id * 1.37);
   float ph = hash11(id * 2.91) * 6.2831853;
@@ -65,17 +67,18 @@ void main() {
   float ang = ph + dirSign * (uTime / uLoop) * 6.2831853 * cyc * uSpin * uOn;
   vec3 p = vec3(cos(ang) * rad, sin(ang) * rad * 0.55, sin(ang) * rad * 0.8);
   center = vec3(0.0, 1.5, 0.0) + rotX(p, tilt);
-  local = position * uSize * (0.7 + 0.6 * hash11(id * 3.3));
+  vec2 corner = position.xy * uSize * (1.3 + 3.2 * pow(hash11(id * 3.3), 3.0));
   col = mix(uColorA, uColorB, clamp((rad - 0.45) / 0.75, 0.0, 1.0));
   glow = 0.7 * (1.2 - rad) + 0.2;
   vColor = col;
   vAlpha = alpha;
   vGlow = glow;
-  vNormalW = normalize(mat3(modelMatrix) * nrm);
-  vec4 world = modelMatrix * vec4(center + local, 1.0);
-  vec4 view = viewMatrix * world;
+  vNormalW = vec3(0.0, 0.0, 1.0);
+  // カメラを向く板(corner は画面上の四隅)
+  vec4 view = viewMatrix * modelMatrix * vec4(center, 1.0);
+  view.xy += corner;
   vDepth = -view.z;
-  vPosW = world.xyz;
+  vPosW = (modelMatrix * vec4(center, 1.0)).xyz;
   gl_Position = projectionMatrix * view;
 }
 
@@ -99,6 +102,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -106,13 +110,13 @@ varying vec3 vPosW;
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 N = normalize(vNormalW);
-  float ndl = abs(dot(N, uLightDir));
-  vec3 amb = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
-  vec3 col = vColor * (0.38 + amb * 1.1 + uLightColor * ndl * 0.42) + vColor * vGlow;
-  float alpha = vAlpha;
-
+  vec2 p = vUv * 2.0 - 1.0;
+  float r2 = dot(p, p);
+  if (r2 > 1.0) discard;
+  float core = exp(-r2 * 16.0);
+  float halo = exp(-r2 * 3.2) * (1.0 - r2);
+  vec3 col = vColor * (halo * (0.55 + vGlow * 0.6)) + mix(vColor, vec3(1.0), 0.7) * core * (0.6 + vGlow * 0.5);
   float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, vAlpha * clamp(halo + core, 0.0, 1.0));
 }

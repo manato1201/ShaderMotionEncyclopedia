@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["game", "film", "ui"],
   impressions: ["soft", "brisk"],
   compare: { off: "硬い不透明な球", on: "半透明で震え、縁が光る" },
-  values: ["loop 4s", "潰れ ±18% · 横は逆に 約±10%", "フレネル 指数 2.5", "内部の気泡 FBM", "跳ね 4s に 2 回"],
+  values: ["loop 4s", "潰れ ±18% · 横は逆に 約±10%", "レイマーチ 72 歩 · 距離関数の滑らかな和", "厚みで色を深くし、内部に気泡", "跳ね 4s に 2 回"],
   related: ["jelly-wobble", "squash-stretch", "refraction-glass"]
 };
 export default meta;

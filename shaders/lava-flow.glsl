@@ -69,8 +69,10 @@ void main(){
   float channel = smoothstep(0.3, 0.13, d);
   float flow = pnoise(vec2(uv.x * 6.0, uv.y * 10.0), vec2(0.0, -2.0), cyc);
   float flow2 = pnoise(vec2(uv.x * 12.0 + 3.0, uv.y * 20.0), vec2(0.0, -4.0), cyc);
-  float crustEdge = voroEdge(vec2(uv.x * 8.0, uv.y * 14.0 - cyc * 2.0));
-  float crack = 1.0 - smoothstep(0.0, 0.07, crustEdge);
+  // ひびは流れの揺らぎで歪ませ、割れている所にだけ出す(2 回ぶんを重ねてつなぎ目を消す)
+  vec2 q = vec2(uv.x * 7.0, uv.y * 11.0) + (vec2(flow, flow2) - 0.5) * 2.4;
+  float crustEdge = mix(voroEdge(q - vec2(0.0, 2.0) * cyc), voroEdge(q - vec2(0.0, 2.0) * (cyc - 1.0)), cyc);
+  float crack = (1.0 - smoothstep(0.0, 0.11, crustEdge)) * smoothstep(0.32, 0.68, flow);
   float crust = smoothstep(0.35, 0.75, flow) * channel;
   float heat = channel * (0.45 + 0.55 * flow2) * (1.0 - crust * 0.72) + crack * channel * 0.55;
   heat *= amt * onF;

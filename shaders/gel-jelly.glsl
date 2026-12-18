@@ -75,12 +75,12 @@ void main(){
   float spec = pow(max(dot(nrm, halfV), 0.0), 60.0);
   float bubble = step(0.9, hash21(floor(uv * vec2(36.0, 18.0))));
   float bubbleMask = bubble * (1.0 - smoothstep(0.0, 0.3, length(fract(uv * vec2(36.0, 18.0)) - 0.5)));
-  vec3 gel = mix(colA, colB, clamp(ndl * 0.8 + fres * 0.6, 0.0, 1.0));
-  gel += vec3(1.0) * fres * 0.55 + vec3(1.0) * spec * 0.9;
+  vec3 gel = mix(colA * (0.55 + 0.35 * ndl), colB, clamp(fres * 0.85 + ndl * 0.1, 0.0, 1.0));
+  gel += vec3(1.0) * fres * 0.25 + vec3(1.0) * spec * 0.9;
   gel = mix(gel, colC, bubbleMask * 0.35);
   vec3 solid = colA * (0.45 + 0.55 * ndl) + vec3(0.08) * spec;
   col = mix(solid, gel, onF);
-  alpha = mix(1.0, 0.82, onF);
+  alpha = mix(1.0, clamp(0.4 + fres * 0.55 + spec, 0.0, 1.0), onF); // 正面は中が透け、縁ほど濃い
 
   float fog = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   col = mix(col, uFogColor, fog);

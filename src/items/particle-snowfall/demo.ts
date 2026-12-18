@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createParticleSnowfallMaterial, createParticleSnowfallMesh } from "./three";
+import { snowGround, snowPine } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const COUNT = 1200;
@@ -10,18 +11,13 @@ const demo: Demo = {
   id: "particle-snowfall",
   still: 2.4,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.7, 16), S.mat.matte("graphite"));
-    trunk.position.set(-0.9, 0.35, -0.3);
-    const pineA = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 32), S.mat.matte("#2e5d4f"));
-    pineA.position.set(-0.9, 1.35, -0.3);
-    const pineB = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 32), S.mat.matte("#2e5d4f"));
-    pineB.position.set(-0.9, 2.1, -0.3);
-    const mound = new THREE.Mesh(new THREE.SphereGeometry(1.5, 48, 24), S.mat.ceramic("bone"));
-    mound.scale.set(1, 0.16, 1);
-    mound.position.set(0.5, 0, 0.2);
-    trunk.castShadow = pineA.castShadow = pineB.castShadow = mound.receiveShadow = true;
-    S.scene.add(trunk, pineA, pineB, mound);
+    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, floor: "none", focus: new THREE.Vector3(0, 1.3, 0) });
+    S.scene.add(snowGround());
+    for (const [x, z, s, r] of [[-1.25, -0.6, 1.5, 0], [-2.6, 0.4, 1.0, 1.9], [1.9, -2.2, 1.25, 4.1], [3.4, -0.7, 0.85, 2.6], [-0.2, -3.4, 1.1, 5.2]] as const) {
+      const pine = snowPine(s, r);
+      pine.position.set(x, 0, z);
+      S.scene.add(pine);
+    }
     const mat = studio.bind(S.track(createParticleSnowfallMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createParticleSnowfallMesh(mat, COUNT));

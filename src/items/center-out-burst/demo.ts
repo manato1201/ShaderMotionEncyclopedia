@@ -13,7 +13,16 @@ const demo: Demo = {
   still: 2,
   setup(S) {
     S.studio({ keyAzimuth: -38, keyElevation: 54, shadowExtent: 6, focus: new THREE.Vector3(0, 0.4, 0) });
-    const geo = new THREE.SphereGeometry(0.13, 24, 18);
+    // 面取りした六角の駒(球より向きと高さの変化が読める)
+    const hex = new THREE.Shape();
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      if (i === 0) hex.moveTo(Math.cos(a) * 0.12, Math.sin(a) * 0.12);
+      else hex.lineTo(Math.cos(a) * 0.12, Math.sin(a) * 0.12);
+    }
+    const geo = new THREE.ExtrudeGeometry(hex, { depth: 0.16, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.022, bevelSegments: 3 });
+    geo.center();
+    geo.rotateX(-Math.PI / 2);
     const array = createCenterOutBurst(P, geo, { make: () => S.mat.ceramic("stone"), base: PALETTE.stone, accent: PALETTE.coral });
     S.scene.add(array.group);
     const base = S.props.block(5.89, 0.07, 4.75, S.mat.matte("ink"));

@@ -10,7 +10,7 @@ export function createParticleLeavesMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    side: THREE.DoubleSide,
+    side: THREE.DoubleSide, // 葉の形は discard で切り抜く(不透明)
     uniforms: {
       uTime: { value: 0 },
       uLoop: { value: 8 },
@@ -33,7 +33,7 @@ export function createParticleLeavesMaterial(): THREE.ShaderMaterial {
 
 /** 主役の描画物。位置はシェーダーで決まるので、元の形の範囲で切らない */
 export function createParticleLeavesMesh(material: THREE.ShaderMaterial, count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 0.65), material, count);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1.3, 6, 2).rotateX(-Math.PI / 2), material, count);
   mesh.frustumCulled = false;
   return mesh;
 }

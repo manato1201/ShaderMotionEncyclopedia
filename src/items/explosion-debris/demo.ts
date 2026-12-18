@@ -3,6 +3,9 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { DEBRIS_COUNT, debrisLoop, debrisOf } from "./three";
+import { rockGeometry } from "../../kit/nature";
+import { createSprites } from "../../kit/sprites";
+import { hash1 } from "../../kit/math";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -16,13 +19,23 @@ const demo: Demo = {
     for (let i = 0; i < DEBRIS_COUNT; i++) {
       const d = debrisOf(i);
       const chunk = new THREE.Mesh(
-        new THREE.TetrahedronGeometry(d.size * 1.7),
-        i % 5 === 0 ? S.mat.ceramic("coral") : S.mat.ceramic("bone"),
+        rockGeometry(1 + (i % 6), 0).scale(d.size * 1.25, d.size * 1.25, d.size * 1.25),
+        i % 5 === 0 ? S.mat.matte("#c96a4a") : S.mat.matte("#8d857a"),
       );
       chunk.castShadow = true;
       S.scene.add(chunk);
       chunks.push(chunk);
     }
+    // 破片が引く火花と土煙
+    const trails = createSprites(DEBRIS_COUNT, "streak", { additive: true });
+    const smoke = createSprites(48, "puff");
+    for (const x of [trails, smoke]) {
+      S.track(x);
+      S.scene.add(x);
+    }
+    const hot = new THREE.Color("#ff9440").multiplyScalar(2);
+    const dust = new THREE.Color("#6f665c");
+    const at = new THREE.Vector3(), dir = new THREE.Vector3();
     // 中心の閃光の輪
     const flash = new THREE.Mesh(new THREE.TorusGeometry(1, 0.02, 10, 72), S.mat.glow("coral", 2.6));
     flash.rotation.x = Math.PI / 2;
@@ -41,6 +54,23 @@ const demo: Demo = {
         });
         const x = ((t % 5) + 5) % 5;
         const ft = x - 1.2;
+        for (let i = 0; i < DEBRIS_COUNT; i++) {
+          const a = debrisLoop(i, t, on), b = debrisLoop(i, t - 0.04, on);
+          at.set(a.pos[0], a.pos[1], a.pos[2]);
+          dir.set(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
+          const speed = dir.length() / 0.04;
+          trails.put(i, at, 0.02, hot, ft > 0 && speed > 0.3 ? Math.max(0, 1 - ft / 1.1) : 0, 0, dir.lengthSq() > 0 ? dir.normalize() : dir.set(0, 1, 0), Math.min(speed * 3.5, 16));
+        }
+        for (let i = 0; i < 48; i++) {
+          const a = hash1(i, 11) * Math.PI * 2, up = hash1(i, 13);
+          const k = ft > 0 ? 1 - Math.exp(-ft * 2.6) : 0;
+          const reach = (0.35 + hash1(i, 17) * 0.95) * k;
+          at.set(Math.cos(a) * reach * (1 - up * 0.5), 0.75 + up * reach * 0.8 + Math.max(ft, 0) * 0.12, Math.sin(a) * reach * (1 - up * 0.5));
+          const fade = on && ft > 0 ? Math.max(0, 1 - ft / 2.4) : 0;
+          smoke.put(i, at, 0.1 + 0.3 * k * (0.5 + hash1(i, 19)), dust, 0.55 * fade, hash1(i, 23) * 6 + ft * 0.4);
+        }
+        trails.done();
+        smoke.done();
         const r = ft > 0 && ft < 0.7 ? 0.2 + ft * 2.6 : 0.001;
         flash.scale.set(r, r, 1);
         flash.visible = ft > 0 && ft < 0.7;

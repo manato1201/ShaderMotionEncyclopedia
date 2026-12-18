@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import source from "../../../shaders/jelly-wobble.glsl?raw";
 import { splitStages } from "../../kit/glsl";
+import { puddingGeometry } from "../../kit/dressing";
 
 export function createJellyWobbleMaterial(opts: {
   base?: THREE.ColorRepresentation;
@@ -31,7 +32,7 @@ export function createJellyWobbleMaterial(opts: {
   });
 }
 
-/** 球(半径 0.85、72 × 52 分割)。原点は中心。 */
+/** 型で抜いたゼリーの形(半径約 0.98、高さ 1.5)。原点は高さの中心。 */
 export function jelly_wobbleGeometry(): THREE.BufferGeometry {
-  return new THREE.SphereGeometry(0.85, 72, 52);
+  return puddingGeometry(0.98, 1.5);
 }

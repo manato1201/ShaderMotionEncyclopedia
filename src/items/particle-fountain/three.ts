@@ -10,6 +10,7 @@ export function createParticleFountainMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
+    transparent: true, depthWrite: false,
     
     uniforms: {
       uTime: { value: 0 },
@@ -33,7 +34,7 @@ export function createParticleFountainMaterial(): THREE.ShaderMaterial {
 
 /** 主役の描画物。位置はシェーダーで決まるので、元の形の範囲で切らない */
 export function createParticleFountainMesh(material: THREE.ShaderMaterial, count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, count);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, count);
   mesh.frustumCulled = false;
   return mesh;
 }

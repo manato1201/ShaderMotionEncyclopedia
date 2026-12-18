@@ -10,7 +10,7 @@ export function createFlockBoidsMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    
+    side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
       uLoop: { value: 8 },
@@ -31,9 +31,29 @@ export function createFlockBoidsMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/** 鳥の形: 頭を +Y に向け、後退した翼と二股の尾を持つ(長さ 1、翼幅 1.5) */
+function birdGeometry(): THREE.BufferGeometry {
+  type P = [number, number, number];
+  const head: P = [0, 0.55, 0], tail: P = [0, -0.3, 0], back: P = [0, 0.05, 0.09], belly: P = [0, 0.05, -0.08];
+  const tri: P[][] = [];
+  for (const s of [-1, 1]) {
+    const side: P = [0.09 * s, 0.05, 0];
+    tri.push([head, back, side], [back, tail, side], [head, side, belly], [side, tail, belly]);
+    const root: P = [0.07 * s, 0.22, 0.01], rear: P = [0.07 * s, -0.08, 0.01];
+    const elbow: P = [0.38 * s, 0.2, 0.03], inner: P = [0.34 * s, -0.04, 0.02], tip: P = [0.78 * s, -0.14, 0];
+    tri.push([root, elbow, inner], [root, inner, rear], [elbow, tip, inner]);
+    tri.push([[0, -0.22, 0], [0.17 * s, -0.52, 0.01], [0.02 * s, -0.4, 0]]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(tri.flat(2), 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(tri.length * 6).fill(0), 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** 主役の描画物。位置はシェーダーで決まるので、元の形の範囲で切らない */
 export function createFlockBoidsMesh(material: THREE.ShaderMaterial, count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.32, 1, 8), material, count);
+  const mesh = new THREE.InstancedMesh(birdGeometry(), material, count);
   mesh.frustumCulled = false;
   return mesh;
 }

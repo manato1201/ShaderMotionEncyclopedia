@@ -2,6 +2,9 @@
    実物の表現として組む。絵は時間 t と比較の on だけで決まり、
    位相は t / 8 の小数部なのでループの頭と尻が一致する。 */
 import * as THREE from "three";
+import { bladeGeometry, terrain } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
+import { createSprites } from "../../kit/sprites";
 
 export const LOOP = 8;
 export const TAU = Math.PI * 2;
@@ -65,15 +68,17 @@ export type Subject = {
 
 export function createSubject(): Subject {
   const group = new THREE.Group();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(13, 7), std("#6d8a52", 1));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
+  const ground = terrain(16, 10, (x, z) => 0.05 * Math.sin(x * 1.1) * Math.sin(z * 0.9) + 0.012 * Math.sin(x * 4 + z * 3), "#4c5f34");
+  group.add(ground);
   // 岩
-  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 1), std("#8d939b", 0.95));
-  rock.position.set(0.3, 0.62, 0); rock.scale.set(1.15, 0.85, 0.95);
-  rock.rotation.set(0.4, 0.7, 0.2); rock.castShadow = rock.receiveShadow = true;
+  const rock = new THREE.Mesh(rockGeometry(4, 2), std("#6f6c66", 0.95));
+  rock.position.set(0.3, 0.52, 0); rock.scale.set(1.05, 0.95, 0.9);
+  rock.rotation.y = 0.7; rock.castShadow = rock.receiveShadow = true;
   group.add(rock);
-  const rock2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 1), std("#7d838b", 0.95));
-  rock2.position.set(-2.6, 0.3, -1.4); rock2.castShadow = true; group.add(rock2);
+  for (const [x, z, s, seed] of [[-2.6, -1.4, 0.45, 9], [2.9, 1.3, 0.28, 2], [-1.6, 1.7, 0.2, 6]] as const) {
+    const small = new THREE.Mesh(rockGeometry(seed, 1), std("#77736d", 0.95));
+    small.scale.setScalar(s); small.position.set(x, s * 0.45, z); small.castShadow = true; group.add(small);
+  }
   // 流れの場: 岩を回り込む向きと速さ
   const field = (x: number, y: number, z: number, on: boolean): [number, number, number] => {
     if (!on) return [1, 0, 0];
@@ -89,53 +94,73 @@ export function createSubject(): Subject {
     const l = Math.hypot(vx, vy, vz) || 1;
     return [vx / l, vy / l, vz / l];
   };
-  // 風の粒子（短い線状の箱を流れに沿わせる）
-  const N = 240;
-  const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.27, 0.015, 0.015),
-    new THREE.MeshBasicMaterial({ color: "#dff3ee", transparent: true, opacity: 0.45 }), N);
+  // 風の粒: 短い帯を場の流れに沿って何本もつなぎ、曲がる筋にする
+  const N = 240, SEG = 6;
+  const streaks = createSprites(N * SEG, "streak", { additive: true });
   group.add(streaks);
+  const air = new THREE.Color("#bfeee6");
   const r = rng(5);
-  const seeds = Array.from({ length: N }, () => ({ off: r(), y: 0.25 + r() * 1.45, z: (r() - 0.5) * 4.6, sp: 0.85 + r() * 0.3 }));
-  // 草（なびく向きが場所で変わる）
-  const grass: THREE.Mesh[] = [];
-  const grassMat = std("#4a7c40", 0.9);
-  for (let i = 0; i < 90; i++) {
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.42, 5), grassMat);
-    blade.position.set(-4.6 + r() * 9.2, 0.21, (r() - 0.5) * 4.8);
-    if (Math.hypot(blade.position.x - 0.3, blade.position.z) < 1.0) blade.position.x += 1.6;
-    blade.castShadow = true;
-    grass.push(blade); group.add(blade);
+  const seeds = Array.from({ length: N }, () => ({ off: r(), y: 0.25 + r() * 1.45, z: (r() - 0.5) * 4.6, sp: 1 }));
+  // 草(なびく向きが場所で変わる)
+  const GRASS = 2600;
+  const grass = new THREE.InstancedMesh(bladeGeometry(), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.85, side: THREE.DoubleSide }), GRASS);
+  grass.receiveShadow = true;
+  const roots: { x: number; z: number; h: number; turn: number }[] = [];
+  const tint = new THREE.Color();
+  for (let i = 0; i < GRASS; i++) {
+    let x = -4.8 + r() * 9.6;
+    const z = (r() - 0.5) * 5.2;
+    if (Math.hypot(x - 0.3, z) < 1.05) x += x < 0.3 ? -1.1 : 1.1;
+    roots.push({ x, z, h: 0.2 + r() * 0.24, turn: r() * Math.PI });
+    grass.setColorAt(i, tint.set("#7fa04a").multiplyScalar(0.55 + r() * 0.75));
   }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  group.add(grass);
+  const blade = new THREE.Object3D();
+  const at = new THREE.Vector3(), dir = new THREE.Vector3();
+  // 粒の道筋: x を主軸に、ずれを場で補正した近似
+  const path = (s: { off: number; y: number; z: number }, x: number, ph: number, on: boolean): [number, number] => {
+    let y = s.y, z = s.z;
+    if (on) {
+      const d2 = (x - 0.3) ** 2 + z ** 2;
+      const push = Math.exp(-d2 / 1.7);
+      z += Math.sign(z || 0.01) * push * 0.85;
+      y += push * 0.35;
+      const wake = Math.exp(-(((x - 1.9) ** 2) / 1.6 + (z ** 2) / 0.9));
+      z += wake * Math.sin(x * 2.2 - ph * TAU * 2) * 0.3;
+      y += wake * Math.cos(x * 2.2 - ph * TAU * 2) * 0.14;
+    }
+    return [y, z];
+  };
   return { group,
     update(t, on) {
       const ph = phase(t);
       seeds.forEach((s, i) => {
-        // 位置は場に沿って少しずつ進めた近似（x を主軸に、ずれを場で補正）
-        const u = (s.off + ph * s.sp) % 1;
-        const x = -5.2 + u * 10.4; let y = s.y, z = s.z;
-        if (on) {
-          const d2 = (x - 0.3) ** 2 + z ** 2;
-          const push = Math.exp(-d2 / 1.7);
-          z += Math.sign(z || 0.01) * push * 0.85;
-          y += push * 0.35;
-          const wake = Math.exp(-(((x - 1.9) ** 2) / 1.6 + (z ** 2) / 0.9));
-          z += wake * Math.sin(x * 2.2 - ph * TAU * 2) * 0.3;
-          y += wake * Math.cos(x * 2.2 - ph * TAU * 2) * 0.14;
+        const u = (s.off + ph) % 1;
+        const head = -5.2 + u * 10.4;
+        const len = 0.45 + 0.5 * ((i * 7) % 11) / 11;
+        for (let k = 0; k < SEG; k++) {
+          const x = head - len * (1 - (k + 0.5) / SEG);
+          const [y, z] = path(s, x, ph, on);
+          const [y2, z2] = path(s, x + 0.05, ph, on);
+          at.set(x, y, z);
+          dir.set(0.05, y2 - y, z2 - z).normalize();
+          const fade = Math.sin(Math.PI * u) * (0.12 + 0.88 * (k / (SEG - 1)) ** 1.6);
+          streaks.put(i * SEG + k, at, 0.017, air, fade, 0, dir, (len / SEG / 0.017) * 0.75);
         }
-        const [vx, vy, vz] = field(x, y, z, on);
-        e.set(0, -Math.atan2(vz, vx), Math.atan2(vy, Math.hypot(vx, vz)));
-        q.setFromEuler(e);
-        m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1));
-        streaks.setMatrixAt(i, m4);
       });
-      streaks.instanceMatrix.needsUpdate = true;
-      for (const blade of grass) {
-        const [vx, , vz] = field(blade.position.x, 0.4, blade.position.z, on);
-        const sway = 0.35 + Math.sin(ph * TAU * 3 + blade.position.x * 1.4) * 0.12;
-        blade.rotation.z = -sway * vx;
-        blade.rotation.x = sway * vz;
+      streaks.done();
+      for (let i = 0; i < GRASS; i++) {
+        const g = roots[i]!;
+        const [vx, , vz] = field(g.x, 0.4, g.z, on);
+        const sway = 0.55 + Math.sin(ph * TAU * 3 + g.x * 1.4 + g.z * 0.7) * 0.2;
+        blade.position.set(g.x, 0.02, g.z);
+        blade.rotation.set(sway * vz, 0, -sway * vx);
+        blade.rotateY(g.turn);
+        blade.scale.setScalar(g.h);
+        blade.updateMatrix();
+        grass.setMatrixAt(i, blade.matrix);
       }
+      grass.instanceMatrix.needsUpdate = true;
     },
     readout(_t, on) {
       return [`風の粒子 ${N} 個 · 風速 約1.1〜1.5m/s`,

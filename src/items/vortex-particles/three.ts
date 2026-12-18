@@ -11,6 +11,7 @@ export function createVortexParticlesMaterial(): THREE.ShaderMaterial {
     vertexShader: vertex,
     fragmentShader: fragment,
     transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending,
     
     uniforms: {
       uTime: { value: 0 },
@@ -34,7 +35,7 @@ export function createVortexParticlesMaterial(): THREE.ShaderMaterial {
 
 /** 主役の描画物。位置はシェーダーで決まるので、元の形の範囲で切らない */
 export function createVortexParticlesMesh(material: THREE.ShaderMaterial, count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, count);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, count);
   mesh.frustumCulled = false;
   return mesh;
 }

@@ -18,6 +18,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -55,6 +56,7 @@ void main() {
   float alpha = 1.0;
   float glow = 0.0;
   vLocal = position;
+  vSeed = hash11(id * 5.3 + 0.7);
   vUv = uv;
   float age = fract(uTime / 4.0 + hash11(id * 4.13));
   float x0 = (hash11(id * 1.37) * 2.0 - 1.0) * 2.0;
@@ -65,17 +67,21 @@ void main() {
     x0 + amp * sin(age * 12.5663706 + ph),
     3.1 - 2.7 * age,
     z0 + amp * 0.7 * cos(age * 6.2831853 + ph * 1.7));
-  local = position * uSize * (0.6 + 0.8 * hash11(id * 5.3));
+  // 手前に大きい雪片、奥に小さい雪片。回りながら落ちる
+  float big = pow(hash11(id * 5.3), 3.0);
+  float turn = age * 6.2831853 * (hash11(id * 6.1) > 0.5 ? 1.0 : -1.0) + ph;
+  vec2 corner = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * position.xy * uSize * (0.8 + 2.4 * big);
   col = mix(uColorA, uColorB, hash11(id * 3.3) * 0.35);
   glow = 0.22;
   vColor = col;
   vAlpha = alpha;
   vGlow = glow;
-  vNormalW = normalize(mat3(modelMatrix) * nrm);
-  vec4 world = modelMatrix * vec4(center + local, 1.0);
-  vec4 view = viewMatrix * world;
+  vNormalW = vec3(0.0, 0.0, 1.0);
+  // カメラを向く板(corner は画面上の四隅)
+  vec4 view = viewMatrix * modelMatrix * vec4(center, 1.0);
+  view.xy += corner;
   vDepth = -view.z;
-  vPosW = world.xyz;
+  vPosW = (modelMatrix * vec4(center, 1.0)).xyz;
   gl_Position = projectionMatrix * view;
 }
 
@@ -99,6 +105,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -106,13 +113,18 @@ varying vec3 vPosW;
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 N = normalize(vNormalW);
-  float ndl = abs(dot(N, uLightDir));
-  vec3 amb = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
-  vec3 col = vColor * (0.38 + amb * 1.1 + uLightColor * ndl * 0.42) + vColor * vGlow;
-  float alpha = vAlpha;
-
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float a = atan(p.y, p.x);
+  float soft = exp(-r * r * 3.4);
+  // 大きい雪片だけ六本の枝を見せる
+  float arm = exp(-abs(sin(a * 3.0)) * r * 14.0) * smoothstep(1.0, 0.45, r);
+  float side = exp(-abs(sin(a * 6.0)) * r * 9.0) * exp(-pow((r - 0.55) / 0.13, 2.0));
+  float crystal = step(0.6, vSeed);
+  float alpha = mix(soft, max(soft * 0.45, max(arm, side * 0.8)), crystal) * smoothstep(1.0, 0.8, r);
+  vec3 col = vColor * (0.95 + 0.35 * soft) + vec3(0.05, 0.09, 0.14) * (1.0 - soft);
   float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, clamp(alpha * 1.05, 0.0, 1.0) * vAlpha);
 }

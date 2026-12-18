@@ -50,16 +50,30 @@ float vnoise(vec2 p) {
   return mix(a, b, u.y);
 }
 
-// 2 層のノイズを時間でずらし、勾配が小さいほど大きくなる値で筋を作る
+// 動く母点の細胞の境目に光が集まる。母点はループ 1 周で元の位置へ戻る
+vec2 cellPoint(vec2 c, float ph) {
+  vec2 h = vec2(fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453), fract(sin(dot(c, vec2(269.5, 183.3))) * 43758.5453));
+  return 0.5 + 0.38 * sin(ph + 6.2831853 * h);
+}
+float cellEdge(vec2 p, float ph) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float f1 = 8.0, f2 = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      float d = length(g + cellPoint(i + g, ph) - f);
+      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+    }
+  }
+  return f2 - f1;
+}
 float caustic(vec2 p, float t) {
-  float n1 = vnoise(p + vec2(t * 0.35, t * 0.21));
-  float n2 = vnoise(p * 1.7 - vec2(t * 0.27, t * 0.31));
-  float e = 0.08;
-  float gx = vnoise(p + vec2(e, 0.0) + vec2(t * 0.35, t * 0.21)) - n1;
-  float gy = vnoise(p + vec2(0.0, e) + vec2(t * 0.35, t * 0.21)) - n1;
-  float grad = length(vec2(gx, gy)) / e;
-  float web = pow(clamp(1.0 - grad * 0.8, 0.0, 1.0), 10.0);
-  return web * (0.55 + 0.45 * n2);
+  float ph = t / uLoop * 6.2831853;
+  vec2 warp = vec2(sin(p.y * 1.7 + ph), cos(p.x * 1.5 - ph)) * 0.18;
+  float a = pow(1.0 - smoothstep(0.0, 0.3, cellEdge(p + warp, ph)), 3.0);
+  float b = pow(1.0 - smoothstep(0.0, 0.36, cellEdge(p * 1.63 - warp + 7.3, -ph)), 3.0);
+  return a * 1.5 + b * 0.55 + a * b * 2.0;
 }
 
 void main() {
@@ -67,10 +81,12 @@ void main() {
   float ndl = max(dot(N, uLightDir), 0.0);
   vec3 ambient = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
   vec3 col = uBaseColor * (ambient + uLightColor * ndl) / 3.14159265;
-  // ループの頭と尻で絵が一致するよう、1 周前と混ぜる
-  float tt = mod(uTime, uLoop);
-  float web = mix(caustic(vUv * uScale, tt), caustic(vUv * uScale, tt - uLoop), tt / uLoop);
-  col += uLightColor * web * uGain * uOn;
+  float web = caustic(vUv * uScale, uTime);
+  // 砂の底: 粒と風紋
+  float grain = vnoise(vUv * 260.0);
+  float ridge = sin(vUv.y * 90.0 + vnoise(vUv * 6.0) * 9.0);
+  col *= 0.9 + 0.16 * grain + 0.07 * ridge;
+  col += uLightColor * vec3(0.75, 0.95, 1.0) * web * uGain * uOn;
   float fog = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
   gl_FragColor = vec4(col, 1.0);

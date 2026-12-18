@@ -5,6 +5,7 @@ import { fmt } from "../../kit/hud";
 import { pictureTexture, paintDusk } from "../../kit/scenery";
 import { rng } from "../../kit/math";
 import { LOOP, createMaterial } from "./three";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -32,16 +33,7 @@ const demo: Demo = {
     // 岩(頂点を乱した二十面体)と桟橋の杭
     const rand = rng(90210);
     const rockAt = (x: number, z: number, s: number) => {
-      const geo = new THREE.IcosahedronGeometry(s, 2);
-      const pos = geo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
-        const n = 0.82 + rand() * 0.36;
-        v.multiplyScalar(n);
-        v.y *= 0.72;
-        pos.setXYZ(i, v.x, v.y, v.z);
-      }
-      geo.computeVertexNormals();
+      const geo = rockGeometry(Math.floor(rand() * 40) + 1, 1).scale(s, s * 0.8, s);
       const rock = new THREE.Mesh(geo, S.mat.matte("#5a6068"));
       rock.position.set(x, 0.32, z);
       rock.castShadow = true;

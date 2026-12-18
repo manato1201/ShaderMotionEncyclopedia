@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, hash1, mod } from "../../kit/math";
 import { LOOP, PARTICLES, attractorState, particlePos } from "./three";
+import { createSprites } from "../../kit/sprites";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -11,18 +12,11 @@ const demo: Demo = {
   still: 0.6,
   setup(S) {
     S.studio({ floor: "plain", keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.4, 0) });
-    // 粒子(インスタンス)
-    const geo = new THREE.SphereGeometry(0.045, 14, 10);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.35, emissiveIntensity: 0.55 });
-    const particles = new THREE.InstancedMesh(geo, mat, PARTICLES);
-    particles.frustumCulled = false;
+    // 進む向きに尾を引く光の粒
+    const particles = createSprites(PARTICLES, "streak", { additive: true });
     S.track(particles);
-    const color = new THREE.Color();
-    for (let i = 0; i < PARTICLES; i++) {
-      color.setHSL(0.52 - hash1(i, 71) * 0.42, 0.85, 0.6);
-      particles.setColorAt(i, color);
-    }
     S.scene.add(particles);
+    const colors = Array.from({ length: PARTICLES }, (_, i) => new THREE.Color().setHSL(0.52 - hash1(i, 71) * 0.42, 0.85, 0.6).multiplyScalar(1.7));
     // 中心のアトラクター(光る球)と反発の輪
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 20), S.mat.glow("#7ae8ff", 3));
     core.position.set(0, 1.45, 0);
@@ -47,17 +41,17 @@ const demo: Demo = {
     S.camera.fov = 38;
     S.camera.position.set(2.8, 2.5, 5.4);
     S.target.set(0, 1.35, 0);
-    const m4 = new THREE.Matrix4();
-    const scale = new THREE.Vector3(1, 1, 1);
-    const quat = new THREE.Quaternion();
+    const dir = new THREE.Vector3();
     return {
       update(t, on) {
         for (let i = 0; i < PARTICLES; i++) {
           const p = particlePos(i, t, on);
-          m4.compose(p, quat, scale);
-          particles.setMatrixAt(i, m4);
+          dir.copy(particlePos(i, t - 0.05, on)).sub(p).multiplyScalar(-1);
+          const speed = dir.length() / 0.05;
+          const size = 0.03 + 0.028 * hash1(i, 72);
+          particles.put(i, p, size, colors[i]!, 1, 0, speed > 0.01 ? dir.normalize() : dir.set(0, 1, 0), 1 + Math.min(speed * 2.2, 6));
         }
-        particles.instanceMatrix.needsUpdate = true;
+        particles.done();
         const s = attractorState(t, on);
         // 引き寄せのとき中心が強く光り、反発のとき輪が広がる
         const pull = on ? 1 - Math.min(s.radiusScale, 1) : 0;

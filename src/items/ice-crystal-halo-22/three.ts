@@ -3,6 +3,7 @@
    光が集まって環になる。環の内側は赤く、外側は青い。on で環が現れ、off は
    太陽と薄雲だけの空。手前には雪の丘と松、見上げる人影を置く。 */
 import * as THREE from "three";
+import { pine } from "../../kit/dressing";
 
 export const LOOP = 6;
 
@@ -91,26 +92,14 @@ export function createIceHalo(): HaloScene {
   }
   // 松の影
   const pineMat = new THREE.MeshStandardMaterial({ color: "#1d2b26", roughness: 1 });
-  const pine = (x: number, y: number, z: number, s: number): void => {
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.24, 10), pineMat);
-    trunk.position.y = 0.12;
-    g.add(trunk);
-    for (let i = 0; i < 3; i++) {
-      const crown = new THREE.Mesh(
-        new THREE.ConeGeometry(0.24 - i * 0.055, 0.42, 14), pineMat,
-      );
-      crown.position.y = 0.36 + i * 0.24;
-      crown.castShadow = true;
-      g.add(crown);
-    }
-    g.position.set(x, y, z);
-    g.scale.setScalar(s);
-    group.add(g);
+  const tree = (x: number, y: number, z: number, s: number): void => {
+    const t = pine(s * 0.62, pineMat, pineMat, x * 3);
+    t.position.set(x, y, z);
+    group.add(t);
   };
-  pine(-3.0, 0.16, -2.0, 1.25); pine(-2.25, 0.28, -2.15, 0.95);
-  pine(-1.55, 0.2, -1.85, 1.45); pine(1.7, 0.14, -1.8, 1.1);
-  pine(2.45, 0.24, -2.05, 1.35); pine(3.25, 0.1, -1.7, 0.9);
+  tree(-3.0, 0.16, -2.0, 1.25); tree(-2.25, 0.28, -2.15, 0.95);
+  tree(-1.55, 0.2, -1.85, 1.45); tree(1.7, 0.14, -1.8, 1.1);
+  tree(2.45, 0.24, -2.05, 1.35); tree(3.25, 0.1, -1.7, 0.9);
 
   return {
     group,

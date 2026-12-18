@@ -68,7 +68,11 @@ void main() {
   float bob = sin(uTime * 6.2831853 + hash11(id * 9.1) * 6.2831853) * 0.045;
   center = centerPath + off * spread + vec3(0.0, bob, 0.0);
   vec3 heading = mix(vec3(1.0, 0.0, 0.0), vel, uOn);
-  local = basisY(heading, position * uSize);
+  // 翼(x が胴から遠い部分)を打つ。周期数は整数なのでループがつながる
+  float wing = max(abs(position.x) - 0.08, 0.0);
+  float beat = sin(w * uTime * 22.0 + hash11(id * 5.1) * 6.2831853);
+  vec3 bird = position + vec3(0.0, 0.0, wing * beat * 0.75);
+  local = basisY(heading, bird * uSize);
   nrm = basisY(heading, normal);
   col = mix(uColorA, uColorB, step(0.82, hash11(id * 3.3)));
   glow = 0.15;

@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { phase, pingpong, rng, smoothstep } from "../../kit/math";
 import { LOOP, createMaterial } from "./three";
+import { snowyPines } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 const demo: Demo = { id: "snow-accumulation", still: 4.0, setup(S) {
   const studio = S.studio({ floor: "plain", keyAzimuth: -40, keyElevation: 42, fogNear: 10, fogFar: 26, focus: new THREE.Vector3(0,1,0) });
@@ -9,7 +11,7 @@ const demo: Demo = { id: "snow-accumulation", still: 4.0, setup(S) {
   const groundMat = S.mat.matte("#3a3f36");
   const ground = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = 0.01; ground.receiveShadow = true; S.scene.add(ground);
-  const wood = S.mat.matte("#5a4030"), wall = S.mat.matte("#8a7a68"), pine = S.mat.matte("#24402e");
+  const wood = S.mat.matte("#5a4030"), wall = S.mat.matte("#8a7a68");
   // 小屋: 壁と切妻屋根(屋根面に雪シェーダー)
   const house = new THREE.Group();
   const body = S.props.block(2.4, 1.5, 1.8, wall); house.add(body);
@@ -25,21 +27,11 @@ const demo: Demo = { id: "snow-accumulation", still: 4.0, setup(S) {
   house.position.set(-1.1, 0, -0.4); house.rotation.y = 0.35; S.scene.add(house);
   // 岩と松(天面に雪)
   for (const [x,z,s] of [[1.5,0.4,0.85],[2.3,-0.7,0.55],[0.9,-1.2,0.45]] as const) {
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 2), snowMat);
+    const rock = new THREE.Mesh(rockGeometry(Math.round(s * 20), 2).scale(s, s, s), snowMat);
     rock.position.set(x, s * 0.45, z); rock.scale.y = 0.72; rock.castShadow = rock.receiveShadow = true; S.scene.add(rock);
   }
-  const caps: THREE.Mesh[] = [];
-  for (const [x,z,s] of [[-2.9,-1.3,1.15],[3.1,-1.6,1.35],[-3.4,0.5,0.85]] as const) {
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,0.7,10), wood); trunk.position.y = 0.35; tree.add(trunk);
-    for (let k = 0; k < 3; k++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.75 - k*0.18, 0.95, 20), pine);
-      cone.position.y = 0.95 + k * 0.52; cone.castShadow = true; tree.add(cone);
-    }
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.55, 20), S.mat.ceramic("#eef4fb"));
-    cap.position.y = 2.28; tree.add(cap); caps.push(cap);
-    tree.position.set(x, 0, z); tree.scale.setScalar(s); S.scene.add(tree);
-  }
+  const pines = snowyPines([[-2.9, -1.3, 1.6], [3.1, -1.6, 1.85], [-3.4, 0.5, 1.2]]);
+  S.scene.add(pines.group);
   // 降雪
   const N = 700, pos = new Float32Array(N * 3), seed = rng(7), base: number[][] = [];
   for (let i = 0; i < N; i++) base.push([(seed()-0.5)*10, seed()*5, (seed()-0.5)*7]);
@@ -53,7 +45,7 @@ const demo: Demo = { id: "snow-accumulation", still: 4.0, setup(S) {
       snowMat.uniforms.uTime!.value = t; snowMat.uniforms.uOn!.value = on ? 1 : 0; snowMat.uniforms.uAmount!.value = a;
       (snowMat.uniforms.uCamPos!.value as THREE.Vector3).copy(S.camera.position);
       flakes.visible = on;
-      for (const cap of caps) cap.scale.set(0.2 + a * 0.9, 0.2 + a * 0.9, 0.2 + a * 0.9);
+      pines.setSnow(a);
       groundMat.color.set("#3a3f36").lerp(new THREE.Color("#aebfd2"), a);
       for (let i = 0; i < N; i++) { const b = base[i]!;
         pos[i*3] = b[0]! + Math.sin(t * 0.9 + i) * 0.18;

@@ -20,6 +20,7 @@ uniform float uCurlOn;     // 比較用: 0 = ノイズの勾配をずれに / 1 
 varying float vAge;
 varying vec3 vNormalW;
 varying float vTint;
+varying vec2 vCorner;
 
 float hash11(float x) {
   return fract(sin(x * 91.3458) * 47453.5453);
@@ -72,7 +73,11 @@ void main() {
   vAge = age;
   vTint = hash11(id * 9.1);
   vNormalW = normal;
-  gl_Position = projectionMatrix * viewMatrix * vec4(pos + position * size, 1.0);
+  // カメラを向く光の板(大きさを粒ごとに散らす)
+  vCorner = position.xy;
+  vec4 view = viewMatrix * vec4(pos, 1.0);
+  view.xy += position.xy * size * (1.6 + 3.4 * pow(hash11(id * 5.7), 3.0));
+  gl_Position = projectionMatrix * view;
 }
 
 //== fragment ==
@@ -84,10 +89,15 @@ uniform vec3 uLightDir;
 varying float vAge;
 varying vec3 vNormalW;
 varying float vTint;
+varying vec2 vCorner;
 
 void main() {
-  float ndl = max(dot(normalize(vNormalW), uLightDir), 0.0);
+  float r2 = dot(vCorner, vCorner);
+  if (r2 > 1.0) discard;
+  float core = exp(-r2 * 14.0);
+  float halo = exp(-r2 * 3.0) * (1.0 - r2);
   vec3 base = mix(uColorA, uColorB, vTint);
-  vec3 col = base * (0.35 + 0.65 * ndl) + base * uGlow * (1.0 - vAge);   // 生まれたばかりほど明るい
-  gl_FragColor = vec4(col, 1.0);
+  float young = 1.0 - vAge; // 生まれたばかりほど明るい
+  vec3 col = base * halo * (0.45 + uGlow * young * 0.7) + mix(base, vec3(1.0), 0.6) * core * (0.4 + young * 0.8);
+  gl_FragColor = vec4(col, clamp(halo + core, 0.0, 1.0));
 }

@@ -3,6 +3,9 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, clamp, rng, smoothstep } from "../../kit/math";
+import { createSprites } from "../../kit/sprites";
+import { rockGeometry } from "../../kit/nature";
+import { hash1 } from "../../kit/math";
 import type { Demo } from "../../demos/types";
 
 export const LOOP = 4;
@@ -53,14 +56,12 @@ const demo: Demo = {
     );
     sky.position.set(0, 5.2, -13);
     S.scene.add(sky);
-    const cape = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), S.mat.matte("#4e6e5e"));
-    cape.scale.set(4.6, 1.35, 2.2);
-    cape.position.set(-6.4, 0.1, -8.5);
-    S.scene.add(cape);
-    const cape2 = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), S.mat.matte("#5d7a68"));
-    cape2.scale.set(3.6, 1.0, 1.9);
-    cape2.position.set(6.8, -0.05, -9.2);
-    S.scene.add(cape2);
+    for (const [x, z, sx, sz, color] of [[-6.4, -8.5, 5.0, 2.4, "#4e6e5e"], [6.8, -9.2, 4.0, 2.0, "#5d7a68"]] as const) {
+      const cape = new THREE.Mesh(rockGeometry(sx > 4.5 ? 12 : 17, 2), S.mat.matte(color));
+      cape.scale.set(sx, 1.5, sz);
+      cape.position.set(x, 0.1, z);
+      S.scene.add(cape);
+    }
 
     // 水面(頂点カラーで泡を描く)
     const seaGeo = new THREE.PlaneGeometry(15, 8.6, SEG_X, SEG_Z);
@@ -84,7 +85,7 @@ const demo: Demo = {
     const rockMat = S.mat.matte("#4e565e");
     const rocks: THREE.Mesh[] = [];
     for (const [x, z, s] of [[-2.7, 0.9, 0.85], [2.45, -0.7, 1.05], [0.4, 1.9, 0.6], [-0.9, -2.2, 0.72]] as const) {
-      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), rockMat);
+      const rock = new THREE.Mesh(rockGeometry(Math.round(s * 30), 2).scale(s * 1.08, s * 1.08, s * 1.08), rockMat);
       rock.position.set(x, 0.42, z);
       rock.scale.y = 0.78;
       rock.rotation.set(x, z * 2, 0.3);
@@ -93,31 +94,24 @@ const demo: Demo = {
       rocks.push(rock);
       S.scene.add(rock);
     }
-    // 飛沫(岩と波頭から上がる)
-    const sprayTexC = document.createElement("canvas");
-    sprayTexC.width = sprayTexC.height = 64;
-    const spg = sprayTexC.getContext("2d")!;
-    const spGrad = spg.createRadialGradient(32, 32, 2, 32, 32, 32);
-    spGrad.addColorStop(0, "rgba(244,250,252,0.95)");
-    spGrad.addColorStop(1, "rgba(244,250,252,0)");
-    spg.fillStyle = spGrad;
-    spg.fillRect(0, 0, 64, 64);
-    const sprayTex = S.track(new THREE.CanvasTexture(sprayTexC));
+    // 飛沫(岩と波頭から上がる): 細かい粒の集まり
     const sprayRand = rng(101);
-    const sprays: { sp: THREE.Sprite; x: number; z: number; phase: number; h: number }[] = [];
+    const sprays: { x: number; z: number; phase: number; h: number }[] = [];
     for (let i = 0; i < 46; i++) {
-      const mat = new THREE.SpriteMaterial({ map: sprayTex, transparent: true, opacity: 0, depthWrite: false });
-      const sp = new THREE.Sprite(mat);
       const rock = rocks[i % rocks.length]!;
       sprays.push({
-        sp,
         x: rock.position.x + (sprayRand() - 0.5) * 1.1,
         z: rock.position.z + (sprayRand() - 0.5) * 1.1,
         phase: sprayRand(),
         h: 0.7 + sprayRand() * 0.9,
       });
-      S.scene.add(sp);
     }
+    const PER = 14;
+    const spray = createSprites(46 * PER, "puff");
+    S.track(spray);
+    S.scene.add(spray);
+    const white = new THREE.Color("#eef7fa");
+    const at = new THREE.Vector3();
     // 浮きと小舟
     const buoy = new THREE.Group();
     const buoyBody = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 18), S.mat.ceramic("#c9553e"));
@@ -146,7 +140,9 @@ const demo: Demo = {
           pos.setY(i, h);
           // 泡: 砕け具合に、少し遅れて残る筋(位相をずらした第二の波)を混ぜる
           const trail = waveField(x + 0.55, z, t - LOOP / 14).crest * 0.55;
-          const foam = on ? clamp(crest * 1.25 + trail) : 0;
+          // 泡はまだらに切れる
+          const patch = 0.55 + 0.75 * Math.sin(x * 9.1 + Math.sin(pos.getZ(i) * 4.3) * 2) * Math.sin(pos.getZ(i) * 8.3 + Math.sin(x * 3.7) * 2);
+          const foam = on ? clamp((crest * 1.25 + trail) * patch) : 0;
           if (foam > 0.42) foamCount++;
           tmpCol.copy(deepCol).lerp(shallowCol, clamp(0.5 + h * 0.85));
           tmpCol.lerp(foamCol, smoothstep(0.18, 0.72, foam));
@@ -159,15 +155,20 @@ const demo: Demo = {
         seaGeo.computeVertexNormals();
         foamRatio = foamCount / pos.count;
         // 飛沫は波が岩に当たる周期で上がる
-        for (const s of sprays) {
+        let n = 0;
+        for (let k = 0; k < sprays.length; k++) {
+          const s = sprays[k]!;
           const u = ((t / (LOOP / 2) + s.phase) % 1 + 1) % 1;
           const burst = Math.sin(u * Math.PI);
           const base = waveField(s.x, s.z, t).h + 0.55;
-          s.sp.position.set(s.x + u * 0.35, base + burst * s.h, s.z);
-          const scale = 0.35 + u * 0.85;
-          s.sp.scale.set(scale, scale, 1);
-          (s.sp.material as THREE.SpriteMaterial).opacity = on ? burst * 0.75 : burst * 0.25;
+          for (let j = 0; j < PER; j++) {
+            const r1 = hash1(k * PER + j, 3), r2 = hash1(k * PER + j, 5), r3 = hash1(k * PER + j, 7);
+            const spread = 0.12 + u * 0.7;
+            at.set(s.x + u * 0.35 + (r1 - 0.5) * spread, base + burst * s.h * (0.35 + 0.75 * r2), s.z + (r3 - 0.5) * spread);
+            spray.put(n++, at, 0.04 + 0.11 * r2 * (0.4 + u), white, (on ? 0.6 : 0.12) * burst, r1 * 6);
+          }
         }
+        spray.done();
         const buoyWave = waveField(buoy.position.x, buoy.position.z, t);
         buoy.position.y = 0.62 + buoyWave.h;
         buoy.rotation.z = Math.sin((t / LOOP) * TAU * 2) * 0.24;

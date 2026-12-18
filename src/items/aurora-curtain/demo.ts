@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { AURORA_LOOP, createAuroraCurtainMaterial } from "./three";
+import { pine as pineTree } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -42,13 +43,7 @@ const demo: Demo = {
 
     // 松の影: 円錐と幹の組み合わせを丘の稜線に並べる(位置は固定)
     const pine = (x: number, y: number, z: number, s: number): THREE.Group => {
-      const g = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 10), hillMat);
-      trunk.position.y = 0.11;
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.62, 14), hillMat);
-      crown.position.y = 0.5;
-      crown.castShadow = true;
-      g.add(trunk, crown);
+      const g = pineTree(0.55, hillMat, hillMat, x * 2);
       g.position.set(x, y, z);
       g.scale.setScalar(s);
       return g;

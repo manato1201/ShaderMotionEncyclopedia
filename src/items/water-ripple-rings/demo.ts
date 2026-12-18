@@ -2,6 +2,9 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createWaterRippleRingsMaterial, createWaterRippleRingsMesh } from "./three";
+import { basin } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
+import { hash1 } from "../../kit/math";
 import type { Demo } from "../../demos/types";
 
 
@@ -10,13 +13,17 @@ const demo: Demo = {
   still: 1.8,
   setup(S) {
     const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.66, 72), S.mat.matte("graphite"));
-    basin.position.y = 0.33;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.05, 12, 96), S.mat.ceramic("stone"));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.66;
-    basin.castShadow = basin.receiveShadow = rim.castShadow = true;
-    S.scene.add(basin, rim);
+    const bowl = basin(1.84, 0.6, false);
+    S.scene.add(bowl);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const pebble = new THREE.Mesh(rockGeometry(i % 4 + 1, 1), S.mat.matte(i % 3 ? "#6d6a63" : "#8a8275"));
+      const s = 0.08 + hash1(i, 4) * 0.1;
+      pebble.scale.setScalar(s);
+      pebble.position.set(Math.cos(a) * (2.25 + hash1(i, 5) * 0.3), s * 0.4, Math.sin(a) * (2.25 + hash1(i, 5) * 0.3));
+      pebble.castShadow = true;
+      S.scene.add(pebble);
+    }
     const mat = studio.bind(S.track(createWaterRippleRingsMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createWaterRippleRingsMesh(mat));

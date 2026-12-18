@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { phase, pingpong, smoothstep, TAU } from "../../kit/math";
 import { LOOP, createMaterial } from "./three";
+import { flameGeometry } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 const demo: Demo = { id: "melting-wax", still: 4.2, setup(S) {
   const studio = S.studio({ floor: "plain", keyIntensity: 1.2, rim: 0.5, fogNear: 8, fogFar: 20, focus: new THREE.Vector3(0,0.8,0) });
@@ -16,14 +17,16 @@ const demo: Demo = { id: "melting-wax", still: 4.2, setup(S) {
   topDisc.rotation.x = -Math.PI / 2; S.scene.add(topDisc);
   const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), S.mat.rubber());
   wick.position.y = 1.48; S.scene.add(wick);
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 18), S.mat.glow("#ffb056", 3.2));
-  flame.scale.set(0.72, 1.9, 0.72); S.scene.add(flame);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 14), S.mat.glow("#fff3c8", 3.6));
-  core.scale.set(0.7, 1.7, 0.7); S.scene.add(core);
+  const flame = new THREE.Mesh(flameGeometry(0.075, 0.34).translate(0, -0.15, 0), S.mat.glow("#ffb056", 1.8));
+  S.scene.add(flame);
+  const core = new THREE.Mesh(flameGeometry(0.036, 0.16).translate(0, -0.08, 0), S.mat.glow("#fff3c8", 2.2));
+  S.scene.add(core);
   const light = new THREE.PointLight("#ffb056", 6, 6, 1.8); S.scene.add(light);
   for (const [x,z,s] of [[-1.5,-0.9,0.7],[1.6,-1.1,0.9]] as const) {
     const other = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.9 * s, 32), S.mat.ceramic("#e8dcc4"));
     other.position.set(x, 0.45 * s, z); other.castShadow = true; S.scene.add(other);
+    const small = new THREE.Mesh(flameGeometry(0.05, 0.2), S.mat.glow("#ffb056", 1.6));
+    small.position.set(x, 0.9 * s + 0.04, z); S.scene.add(small);
   }
   S.camera.fov = 38; S.camera.position.set(0.7, 1.7, 4.4); S.target.set(0, 0.85, 0);
   const amountAt = (t: number) => smoothstep(0.08, 0.52, pingpong(phase(t, LOOP)));
@@ -34,7 +37,7 @@ const demo: Demo = { id: "melting-wax", still: 4.2, setup(S) {
       const flick = Math.sin(u * TAU * 3) * 0.5 + Math.sin(u * TAU * 7 + 1.3) * 0.5;
       const topY = 1.44 - a * 0.06;
       topDisc.position.y = topY + 0.005; topDisc.scale.setScalar(1 + a * 0.06);
-      flame.position.set(flick * 0.02, topY + 0.22, 0); flame.scale.y = 1.9 + flick * 0.22; flame.rotation.z = flick * 0.10;
+      flame.position.set(flick * 0.02, topY + 0.22, 0); flame.scale.y = 1 + flick * 0.1; flame.rotation.z = flick * 0.10;
       core.position.set(flick * 0.014, topY + 0.16, 0);
       wick.position.y = topY + 0.04;
       light.position.set(flick * 0.05, topY + 0.35, 0.25); light.intensity = 5.2 + flick * 1.1;

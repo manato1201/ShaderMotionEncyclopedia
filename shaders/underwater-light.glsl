@@ -65,7 +65,7 @@ void main() {
   col += uLightColor * 0.10 * smoothstep(0.86, 1.0, vUv.y);
   float r = rays(vUv, phase) * uRayIntensity;
   float c = caustics(vUv, phase) * uCaustic;
-  col += (vec3(0.75, 1.0, 0.92) * r * 0.55 + vec3(0.85, 1.0, 0.95) * c * 0.6) * uOn;
+  col += (vec3(0.75, 1.0, 0.92) * r * 0.26 + vec3(0.85, 1.0, 0.95) * c * 0.22) * uOn;
   // 周辺減光で視線を中央へ
   vec2 d = vUv - 0.5;
   col *= 1.0 - 0.35 * dot(d, d) * 2.2;

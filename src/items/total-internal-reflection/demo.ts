@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { phase, rng } from "../../kit/math";
 import { CRITICAL_DEG, TIR_LOOP, surfaceMaterial } from "./three";
+import { fish, kelp } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -22,35 +24,30 @@ const demo: Demo = {
     const rockMat = S.mat.matte("#2c3e42");
     const rand = rng(9);
     for (let i = 0; i < 9; i++) {
-      const rock = new THREE.Mesh(new THREE.SphereGeometry(0.5 + rand() * 0.7, 20, 14), rockMat);
-      rock.scale.y = 0.55;
+      const size = 0.5 + rand() * 0.7;
+      const rock = new THREE.Mesh(rockGeometry(i + 2, 2), rockMat);
+      rock.scale.set(size, size * 0.6, size);
       rock.position.set(-4.5 + i * 1.15 + rand() * 0.4, -0.25, -2.6 + rand() * 1.6);
       rock.castShadow = true;
       S.scene.add(rock);
     }
     const weedMat = S.mat.matte("#1e5d43");
-    const weeds: THREE.Mesh[] = [];
+    weedMat.side = THREE.DoubleSide;
+    const weeds: THREE.Group[] = [];
     for (let i = 0; i < 16; i++) {
-      const weed = new THREE.Mesh(new THREE.ConeGeometry(0.07, 1.5 + rand(), 7), weedMat);
-      weed.position.set(-4.6 + rand() * 9.2, 0.7, -2.8 + rand() * 2.2);
+      const weed = kelp(1.1 + rand() * 0.9, weedMat, i + 3);
+      weed.position.set(-4.6 + rand() * 9.2, 0, -2.8 + rand() * 2.2);
       weeds.push(weed);
       S.scene.add(weed);
     }
     // 魚の群れ(シルエット)
-    const fishMat = S.mat.plastic("#12333d");
+    const fishMat = S.mat.plastic("#5c93a6"), finMat = S.mat.plastic("#2f6275"), eyeMat = S.mat.rubber();
     const fishes: THREE.Group[] = [];
     for (let i = 0; i < 9; i++) {
-      const fish = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), fishMat);
-      body.scale.set(1.9, 0.75, 0.4);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 4), fishMat);
-      tail.rotation.z = Math.PI / 2;
-      tail.scale.z = 0.25;
-      tail.position.x = -0.36;
-      fish.add(body, tail);
-      fish.userData = { offset: rand(), lane: 1.7 + rand() * 1.1, z: -2.4 + rand() * 1.8, speed: 0.05 + rand() * 0.03 };
-      fishes.push(fish);
-      S.scene.add(fish);
+      const one = fish(fishMat, finMat, eyeMat);
+      one.userData = { offset: rand(), lane: 1.7 + rand() * 1.1, z: -2.4 + rand() * 1.8, speed: 0.05 + rand() * 0.03 };
+      fishes.push(one);
+      S.scene.add(one);
     }
     // 泡
     const bubbles: THREE.Mesh[] = [];

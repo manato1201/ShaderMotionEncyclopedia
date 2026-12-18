@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, rng } from "../../kit/math";
+import { grassField, leafyTree } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 export const LOOP = 5;
@@ -58,19 +59,15 @@ const demo: Demo = {
     ground.position.y = 0.01;
     ground.receiveShadow = true;
     S.scene.add(ground);
-    const trunkMat = S.track(new THREE.MeshStandardMaterial({ color: "#4c3826", roughness: 1 }));
-    const leafMat = S.track(new THREE.MeshStandardMaterial({ color: "#2f5d3a", roughness: 1 }));
-    for (const [x, z, s] of [[-3.6, -2.2, 1.2], [3.8, -2.6, 1.35], [-2.2, -3.4, 0.95], [2.4, -3.8, 1.05]] as const) {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.3, 10), trunkMat);
-      trunk.position.set(x, 0.65 * s, z);
-      trunk.scale.setScalar(s);
-      trunk.castShadow = true;
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.1, 14), leafMat);
-      crown.position.set(x, 2.2 * s, z);
-      crown.scale.setScalar(s);
-      crown.castShadow = true;
-      S.scene.add(trunk, crown);
-    }
+    ([[-3.6, -2.2, 1.2], [3.8, -2.6, 1.35], [-2.2, -3.4, 0.95], [2.4, -3.8, 1.05]] as const).forEach(([x, z, s], k) => {
+      const tree = leafyTree(2.6 * s, ["#3f7d46", "#56944a", "#2f6a40"], k + 2);
+      tree.position.set(x, 0, z);
+      S.scene.add(tree);
+    });
+    S.scene.add(S.track(grassField(3600, (a, b) => {
+      const x = (a - 0.5) * 12, z = -5 + b * 7.5;
+      return Math.hypot(x, z) < 1.1 ? null : [x, 0, z];
+    }, "#6f9a52", 0.14)));
     const figure = S.props.figure("bone");
     figure.position.set(1.1, 0, 0.9);
     figure.rotation.y = Math.PI + 0.3;

@@ -8,12 +8,12 @@ const meta: ItemMeta = {
   order: 400,
   title: "水底の光の網(コースティクス)",
   aka: ["Caustics", "コースティクス"],
-  summary: "重ねたノイズの勾配が小さい所に光が集まる、という近似で水底の明るい網目を出す。屈折を解かなくても、水面の揺れが底に映る感じが出る。",
+  summary: "動く母点で分けた細胞の境目に光が集まる、という近似で水底の明るい網目を出す。屈折を解かなくても、水面の揺れが底に映る感じが出る。",
   loop: 6,
   uses: ["game", "film"],
   impressions: ["dreamy", "immersive"],
   compare: { off: "一様な明るさ", on: "波で屈折した光の網" },
-  values: ["scale 11", "gain 0.32", "ノイズ 2 層を逆向きに流す"],
+  values: ["scale 7", "gain 0.2", "大小 2 層の細胞の境目を重ねる"],
   related: ["fire-flicker"]
 };
 export default meta;

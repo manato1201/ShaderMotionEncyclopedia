@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createParticleSparksMaterial, createParticleSparksMesh } from "./three";
+import { anvil } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const COUNT = 700;
@@ -10,14 +11,33 @@ const demo: Demo = {
   id: "particle-sparks",
   still: 0.7,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const block = S.props.block(1.7, 0.62, 1.1, S.mat.matte("graphite"));
-    const hot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 18), S.mat.glow("amber", 3.2));
-    hot.position.y = 1.02;
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 12), S.mat.metal("stone"));
-    rod.rotation.z = 0.7;
-    rod.position.set(0.28, 1.18, 0);
-    S.scene.add(block, hot, rod, S.props.mark(1.45, "amber"));
+    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, floor: "plain", focus: new THREE.Vector3(0, 1.3, 0) });
+    // 作業台の上に小さな金床と、熱した鉄片と槌
+    const bench = S.props.block(1.9, 0.1, 1.25, S.mat.matte("#4b3321"));
+    bench.position.y = 0.52;
+    for (const [x, z] of [[-0.82, -0.5], [0.82, -0.5], [-0.82, 0.5], [0.82, 0.5]] as const) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.53, 0.11), S.mat.matte("#3a2718"));
+      leg.position.set(x, 0.265, z);
+      leg.castShadow = true;
+      S.scene.add(leg);
+    }
+    const iron = anvil(0.6);
+    iron.scale.setScalar(0.6);
+    iron.position.y = 0.62;
+    const hot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.07), S.mat.glow("amber", 2.4));
+    hot.position.set(-0.04, 1.0, 0);
+    const tongs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.028, 0.045), S.mat.metal("graphite"));
+    tongs.position.set(-0.47, 1.0, 0);
+    const hammer = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.24, 0.13), S.mat.metal("stone"));
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.62, 12), S.mat.matte("#7a5230"));
+    grip.rotation.z = -Math.PI / 2;
+    grip.position.x = 0.34;
+    hammer.add(head, grip);
+    hammer.position.set(0.12, 1.3, 0);
+    hammer.rotation.z = 0.55;
+    hammer.traverse((o) => (o.castShadow = true));
+    S.scene.add(bench, iron, hot, tongs, hammer);
     const mat = studio.bind(S.track(createParticleSparksMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createParticleSparksMesh(mat, COUNT));

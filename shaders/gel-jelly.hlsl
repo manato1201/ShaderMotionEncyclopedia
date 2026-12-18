@@ -67,12 +67,12 @@ float4 PSMain(VSOut i) : SV_Target
   float spec = pow(max(dot(nrm, halfV), 0.0), 60.0);
   float bubble = step(0.9, hash21(floor(uv * float2(36.0, 18.0))));
   float bubbleMask = bubble * (1.0 - smoothstep(0.0, 0.3, length(frac(uv * float2(36.0, 18.0)) - 0.5)));
-  float3 gel = lerp(colA, colB, clamp(ndl * 0.8 + fres * 0.6, 0.0, 1.0));
-  gel += float3(1.0, 1.0, 1.0) * fres * 0.55 + float3(1.0, 1.0, 1.0) * spec * 0.9;
+  float3 gel = lerp(colA * (0.55 + 0.35 * ndl), colB, clamp(fres * 0.85 + ndl * 0.1, 0.0, 1.0));
+  gel += float3(1.0, 1.0, 1.0) * fres * 0.25 + float3(1.0, 1.0, 1.0) * spec * 0.9;
   gel = lerp(gel, colC, bubbleMask * 0.35);
   float3 solid = colA * (0.45 + 0.55 * ndl) + float3(0.08, 0.08, 0.08) * spec;
   col = lerp(solid, gel, onF);
-  alpha = lerp(1.0, 0.82, onF);
+  alpha = lerp(1.0, clamp(0.4 + fres * 0.55 + spec, 0.0, 1.0), onF); // 正面は中が透け、縁ほど濃い
 
     float fog = saturate((i.depth - FogNear) / (FogFar - FogNear));
     col = lerp(col, FogColor, fog);

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { GEL_JELLY_LOOP, createGelJellyMaterial } from "./three";
+import { puddingGeometry } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 const demo: Demo = {
   id: "gel-jelly",
@@ -13,15 +14,50 @@ const demo: Demo = {
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
 
     mat.depthWrite = false;
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.8, 0.09, 48), S.mat.ceramic("bone"));
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.8, 0.09, 48), S.mat.ceramic("#9c968c"));
     plate.position.y = 0.32; plate.castShadow = true; plate.receiveShadow = true; S.scene.add(plate);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 0.3, 32), S.mat.ceramic("bone"));
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 0.3, 32), S.mat.ceramic("#9c968c"));
     stem.position.y = 0.15; S.scene.add(stem);
-    const gel = new THREE.Mesh(new THREE.SphereGeometry(0.78, 64, 48), mat);
-    gel.scale.set(1, 0.74, 1); gel.position.y = 0.82; gel.renderOrder = 2; S.scene.add(gel);
-    for (const [x, y, z, c] of [[-0.3, 0.72, 0.25, "coral"], [0.28, 0.95, 0.18, "amber"], [0.05, 0.62, -0.3, "teal"], [-0.15, 1.02, -0.15, "violet"]] as const) {
-      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 18), S.mat.plastic(c));
-      fruit.position.set(x, y, z); S.scene.add(fruit);
+    const gel = new THREE.Mesh(puddingGeometry(0.88, 1.2), mat);
+    gel.position.y = 0.96; gel.renderOrder = 2; S.scene.add(gel);
+    // 中に閉じ込めた果物: いちご、みかんの房、ぶどう
+    const red = S.mat.plastic("#d8263a"), leafGreen = S.mat.matte("#3f7d34"), seedMat = S.mat.matte("#f4d67a");
+    for (const [x, y, z, tilt] of [[-0.3, 0.72, 0.26, 0.4], [0.3, 0.98, 0.05, -0.5], [0.02, 0.68, -0.32, 0.2]] as const) {
+      const berry = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.17], [0.05, -0.14], [0.11, -0.04], [0.13, 0.05], [0.1, 0.1], [0.001, 0.11]].map(([r, h]) => new THREE.Vector2(r, h)), 32), red);
+      berry.add(body);
+      for (let i = 0; i < 26; i++) {
+        const v = -0.1 + (i % 4) * 0.05, a = i * 2.4;
+        const r = v < -0.04 ? 0.08 + (v + 0.1) : 0.125;
+        const seed = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), seedMat);
+        seed.position.set(Math.cos(a) * r, v, Math.sin(a) * r);
+        berry.add(seed);
+      }
+      for (let i = 0; i < 5; i++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 4), leafGreen);
+        const a = (i / 5) * Math.PI * 2;
+        leaf.position.set(Math.cos(a) * 0.05, 0.12, Math.sin(a) * 0.05);
+        leaf.rotation.set(Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3);
+        berry.add(leaf);
+      }
+      berry.position.set(x, y, z);
+      berry.rotation.z = tilt;
+      S.scene.add(berry);
+    }
+    const orange = S.mat.plastic("#ff9a2a");
+    for (const [x, y, z, turn] of [[0.34, 0.66, 0.3, 0.3], [-0.26, 1.06, 0.0, 2.4], [-0.05, 0.9, 0.42, -0.4]] as const) {
+      const wedge = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.052, 12, 24, Math.PI * 1.05), orange);
+      wedge.position.set(x, y, z);
+      wedge.rotation.set(0.5, turn, turn * 0.6);
+      wedge.scale.z = 0.7;
+      S.scene.add(wedge);
+    }
+    const grape = S.mat.plastic("#6b3fa0");
+    for (const [x, y, z] of [[0.06, 1.2, 0.16], [0.14, 0.62, -0.02], [-0.42, 0.62, -0.08]] as const) {
+      const g = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), grape);
+      g.position.set(x, y, z);
+      g.scale.y = 1.2;
+      S.scene.add(g);
     }
     const subject = gel;
     S.camera.fov = 36; S.camera.position.set(2.2, 1.9, 4.2); S.target.set(0, 0.85, 0);

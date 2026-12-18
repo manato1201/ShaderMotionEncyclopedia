@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, fract, hash1 } from "../../kit/math";
 import { ASH_COUNT, ASH_LOOP, ashFlake, ashMeanFallSpeed } from "./three";
+import { deadTree } from "../../kit/dressing";
+import { createSprites } from "../../kit/sprites";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -22,31 +24,17 @@ const demo: Demo = {
     ground.receiveShadow = true;
     S.scene.add(ground);
 
-    // 炭化した幹: 傾いた黒い円柱と枝
-    const charMat = S.mat.matte("#17151a");
+    // 炭化した幹
     const trunks: [number, number, number, number][] = [
       [-2.4, -1.8, 3.4, 0.1], [-1.2, -2.4, 2.6, -0.14], [0.9, -2.2, 3.8, 0.06],
       [2.3, -1.6, 2.9, -0.09], [3.2, -2.6, 2.2, 0.16], [-3.3, -1.0, 2.4, -0.06],
     ];
-    for (const [x, z, h, tilt] of trunks) {
-      const g = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.13, h, 12), charMat);
-      trunk.position.y = h / 2;
-      trunk.castShadow = true;
-      g.add(trunk);
-      for (let i = 0; i < 3; i++) {
-        const branch = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.015, 0.04, 0.8, 8), charMat,
-        );
-        branch.position.set((hash1(i, x * 10) - 0.5) * 0.5, h * (0.55 + i * 0.15), 0);
-        branch.rotation.z = (i % 2 === 0 ? 1 : -1) * (0.7 + hash1(i, 5) * 0.4);
-        branch.castShadow = true;
-        g.add(branch);
-      }
-      g.position.set(x, 0, z);
-      g.rotation.z = tilt;
-      S.scene.add(g);
-    }
+    trunks.forEach(([x, z, h, tilt], i) => {
+      const tree = deadTree(h, i + 3, "#141113");
+      tree.position.set(x, 0, z);
+      tree.rotation.set(0, i * 1.7, tilt);
+      S.scene.add(tree);
+    });
 
     // 倒れた梁と瓦礫
     for (let i = 0; i < 7; i++) {
@@ -59,19 +47,19 @@ const demo: Demo = {
       S.scene.add(rubble);
     }
 
-    // 残り火: 明滅する小さな発光球
-    const EMBERS = 26;
-    const emberMat = S.mat.glow("#ff7a2a", 2.2);
-    const embers = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), emberMat, EMBERS);
-    S.track(embers); // InstancedMesh の行列バッファはビューアが拾わないので登録する
+    // 残り火: 明滅する光の粒
+    const EMBERS = 46;
+    const embers = createSprites(EMBERS, "glow", { additive: true });
+    S.track(embers);
     S.scene.add(embers);
 
-    // 灰の薄片(潰した球)
-    const ashMat = new THREE.MeshStandardMaterial({ color: "#b8b4ac", roughness: 0.95 });
-    const ash = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), ashMat, ASH_COUNT);
-    S.track(ash); // InstancedMesh の行列バッファはビューアが拾わないので登録する
+    // 灰の薄片(角の欠けた板がひるがえる)
+    const ash = createSprites(ASH_COUNT, "flake");
+    S.track(ash);
     S.scene.add(ash);
-    const dummy = new THREE.Object3D();
+    const hot = new THREE.Color("#ff7a2a").multiplyScalar(2.2);
+    const grey = new THREE.Color();
+    const at = new THREE.Vector3();
     const meanSpeed = ashMeanFallSpeed();
 
     S.camera.fov = 36;
@@ -86,24 +74,18 @@ const demo: Demo = {
         if (on) {
           for (let i = 0; i < ASH_COUNT; i++) {
             const f = ashFlake(i, t);
-            dummy.position.copy(f.pos);
-            dummy.rotation.copy(f.rot);
-            dummy.scale.set(f.size, f.size * 0.35, f.size * 0.8);
-            dummy.updateMatrix();
-            ash.setMatrixAt(i, dummy.matrix);
+            const flip = 0.35 + 0.65 * Math.abs(Math.cos(f.rot.x));
+            grey.setScalar(0.16 + 0.34 * hash1(i, 61) * flip);
+            ash.put(i, f.pos, f.size * 1.25 * flip, grey, 1, f.rot.z);
           }
-          ash.instanceMatrix.needsUpdate = true;
+          ash.done();
         }
         for (let i = 0; i < EMBERS; i++) {
-          dummy.position.set(-2.9 + hash1(i, 41) * 5.8, 0.03, -2.0 + hash1(i, 43) * 2.6);
-          dummy.rotation.set(0, 0, 0);
           const pulse = 0.6 + 0.4 * Math.sin(ph * TAU * 4 + i * 2.4);
-          dummy.scale.setScalar((0.02 + hash1(i, 47) * 0.03) * pulse);
-          dummy.updateMatrix();
-          embers.setMatrixAt(i, dummy.matrix);
+          at.set(-2.9 + hash1(i, 41) * 5.8, 0.05, -2.0 + hash1(i, 43) * 2.6);
+          embers.put(i, at, (0.05 + hash1(i, 47) * 0.08) * pulse, hot, 1);
         }
-        embers.instanceMatrix.needsUpdate = true;
-        emberMat.emissiveIntensity = 1.6 + Math.sin(ph * TAU * 4) * 0.7;
+        embers.done();
         S.camera.position.set(basePos.x + Math.sin(ph * TAU) * 0.12, basePos.y, basePos.z);
       },
       hud(t, on) {

@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, mod } from "../../kit/math";
 import { LOOP, createSandstormMaterial } from "./three";
+import { deadTree, terrain } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const GRAINS = 2200;
@@ -11,44 +13,26 @@ const demo: Demo = {
   id: "sandstorm",
   still: 1.0,
   setup(S) {
-    const studio = S.studio({ floor: "plain", keyAzimuth: -35, keyElevation: 52, keyIntensity: 2.4, rim: 0.7, env: 0.25, fogNear: 9, fogFar: 30, focus: new THREE.Vector3(0, 1, -1) });
-    const sandMat = S.mat.matte("#c8a66e");
-    // 砂丘(潰した球)
-    for (const [x, y, z, sx, sy] of [[-3.4, -0.5, -3.2, 3.6, 1.1], [3.2, -0.6, -3.6, 3.2, 1.3], [0.4, -0.75, -4.6, 4.4, 1.5]] as const) {
-      const dune = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), sandMat);
-      dune.scale.set(sx, sy, 1.4);
-      dune.position.set(x, y, z);
-      dune.receiveShadow = true;
-      S.scene.add(dune);
-    }
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 18), S.mat.matte("#b8945e"));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = 0.01;
-    ground.receiveShadow = true;
-    S.scene.add(ground);
+    const studio = S.studio({ floor: "none", keyAzimuth: -35, keyElevation: 52, keyIntensity: 2.4, rim: 0.7, env: 0.25, fogNear: 9, fogFar: 30, focus: new THREE.Vector3(0, 1, -1) });
+    // 風紋のある砂丘
+    const dunes = terrain(30, 18, (x, z) => {
+      const back = THREE.MathUtils.smoothstep(-z, 1.2, 4.5);
+      const ridge = Math.pow(1 - Math.abs(Math.sin(x * 0.42 + z * 0.23 + 1.1)), 1.6);
+      return back * (0.25 + ridge * 1.15) + 0.012 * Math.sin(x * 9 + Math.sin(z * 3) * 2) + 0.02 * Math.sin(x * 1.3) * Math.sin(z * 1.7);
+    }, "#b8945e");
+    S.scene.add(dunes);
     // 岩と枯れ木
     for (const [x, z, s] of [[-1.9, -0.7, 0.55], [2.2, -1.1, 0.8], [1.2, 0.6, 0.35]] as const) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), S.mat.matte("#7d6a52"));
-      rock.position.set(x, s * 0.55, z);
-      rock.rotation.set(x, z * 2, 0.4);
+      const rock = new THREE.Mesh(rockGeometry(Math.round(s * 10), 2), S.mat.matte("#7d6a52"));
+      rock.scale.setScalar(s);
+      rock.position.set(x, s * 0.42, z);
+      rock.rotation.y = z * 2;
       rock.castShadow = true;
       rock.receiveShadow = true;
       S.scene.add(rock);
     }
-    const tree = new THREE.Group();
-    const bark = S.mat.matte("#4c3a28");
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 1.9, 10), bark);
-    trunk.position.y = 0.95;
-    trunk.rotation.z = 0.16;
-    tree.add(trunk);
-    for (const [rz, y, len] of [[0.9, 1.55, 0.9], [-0.7, 1.75, 0.8], [0.45, 1.9, 0.65]] as const) {
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.04, len, 8), bark);
-      branch.position.set(Math.sin(rz) * len * 0.4, y, 0);
-      branch.rotation.z = rz;
-      tree.add(branch);
-    }
+    const tree = deadTree(2.2, 21, "#4c3a28");
     tree.position.set(-2.7, 0, -1.6);
-    tree.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = true; });
     S.scene.add(tree);
     // 風に身をかがめる人影
     const figure = S.props.figure("#5d4a30");
@@ -56,7 +40,7 @@ const demo: Demo = {
     S.scene.add(figure);
     // 砂の筋(インスタンス)と砂の壁(半透明の板 3 枚)
     const grainMat = studio.bind(createSandstormMaterial(0));
-    const grains = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.012, 0.012), grainMat, GRAINS);
+    const grains = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.014), grainMat, GRAINS);
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < GRAINS; i++) grains.setMatrixAt(i, m4);
     grains.frustumCulled = false;

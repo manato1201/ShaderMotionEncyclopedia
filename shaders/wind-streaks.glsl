@@ -18,6 +18,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -55,8 +56,11 @@ void main() {
   float alpha = 1.0;
   float glow = 0.0;
   vLocal = position;
+  vSeed = hash11(id * 5.3 + 0.7);
   vUv = uv;
-  float x = -2.6 + fract(hash11(id * 3.17) + uTime / uLoop) * 5.2;
+  float len = uSegLen * (1.2 + 3.4 * pow(hash11(id * 6.3), 2.0));
+  float head = -2.6 + fract(hash11(id * 3.17) + uTime / uLoop) * 5.2;
+  float x = head - len * (1.0 - uv.y); // 帯の各点を、流れの上の別々の x に置く
   float ang = hash11(id * 1.37) * 6.2831853;
   float rad = sqrt(hash11(id * 2.91)) * 1.05;
   vec2 off = vec2(cos(ang), sin(ang)) * rad;
@@ -65,19 +69,23 @@ void main() {
   float dpdx = push * (-2.0 * x / 0.81);
   vec3 dir = normalize(vec3(1.0, normalize(off + vec2(0.0001)).x * dpdx,
                             normalize(off + vec2(0.0001)).y * dpdx));
-  center = vec3(x, 1.45 + pushed.x, pushed.y);
-  local = basisZ(dir, position * vec3(0.01, 0.01, uSegLen));
-  nrm = basisZ(dir, normal);
+  center = vec3(x, 1.45 + pushed.x + 0.035 * sin(x * 3.1 + ang * 3.0), pushed.y);
+  vec3 sdir = dir;
+  float halfWidth = 0.0055 + 0.011 * pow(hash11(id * 4.9), 3.0);
+  alpha = smoothstep(-2.6, -1.8, x) * smoothstep(2.6, 1.8, x);
   col = mix(uColorA, uColorB, clamp(push, 0.0, 1.0) * 0.7);
   glow = 0.4 + push * 0.8;
   vColor = col;
   vAlpha = alpha;
   vGlow = glow;
-  vNormalW = normalize(mat3(modelMatrix) * nrm);
-  vec4 world = modelMatrix * vec4(center + local, 1.0);
-  vec4 view = viewMatrix * world;
+  vNormalW = vec3(0.0, 0.0, 1.0);
+  // 流れの線に沿って曲がる帯(幅の向きはカメラに合わせる)
+  vec4 view = viewMatrix * modelMatrix * vec4(center, 1.0);
+  vec3 axis = normalize(mat3(viewMatrix) * sdir);
+  vec3 across = normalize(cross(view.xyz, axis));
+  view.xyz += across * position.x * halfWidth;
   vDepth = -view.z;
-  vPosW = world.xyz;
+  vPosW = (modelMatrix * vec4(center, 1.0)).xyz;
   gl_Position = projectionMatrix * view;
 }
 
@@ -101,6 +109,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -108,13 +117,10 @@ varying vec3 vPosW;
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 N = normalize(vNormalW);
-  float ndl = abs(dot(N, uLightDir));
-  vec3 amb = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
-  vec3 col = vColor * (0.38 + amb * 1.1 + uLightColor * ndl * 0.42) + vColor * vGlow;
-  float alpha = vAlpha;
-
+  float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+  float along = pow(max(vUv.y, 0.0), 1.6) * smoothstep(1.0, 0.9, vUv.y);
+  vec3 col = vColor * (0.7 + vGlow) + vec3(1.0) * pow(max(across, 0.0), 4.0) * along * 0.45;
   float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, vAlpha * along * smoothstep(0.0, 0.8, across) * (0.35 + 0.65 * vSeed));
 }

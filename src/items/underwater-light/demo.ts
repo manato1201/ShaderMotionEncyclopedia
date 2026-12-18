@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, fract, hash1 } from "../../kit/math";
 import { UNDERWATER_LOOP, createUnderwaterLightMaterial } from "./three";
+import { fish, kelp } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const BUBBLES = 24;
@@ -40,8 +42,8 @@ const demo: Demo = {
       [2.4, 0.04, -1.5, 0.95, 0.4], [3.1, 0.0, -1.0, 0.6, 0.26],
       [0.4, -0.02, -2.0, 0.8, 0.3],
     ] as const) {
-      const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), rockMat);
-      rock.scale.set(sx, sy, 0.7);
+      const rock = new THREE.Mesh(rockGeometry(Math.round(sx * 10), 2), rockMat);
+      rock.scale.set(sx, sy * 1.2, 0.7);
       rock.position.set(x, y, z);
       rock.castShadow = rock.receiveShadow = true;
       S.scene.add(rock);
@@ -49,15 +51,10 @@ const demo: Demo = {
 
     // 海藻: 細いカプセルを束ね、根元を軸に揺らす
     const weedMat = S.mat.plastic("#2e7d5b");
+    weedMat.side = THREE.DoubleSide;
     const weeds: THREE.Group[] = [];
     for (let i = 0; i < 9; i++) {
-      const g = new THREE.Group();
-      const h = 0.9 + hash1(i, 7) * 0.9;
-      const blade = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, h, 6, 12), weedMat);
-      blade.position.y = h / 2;
-      blade.scale.z = 0.35;
-      blade.castShadow = true;
-      g.add(blade);
+      const g = kelp(0.9 + hash1(i, 7) * 0.9, weedMat, i + 1);
       g.position.set(-3.2 + i * 0.8 + (hash1(i, 3) - 0.5) * 0.3, 0, -1.9 + hash1(i, 5) * 0.7);
       S.scene.add(g);
       weeds.push(g);
@@ -73,18 +70,10 @@ const demo: Demo = {
     const dummy = new THREE.Object3D();
 
     // 魚: 潰した球+尾の円錐。左右へ往復し、向きは速度の符号で滑らかに返す
-    const fishMat = S.mat.plastic("#e8a13c");
+    const fishMat = S.mat.plastic("#e8a13c"), finMat = S.mat.plastic("#d8622c"), eyeMat = S.mat.rubber();
     const fishes: THREE.Group[] = [];
     for (let i = 0; i < 3; i++) {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 16), fishMat);
-      body.scale.set(1.7, 0.75, 0.4);
-      body.castShadow = true;
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 12), fishMat);
-      tail.rotation.z = Math.PI / 2;
-      tail.scale.z = 0.25;
-      tail.position.x = -0.34;
-      g.add(body, tail);
+      const g = fish(fishMat, finMat, eyeMat);
       S.scene.add(g);
       fishes.push(g);
     }

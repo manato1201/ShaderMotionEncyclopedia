@@ -18,6 +18,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -55,6 +56,7 @@ void main() {
   float alpha = 1.0;
   float glow = 0.0;
   vLocal = position;
+  vSeed = hash11(id * 5.3 + 0.7);
   vUv = uv;
   float age = fract(uTime / 1.5 + hash11(id * 4.13));
   float tsec = age * 1.5;
@@ -67,18 +69,26 @@ void main() {
   if (uOn > 0.5 && p.y < floorY) p.y = floorY + (floorY - p.y) * 0.45;
   center = p;
   float flick = mix(1.0, 0.45 + 0.55 * hash11(id * 13.7 + floor(mod(uTime, uLoop) * 24.0)), uOn);
-  local = position * 0.015 * (1.0 - 0.6 * age);
+  // 火花は今の速さの向きへ伸びる線
+  vec3 v = vel + vec3(0.0, -uGravity * tsec, 0.0);
+  if (uOn > 0.5 && vel.y * tsec - 0.5 * uGravity * tsec * tsec + 1.02 < floorY) v.y = -v.y * 0.45;
+  vec3 sdir = normalize(v);
+  float halfLen = mix(0.012, 0.012 + length(v) * 0.03 * (1.0 - 0.5 * age), uOn);
+  float halfWidth = 0.012 * (1.0 - 0.55 * age);
   col = mix(uColorA, uColorB, age);
   alpha = 1.0 - smoothstep(0.75, 1.0, age) * 0.7;
   glow = 2.4 * (1.0 - age) * flick;
   vColor = col;
   vAlpha = alpha;
   vGlow = glow;
-  vNormalW = normalize(mat3(modelMatrix) * nrm);
-  vec4 world = modelMatrix * vec4(center + local, 1.0);
-  vec4 view = viewMatrix * world;
+  vNormalW = vec3(0.0, 0.0, 1.0);
+  // 進む向きに伸ばした、カメラを向く帯
+  vec4 view = viewMatrix * modelMatrix * vec4(center, 1.0);
+  vec3 axis = normalize(mat3(viewMatrix) * sdir);
+  vec3 across = normalize(cross(view.xyz, axis));
+  view.xyz += axis * position.y * halfLen + across * position.x * halfWidth;
   vDepth = -view.z;
-  vPosW = world.xyz;
+  vPosW = (modelMatrix * vec4(center, 1.0)).xyz;
   gl_Position = projectionMatrix * view;
 }
 
@@ -102,6 +112,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -109,13 +120,11 @@ varying vec3 vPosW;
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 N = normalize(vNormalW);
-  float ndl = abs(dot(N, uLightDir));
-  vec3 amb = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
-  vec3 col = vColor * (0.38 + amb * 1.1 + uLightColor * ndl * 0.42) + vColor * vGlow;
-  float alpha = vAlpha;
-
+  vec2 p = vUv * 2.0 - 1.0;
+  float core = exp(-p.x * p.x * 7.0) * smoothstep(1.0, 0.1, abs(p.y));
+  float halo = exp(-p.x * p.x * 1.6) * smoothstep(1.0, 0.2, abs(p.y));
+  vec3 col = vColor * (halo * (0.5 + vGlow * 0.7)) + vec3(1.0, 0.92, 0.7) * core * (0.3 + vGlow * 0.6);
   float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, vAlpha * clamp(halo, 0.0, 1.0));
 }

@@ -18,6 +18,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -55,6 +56,7 @@ void main() {
   float alpha = 1.0;
   float glow = 0.0;
   vLocal = position;
+  vSeed = hash11(id * 5.3 + 0.7);
   vUv = uv;
   float age = fract(uTime / 4.0 + hash11(id * 4.13));
   float x0 = (hash11(id * 1.37) * 2.0 - 1.0) * 1.5;
@@ -67,9 +69,11 @@ void main() {
     z0 + sway * 0.6 * cos(age * 6.2831853 + ph));
   float ax = (age * 12.5663706 + ph) * uFlutter * uOn;
   float az = (age * 6.2831853 + ph * 1.7) * uFlutter * uOn;
-  vec3 p = position * vec3(0.11, 0.11, 0.11);
+  float leafSize = 0.07 + 0.045 * hash11(id * 6.7);
+  vec3 p = position * leafSize;
+  p.y += leafSize * (0.35 * position.x * position.x + 0.25 * abs(position.z)); // 反り
   local = rotZ(rotX(p, ax), az);
-  nrm = rotZ(rotX(normal, ax), az);
+  nrm = rotZ(rotX(vec3(0.0, 1.0, 0.0), ax), az);
   col = mix(uColorA, uColorB, hash11(id * 9.1));
   glow = 0.18;
   vColor = col;
@@ -103,6 +107,7 @@ varying vec3 vNormalW;
 varying vec3 vLocal;
 varying vec2 vUv;
 varying float vAlpha;
+varying float vSeed;
 varying float vGlow;
 varying float vDepth;
 varying vec3 vPosW;
@@ -110,13 +115,21 @@ varying vec3 vPosW;
 float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 N = normalize(vNormalW);
-  float ndl = abs(dot(N, uLightDir));
+  vec2 p = vUv * 2.0 - 1.0;
+  // 葉の輪郭(先はとがり、縁に細かい切れ込み)
+  float w = pow(max(1.0 - p.x * p.x, 0.0), 0.75) * (1.0 - 0.18 * p.x) * (0.9 + 0.08 * abs(sin(p.x * 17.0)));
+  if (abs(p.y) > w * 0.9) discard;
+  float midrib = exp(-abs(p.y) * 26.0);
+  float vein = exp(-abs(fract((p.x - abs(p.y) * 0.9) * 3.2) - 0.5) * 22.0) * (1.0 - midrib);
+  vec3 base = mix(vColor, vec3(0.45, 0.06, 0.01), smoothstep(0.55, 1.0, vSeed));
+  base = mix(base, vec3(0.62, 0.40, 0.02), smoothstep(0.45, 0.0, vSeed) * 0.7);
+  base *= 0.82 + 0.3 * (abs(p.y) / max(w, 0.01));
+  base += (midrib * 0.16 + vein * 0.07) * vec3(0.8, 0.55, 0.2);
+  vec3 N = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 amb = mix(uGroundColor, uSkyColor, N.y * 0.5 + 0.5);
-  vec3 col = vColor * (0.38 + amb * 1.1 + uLightColor * ndl * 0.42) + vColor * vGlow;
-  float alpha = vAlpha;
-
+  float through = max(dot(-N, uLightDir), 0.0); // 逆光で透ける
+  vec3 col = base * (0.45 + amb * 1.1 + uLightColor * (max(dot(N, uLightDir), 0.0) * 0.55 + through * 0.4));
   float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
   col = mix(col, uFogColor, fog);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, vAlpha);
 }

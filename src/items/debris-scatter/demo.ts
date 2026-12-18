@@ -3,6 +3,9 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { DEBRIS_COUNT, DEBRIS_SCATTER_LOOP, debrisStart, debrisState } from "./three";
+import { rockGeometry } from "../../kit/nature";
+import { createSprites } from "../../kit/sprites";
+import { hash1 } from "../../kit/math";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -26,7 +29,7 @@ const demo: Demo = {
     for (let i = 0; i < DEBRIS_COUNT; i++) {
       const start = debrisStart(i);
       const shard = new THREE.Mesh(
-        new THREE.BoxGeometry(start.size * 1.25, start.size * 0.9, start.size * 0.8),
+        rockGeometry(1 + (i % 7), 0).scale(start.size * 0.82, start.size * 0.7, start.size * 0.58),
         shardMats[i % shardMats.length]!,
       );
       shard.castShadow = true;
@@ -34,23 +37,13 @@ const demo: Demo = {
       shards.push(shard);
       S.scene.add(shard);
     }
-    // 粉塵(柔らかい丸の重なり)
-    const dustCanvas = document.createElement("canvas");
-    dustCanvas.width = dustCanvas.height = 128;
-    const dg = dustCanvas.getContext("2d")!;
-    const grad = dg.createRadialGradient(64, 64, 4, 64, 64, 62);
-    grad.addColorStop(0, "rgba(196,178,152,0.85)");
-    grad.addColorStop(1, "rgba(196,178,152,0)");
-    dg.fillStyle = grad;
-    dg.fillRect(0, 0, 128, 128);
-    const dustTex = S.track(new THREE.CanvasTexture(dustCanvas));
-    const dusts: THREE.Sprite[] = [];
-    for (let i = 0; i < 7; i++) {
-      const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, transparent: true, opacity: 0, depthWrite: false }));
-      dust.position.set((i - 3) * 0.42, 0.8 + (i % 3) * 0.35, -0.15);
-      dusts.push(dust);
-      S.scene.add(dust);
-    }
+    // 粉塵(縁の崩れた煙を重ねる)
+    const DUST = 70;
+    const dusts = createSprites(DUST, "puff");
+    S.track(dusts);
+    S.scene.add(dusts);
+    const tan = new THREE.Color("#9a8b76");
+    const at = new THREE.Vector3();
     const flash = new THREE.PointLight("#ffb056", 0, 9, 1.7);
     flash.position.set(0, 1.2, 0.6);
     S.scene.add(flash);
@@ -69,12 +62,14 @@ const demo: Demo = {
         }
         const ph = ((t % DEBRIS_SCATTER_LOOP) + DEBRIS_SCATTER_LOOP) % DEBRIS_SCATTER_LOOP / DEBRIS_SCATTER_LOOP;
         const age = Math.min(1, Math.max(0, (ph - 0.10) / 0.62));
-        dusts.forEach((dust, i) => {
-          const s = 0.8 + age * (1.8 + (i % 3) * 0.5);
-          dust.scale.set(s, s * 0.75, 1);
-          dust.material.opacity = on ? age * (1 - age * 0.6) * 0.5 : age * 0.12;
-          dust.position.y = 0.8 + (i % 3) * 0.35 + age * 0.45;
-        });
+        for (let i = 0; i < DUST; i++) {
+          const a = hash1(i, 31) * Math.PI * 2, r = Math.sqrt(hash1(i, 33));
+          const spread = 0.35 + age * (0.9 + hash1(i, 35));
+          at.set(Math.cos(a) * r * 1.35 * spread, 0.95 + Math.sin(a) * r * 0.7 * spread + age * 0.5 * hash1(i, 37), -0.5 + hash1(i, 39) * 0.8 * spread);
+          const alpha = (on ? age * (1 - age * 0.75) * 0.95 : age * 0.1) * (0.4 + 0.6 * hash1(i, 41));
+          dusts.put(i, at, 0.14 + 0.34 * age * (0.5 + hash1(i, 43)), tan, alpha, hash1(i, 45) * 6 + age);
+        }
+        dusts.done();
         flash.intensity = on ? 42 * Math.exp(-Math.abs(ph - 0.11) * 40) : 0;
       },
       hud(t, on) {

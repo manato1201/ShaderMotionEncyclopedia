@@ -1,10 +1,10 @@
 /* 砕けて飛び散る。前もって 24 個に分けておいた角丸の箱が 1.0s に破裂し、破片が放物線で飛んで回りながら落ち、平らに着いて滑って止まる。
    6.0〜7.5s で巻き戻して元の箱に戻る(8s)。off は同じ勢いで箱が一体のまま跳ね、平らに着いて止まる。 */
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { fmt } from "../../kit/hud";
 import { smoothstep } from "../../kit/math";
 import { pieceState, splitBox, type Piece, type Shatter } from "./three";
+import { stoneShard } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const BURST = 1.0;
@@ -33,9 +33,9 @@ const demo: Demo = {
   setup(S) {
     S.studio({ keyAzimuth: -35, keyElevation: 55, shadowExtent: 6, focus: new THREE.Vector3(0, 0, 0) });
     const pieces = splitBox(SH);
-    const mat = S.mat.ceramic("bone");
+    const mat = S.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }));
     const meshes = pieces.map((p) => {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(p.half.x * 2 - 0.006, p.half.y * 2 - 0.006, p.half.z * 2 - 0.006, 2, 0.012), mat);
+      const m = new THREE.Mesh(stoneShard(p.half, p.center, SH.size), mat);
       m.castShadow = m.receiveShadow = true;
       S.scene.add(m);
       return m;
@@ -48,8 +48,8 @@ const demo: Demo = {
       axis: 2,
       turns: 1,
     };
-    const body = S.props.block(SH.size.x, SH.size.y, SH.size.z, mat);
-    body.geometry.translate(0, -SH.size.y / 2, 0); // 中心を原点に
+    const body = new THREE.Mesh(stoneShard(whole.half, whole.center, SH.size), mat);
+    body.castShadow = body.receiveShadow = true;
     S.scene.add(body);
     // 破裂の瞬間に床に広がる輪
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), S.track(new THREE.MeshBasicMaterial({ color: "#ffb056", transparent: true })));

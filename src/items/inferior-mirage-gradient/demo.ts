@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { cactus, mountain } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 const LOOP = 8;
 
@@ -26,17 +27,15 @@ const demo: Demo = {
     for (let i = 0; i < 12; i++) S.scene.add(box(0.16, 0.02, 1.1, "#e8e2d6", 0, 0.03, 2.5 - i * 2.6));
     // 遠くの山とサボテン・標識
     for (const [x, z, w, h] of [[-9, -24, 13, 3.6], [7, -26, 16, 4.4], [0, -30, 20, 3.0]] as const) {
-      const mt = mesh(new THREE.ConeGeometry(w / 2, h, 5), M("#9a8a76", 1), x, h / 2 - 0.2, z);
+      const mt = mountain(w / 2, h, Math.round(w), "#9a8570", 9);
+      mt.position.set(x, -0.2, z);
       mt.scale.z = 0.45; S.scene.add(mt);
     }
-    const cactus = (x: number, z: number, s: number) => {
-      const g = new THREE.Group();
-      g.add(cyl(0.14, 0.17, 1.6, "#4d7d4a", 0, 0.8, 0),
-        cyl(0.09, 0.09, 0.7, "#4d7d4a", 0.34, 1.05, 0), cyl(0.09, 0.09, 0.55, "#4d7d4a", -0.32, 0.9, 0),
-        box(0.36, 0.14, 0.16, "#4d7d4a", 0.18, 0.78, 0), box(0.34, 0.14, 0.16, "#4d7d4a", -0.17, 0.66, 0));
+    const plant = (x: number, z: number, s: number) => {
+      const g = cactus(Math.round(Math.abs(z)) + 1);
       g.position.set(x, 0, z); g.scale.setScalar(s); return g;
     };
-    S.scene.add(cactus(-3.1, -2.2, 1.15), cactus(3.6, -4.6, 0.9), cactus(-4.6, -7.5, 1.3));
+    S.scene.add(plant(-3.1, -2.2, 1.15), plant(3.6, -4.6, 0.9), plant(-4.6, -7.5, 1.3));
     S.scene.add(cyl(0.04, 0.04, 2.0, "#5a5e64", 2.5, 1.0, -1.2), box(0.85, 0.55, 0.05, "#2e6e5e", 2.5, 1.95, -1.2, 0.6));
     // 遠くの車(陽炎で揺れる)
     const car = new THREE.Group();

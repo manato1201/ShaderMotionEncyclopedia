@@ -16,8 +16,8 @@ export function createSlimeBodyMaterial(
     vertexShader: vertex,
     fragmentShader: fragment,
     transparent: true,
-    depthWrite: false,
-    side: THREE.FrontSide,
+    depthWrite: true,
+    side: THREE.BackSide, // 箱の内側の面を描き、視点が中に入っても消えないようにする
     uniforms: {
       uTime: { value: 0 },
       uLoop: { value: LOOP },

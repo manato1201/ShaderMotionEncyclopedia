@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createParticleLeavesMaterial, createParticleLeavesMesh } from "./three";
+import { autumnTree, leafLitter } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const COUNT = 240;
@@ -10,18 +11,10 @@ const demo: Demo = {
   id: "particle-leaves",
   still: 2.6,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 2.2, 16), S.mat.matte("graphite"));
-    trunk.position.set(-1.35, 1.1, -0.5);
-    trunk.rotation.z = 0.08;
-    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.95, 40, 28), S.mat.matte("#8a5a2e"));
-    canopy.scale.set(1.15, 0.8, 1);
-    canopy.position.set(-1.35, 2.75, -0.5);
-    const pile = new THREE.Mesh(new THREE.SphereGeometry(1.3, 48, 24), S.mat.matte("#8a5a2e"));
-    pile.scale.set(1, 0.13, 1);
-    pile.position.set(0.6, 0, 0.3);
-    trunk.castShadow = canopy.castShadow = pile.receiveShadow = true;
-    S.scene.add(trunk, canopy, pile);
+    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, floor: "plain", focus: new THREE.Vector3(0, 1.3, 0) });
+    const tree = autumnTree(3.1);
+    tree.position.set(-1.4, 0, -0.6);
+    S.scene.add(tree, S.track(leafLitter(1300, 2.0, 0.1, 0.1)));
     const mat = studio.bind(S.track(createParticleLeavesMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createParticleLeavesMesh(mat, COUNT));

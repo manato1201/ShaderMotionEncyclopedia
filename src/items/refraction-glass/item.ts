@@ -8,7 +8,7 @@ const meta: ItemMeta = {
   order: 270,
   title: "屈折ガラス(背景がずれて見える)",
   aka: ["Refraction", "Glass", "屈折率"],
-  summary: "視線を面で屈折させ、その先にある背景を引いてくることで、ガラス越しに背景がずれて見える。輪郭ではフレネル反射が強くなり、正面では背景が主になる。",
+  summary: "視線を球に入るときと出るときに屈折させ、その先にある背景を引いてくることで、ガラス越しに背景がずれて見える。輪郭ではフレネル反射が強くなり、正面では背景が主になる。",
   loop: 8,
   uses: ["product", "game", "film"],
   impressions: ["immersive", "calm"],

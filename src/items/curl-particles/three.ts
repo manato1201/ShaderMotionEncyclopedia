@@ -11,6 +11,9 @@ export function createCurlMaterial(opts: { loop: number; baseY: number }): THREE
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
       uLoop: { value: opts.loop },
@@ -32,7 +35,7 @@ export function createCurlMaterial(opts: { loop: number; baseY: number }): THREE
 
 /** 粒の群れ(count 個)。位置はシェーダーで決まるので、元の形の範囲で切らない */
 export function createParticles(material: THREE.ShaderMaterial, count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), material, count);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, count);
   mesh.frustumCulled = false;
   return mesh;
 }

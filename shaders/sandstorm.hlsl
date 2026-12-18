@@ -98,6 +98,7 @@ float4 PSMain(VSOut i) : SV_Target
     if (Mode < 0.5)
     {
         alpha = On * (0.35 + 0.65 * Density) * (0.6 + 0.4 * gust);
+        alpha *= smoothstep(0.0, 0.75, i.uv.x) * smoothstep(1.0, 0.88, i.uv.x); // 尾は細く消える
     }
     else
     {

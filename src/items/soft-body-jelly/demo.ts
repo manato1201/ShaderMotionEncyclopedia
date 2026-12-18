@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { stateAt, localSquash } from "./three";
+import { puddingGeometry } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -14,7 +15,7 @@ const demo: Demo = {
 
     // ゼリーの塊(球の頂点を変形させる。箱にはしない)
     const R = 0.78;
-    const geo = S.track(new THREE.SphereGeometry(R, 56, 40));
+    const geo = S.track(puddingGeometry(R * 1.1, R * 2));
     const basePos = (geo.attributes.position!.array as Float32Array).slice();
     const jellyMat = S.track(new THREE.MeshPhysicalMaterial({
       color: "#ff7fa5", roughness: 0.18, transmission: 0.45, thickness: 1.1,
@@ -47,7 +48,7 @@ const demo: Demo = {
     const ghosts: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
       const g = new THREE.Mesh(
-        new THREE.SphereGeometry(R, 36, 26),
+        puddingGeometry(R * 1.1, R * 2),
         S.track(new THREE.MeshBasicMaterial({
           color: "#ff8fb2", transparent: true, opacity: 0.24 - i * 0.07, depthWrite: false,
         })),

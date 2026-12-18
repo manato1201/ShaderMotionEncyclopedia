@@ -24,7 +24,7 @@ const notes: ItemNotes = {
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL と同じ計算を定数バッファと頂点/ピクセルシェーダーで書いたもの。霧は除いている。verify:hlsl と verify:houdini で確認した。",
+      notes: "GLSL と同じ位置の計算を定数バッファと頂点/ピクセルシェーダーで書いたもの(粒の形の描き方は最小形)。霧は除いている。verify:hlsl と verify:houdini で確認した。",
       verified: true,
     },
     houdini: {

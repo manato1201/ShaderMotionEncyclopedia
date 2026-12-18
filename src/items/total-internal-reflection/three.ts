@@ -24,25 +24,41 @@ export function surfaceMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
       uniform float uTime;
       uniform float uOn;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      // 時刻はループ(8 秒)の整数周期にする
+      vec2 waves(vec2 p, float ph) {
+        vec2 g = vec2(0.0);
+        g += vec2(0.8, 0.6) * cos(dot(p, vec2(0.8, 0.6)) * 3.1 + ph * 2.0);
+        g += vec2(-0.5, 0.87) * cos(dot(p, vec2(-0.5, 0.87)) * 5.3 - ph * 3.0) * 0.6;
+        g += vec2(0.2, -0.98) * cos(dot(p, vec2(0.2, -0.98)) * 9.7 + ph * 4.0) * 0.35;
+        g += vec2(-0.95, -0.3) * cos(dot(p, vec2(-0.95, -0.3)) * 17.0 - ph * 5.0) * 0.2;
+        return g;
+      }
       void main() {
-        vec2 p = vUv - 0.5;
-        // 波で境界が揺れる
-        float wobble = sin(atan(p.y, p.x) * 9.0 + uTime * 1.57) * 0.012
-                     + sin(length(p) * 60.0 - uTime * 2.36) * 0.006;
-        float r = length(p) * 2.0 + wobble;
-        // スネルの窓: 半径の内側だけ空と太陽が見える
-        float window_ = smoothstep(0.44, 0.39, r);
-        vec3 sky = mix(vec3(0.4, 0.66, 0.86), vec3(0.78, 0.9, 0.98), window_);
-        float sun = smoothstep(0.16, 0.02, length(p - vec2(-0.1, 0.08)));
-        sky += vec3(1.0, 0.9, 0.6) * sun * 0.75;
-        // 鏡の側: 水中の岩や海藻の色を映す
-        float caustic = pow(hash(floor(vUv * 90.0)), 6.0) * 0.5;
-        vec3 mirror = mix(vec3(0.02, 0.16, 0.2), vec3(0.05, 0.32, 0.34), 0.5 + 0.5 * sin(vUv.x * 22.0 + uTime * 0.785));
-        mirror += vec3(0.3, 0.6, 0.62) * caustic;
+        float ph = uTime / 8.0 * 6.2831853;
+        vec2 world = (vUv - 0.5) * vec2(13.0, 9.0);
+        vec2 slope = waves(world, ph);
+        vec2 p = vUv - 0.5 + slope * 0.012;
+        float r = length(p) * 2.0;
+        // スネルの窓: 半径の内側だけ空と太陽と雲が見える
+        float window_ = smoothstep(0.43, 0.40, r);
+        float cloud = sin(p.x * 23.0 + sin(p.y * 17.0 + ph)) * sin(p.y * 29.0 + sin(p.x * 13.0));
+        vec3 sky = mix(vec3(0.16, 0.45, 0.82), vec3(0.62, 0.84, 0.98), smoothstep(0.1, 0.42, r));
+        sky = mix(sky, vec3(0.95, 0.97, 1.0), smoothstep(0.25, 0.85, cloud) * 0.7);
+        float sun = length(p - vec2(-0.09, 0.07));
+        sky += vec3(1.0, 0.88, 0.55) * (smoothstep(0.045, 0.02, sun) + exp(-sun * 16.0) * 0.6);
+        // 鏡の側: 深い水の色に、波で伸び縮みする底の景色の映り込み
+        vec2 q = world + slope * 0.55;
+        float band = sin(q.x * 2.3 + sin(q.y * 1.9) * 1.6) * sin(q.y * 2.7 + sin(q.x * 1.4) * 1.3);
+        vec3 mirror = mix(vec3(0.005, 0.07, 0.10), vec3(0.04, 0.26, 0.29), smoothstep(-0.7, 0.8, band));
+        float ridge = pow(clamp(1.0 - abs(slope.x + slope.y * 0.7) * 0.7, 0.0, 1.0), 6.0);
+        mirror += vec3(0.25, 0.6, 0.62) * ridge * 0.35;
         vec3 col = mix(sky, mix(mirror, sky, window_), uOn);
-        // 窓の縁の明るい輪
-        col += vec3(0.7, 0.9, 1.0) * smoothstep(0.03, 0.0, abs(r - 0.42)) * 0.55 * uOn;
+        // 窓の縁は色が分かれた明るい輪
+        vec3 rim = vec3(
+          smoothstep(0.022, 0.0, abs(r - 0.428)),
+          smoothstep(0.022, 0.0, abs(r - 0.415)),
+          smoothstep(0.022, 0.0, abs(r - 0.402)));
+        col += rim * 0.45 * uOn;
         gl_FragColor = vec4(col, 1.0);
       }`,
   });

@@ -14,6 +14,12 @@ export function createExplosionFireballMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
+    transparent: true,
+    depthWrite: false,
+    premultipliedAlpha: true,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: {
       uTime: { value: 0 },
       uLoop: { value: EXPLOSION_FIREBALL_LOOP },

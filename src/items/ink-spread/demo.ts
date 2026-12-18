@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { createInkSpreadMaterial, inkProgress } from "./three";
+import { vaseGeometry } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -13,14 +14,15 @@ const demo: Demo = {
     const ped = S.props.pedestal(0.8, 0.55, "violet");
     S.scene.add(ped, S.props.mark(1.25, "violet"));
     const top = ped.userData.top as number;
-    const ghost = new THREE.Mesh(
-      new THREE.SphereGeometry(0.615, 64, 48),
-      S.track(new THREE.MeshStandardMaterial({ color: "#8d939b", transparent: true, opacity: 0.1, roughness: 0.6 })),
-    );
-    ghost.position.y = top + 0.8;
+    const shape = vaseGeometry(1.5);
+    // 下地は白磁の花瓶。インクが届いた所だけ色が乗る
+    const ghost = new THREE.Mesh(shape, S.mat.ceramic("#e9e4da"));
+    ghost.position.y = top + 0.76;
+    ghost.scale.setScalar(0.994);
+    ghost.castShadow = true;
     S.scene.add(ghost);
     const mat = studio.bind(createInkSpreadMaterial());
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 160, 120), mat);
+    const ball = new THREE.Mesh(shape, mat);
     ball.position.copy(ghost.position);
     S.scene.add(ball);
     const shadow = studio.contactShadow(0.75, 0.6);

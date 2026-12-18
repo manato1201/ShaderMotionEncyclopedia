@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createParticleFountainMaterial, createParticleFountainMesh } from "./three";
+import { basin } from "../../kit/dressing";
+import { createWaterMaterial } from "../../kit/water";
 import type { Demo } from "../../demos/types";
 
 const COUNT = 1400;
@@ -10,19 +12,16 @@ const demo: Demo = {
   id: "particle-fountain",
   still: 1.2,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.45, 0.62, 64), S.mat.matte("graphite"));
-    basin.position.y = 0.31;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.045, 12, 96), S.mat.ceramic("stone"));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.62;
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1.3, 64), S.mat.plastic("teal"));
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = 0.6;
+    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, floor: "plain", focus: new THREE.Vector3(0, 1.3, 0) });
+    const water = S.track(createWaterMaterial({ rain: 0.8, wave: 0.7, radius: 1.27, loop: 6, shallow: "#1d7a80" }));
+    const surface = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), water);
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.y = 0.66;
+    S.scene.add(basin(1.3, 0.6), surface);
     const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 32), S.mat.chrome());
     nozzle.position.y = 0.72;
-    basin.castShadow = basin.receiveShadow = rim.castShadow = true;
-    S.scene.add(basin, rim, water, nozzle);
+    nozzle.castShadow = true;
+    S.scene.add(nozzle);
     const mat = studio.bind(S.track(createParticleFountainMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createParticleFountainMesh(mat, COUNT));
@@ -35,6 +34,7 @@ const demo: Demo = {
     return {
       update(t, on) {
         u.uTime!.value = t;
+        water.uniforms.uTime.value = t;
         u.uOn!.value = on ? 1 : 0;
 
       },

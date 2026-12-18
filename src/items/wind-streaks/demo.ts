@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createWindStreaksMaterial, createWindStreaksMesh } from "./three";
+import { balloon } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const COUNT = 500;
@@ -10,13 +11,10 @@ const demo: Demo = {
   id: "wind-streaks",
   still: 2.0,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 32), S.mat.ceramic("bone"));
-    ball.position.set(0, 1.45, 0);
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.85, 16), S.mat.metal("graphite"));
-    stand.position.set(0, 0.42, 0);
-    ball.castShadow = stand.castShadow = true;
-    S.scene.add(ball, stand, S.props.mark(1.2, "teal"));
+    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, floor: "plain", focus: new THREE.Vector3(0, 1.3, 0) });
+    const craft = balloon(0.56);
+    craft.position.set(0, 1.45, 0);
+    S.scene.add(craft);
     const mat = studio.bind(S.track(createWindStreaksMaterial()));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const main = S.track(createWindStreaksMesh(mat, COUNT));

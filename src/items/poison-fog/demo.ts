@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, hash1, mod } from "../../kit/math";
 import { LOOP, createPoisonMaterial } from "./three";
+import { deadTree, mushroom } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
+import { createSprites } from "../../kit/sprites";
 import type { Demo } from "../../demos/types";
 
 const SPORES = 140;
@@ -44,47 +47,37 @@ const demo: Demo = {
     S.scene.add(back);
     // 枯れ木と岩とキノコ
     for (const [x, z, s] of [[-2.9, -1.4, 1.2], [3.0, -1.8, 1.4]] as const) {
-      const tree = new THREE.Group();
-      const bark = S.mat.matte("#2c2a24");
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.2, 10), bark);
-      trunk.position.y = 1.1;
-      trunk.rotation.z = 0.12 * s;
-      tree.add(trunk);
-      for (const [rz, y] of [[0.85, 1.8], [-0.65, 2.0]] as const) {
-        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.035, 0.95, 8), bark);
-        branch.position.set(Math.sin(rz) * 0.4, y, 0);
-        branch.rotation.z = rz;
-        tree.add(branch);
-      }
+      const tree = deadTree(2.4, x > 0 ? 8 : 12, "#2a2a22");
       tree.position.set(x, 0, z);
       tree.scale.setScalar(s);
-      tree.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = true; });
       S.scene.add(tree);
     }
-    for (let i = 0; i < 7; i++) {
+    const capMat = S.mat.glow("#69e84a", 0.55);
+    for (let i = 0; i < 16; i++) {
       const a = hash1(i, 41) * TAU;
-      const mush = new THREE.Group();
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.16, 10), S.mat.ceramic("#cfd4c2"));
-      stem.position.y = 0.08;
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 10, 0, TAU, 0, Math.PI / 2), S.mat.glow("#69e84a", 0.9));
-      cap.position.y = 0.15;
-      mush.add(stem, cap);
-      mush.position.set(Math.cos(a) * 2.45, 0, Math.sin(a) * 2.45);
-      mush.scale.setScalar(0.8 + hash1(i, 42) * 0.9);
+      const mush = mushroom(capMat);
+      mush.position.set(Math.cos(a) * (2.32 + hash1(i, 43) * 0.35), 0, Math.sin(a) * (2.32 + hash1(i, 43) * 0.35));
+      mush.rotation.set((hash1(i, 44) - 0.5) * 0.4, 0, (hash1(i, 45) - 0.5) * 0.4);
+      mush.scale.setScalar(0.6 + hash1(i, 42) * 1.3);
       S.scene.add(mush);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = hash1(i, 61) * TAU;
+      const rock = new THREE.Mesh(rockGeometry(i + 2, 1), S.mat.matte("#2c3128"));
+      rock.position.set(Math.cos(a) * 2.2, 0.02, Math.sin(a) * 2.2);
+      rock.scale.setScalar(0.13 + hash1(i, 62) * 0.2);
+      rock.castShadow = rock.receiveShadow = true;
+      S.scene.add(rock);
     }
     const poolLight = new THREE.PointLight("#5fe83a", 0, 8, 1.7);
     poolLight.position.set(0, 0.7, 0.4);
     S.scene.add(poolLight);
     // 上昇する胞子
-    const sporePos = new Float32Array(SPORES * 3);
-    const sporeGeo = new THREE.BufferGeometry();
-    sporeGeo.setAttribute("position", new THREE.BufferAttribute(sporePos, 3));
-    const spores = new THREE.Points(sporeGeo, new THREE.PointsMaterial({
-      color: "#a8ff7a", size: 0.04, transparent: true, opacity: 0.8, depthWrite: false,
-    }));
-    spores.frustumCulled = false;
+    const spores = createSprites(SPORES, "glow", { additive: true });
+    S.track(spores);
     S.scene.add(spores);
+    const sporeColor = new THREE.Color("#8cff5a");
+    const at = new THREE.Vector3();
     S.camera.fov = 38;
     S.camera.position.set(0.6, 2.3, 5.6);
     S.target.set(0, 0.95, -0.3);
@@ -104,13 +97,11 @@ const demo: Demo = {
           for (let i = 0; i < SPORES; i++) {
             const a = hash1(i, 51) * TAU + (t / LOOP) * TAU;
             const r = 0.3 + hash1(i, 52) * 1.9;
-            sporePos.set([
-              Math.cos(a) * r,
-              0.15 + mod(hash1(i, 53) * 2.6 + t * (2.6 / LOOP) * 2, 2.6),
-              Math.sin(a) * r * 0.8,
-            ], i * 3);
+            const rise = mod(hash1(i, 53) * 2.6 + t * (2.6 / LOOP) * 2, 2.6);
+            at.set(Math.cos(a) * r, 0.15 + rise, Math.sin(a) * r * 0.8);
+            spores.put(i, at, 0.025 + 0.04 * hash1(i, 54), sporeColor, Math.min(1, rise * 3, (2.6 - rise) * 1.5));
           }
-          sporeGeo.attributes.position!.needsUpdate = true;
+          spores.done();
         }
       },
       hud(t, on) {

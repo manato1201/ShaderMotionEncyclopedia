@@ -92,7 +92,7 @@ float4 PSMain(VSOut i) : SV_Target
     col += LightColor * 0.10 * smoothstep(0.86, 1.0, i.uv.y);
     float r = Rays(i.uv, phase) * RayIntensity;
     float c = Caustics(i.uv, phase) * Caustic;
-    col += (float3(0.75, 1.0, 0.92) * r * 0.55 + float3(0.85, 1.0, 0.95) * c * 0.6) * EffectOn;
+    col += (float3(0.75, 1.0, 0.92) * r * 0.26 + float3(0.85, 1.0, 0.95) * c * 0.22) * EffectOn;
     float2 d = i.uv - 0.5;
     col *= 1.0 - 0.35 * dot(d, d) * 2.2;
     float fog = saturate((i.depth - FogNear) / (FogFar - FogNear));

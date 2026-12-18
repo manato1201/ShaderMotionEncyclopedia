@@ -89,6 +89,7 @@ void main() {
   float alpha;
   if (uMode < 0.5) {
     alpha = uOn * (0.35 + 0.65 * uDensity) * (0.6 + 0.4 * gust);
+    alpha *= smoothstep(0.0, 0.75, vUv.x) * smoothstep(1.0, 0.88, vUv.x); // 尾は細く消える
   } else {
     // 砂の壁: fbm の濃淡。円運動のオフセットでループが一致する
     vec2 off = vec2(cos(phase), sin(phase)) * 0.55;

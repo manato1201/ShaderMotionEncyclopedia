@@ -125,10 +125,17 @@ void main() {
   bool custom = false;
   vec3 customCol = vec3(0.0);
 
-  vec3 refr = refract(-V, N, 1.0 / uIor);
-  vec3 dir = normalize(mix(-V, refr, onF * uBend));
-  float tHit = (-1.35 - posW.z) / min(dir.z, -0.05);
-  vec3 hit = posW + dir * max(tHit, 0.0);
+  // 球の中を通って反対側から出るときにも曲がるので、像は上下左右が入れ替わる
+  vec3 inside = refract(-V, N, 1.0 / uIor);
+  float chord = -2.0 * 0.62 * dot(inside, N);
+  vec3 exitP = posW + inside * chord;
+  vec3 exitN = normalize(N + inside * chord / 0.62);
+  vec3 outDir = refract(inside, -exitN, uIor);
+  if (dot(outDir, outDir) < 0.5) outDir = inside;
+  vec3 dir = normalize(mix(-V, outDir, onF * uBend));
+  vec3 from = mix(posW, exitP, onF);
+  float tHit = (-1.35 - from.z) / min(dir.z, -0.05);
+  vec3 hit = from + dir * max(tHit, 0.0);
   vec2 buv = hit.xy / vec2(4.4, 2.6) + vec2(0.5, 0.10);
   vec3 behind = texture2D(uBackdrop, buv).rgb;
   float ndv = clamp(dot(N, V), 0.0, 1.0);

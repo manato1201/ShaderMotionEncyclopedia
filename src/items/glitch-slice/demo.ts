@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createGlitchSliceMaterial, glitchEnvelope, GLITCH_AMP } from "./three";
+import { vaseGeometry } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -13,7 +14,7 @@ const demo: Demo = {
     S.scene.add(ped, S.props.mark(1.25, "coral"));
     const top = ped.userData.top as number;
     const mat = studio.bind(createGlitchSliceMaterial());
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.85, 1, 64, 1), mat);
+    const body = new THREE.Mesh(vaseGeometry(1.15), mat);
     body.position.y = top + 0.72;
     S.scene.add(body);
     const shadow = studio.contactShadow(0.72, 0.6);

@@ -130,10 +130,17 @@ float4 PSMain(VSOut i) : SV_Target
     bool custom = false;
     float3 customCol = float3(0.0, 0.0, 0.0);
 
-    float3 refr = refract(-V, N, 1.0 / Ior);
-    float3 dir = normalize(lerp(-V, refr, onF * Bend));
-    float tHit = (-1.35 - posW.z) / min(dir.z, -0.05);
-    float3 hit = posW + dir * max(tHit, 0.0);
+  // 球の中を通って反対側から出るときにも曲がるので、像は上下左右が入れ替わる
+  float3 inside = refract(-V, N, 1.0 / Ior);
+  float chord = -2.0 * 0.62 * dot(inside, N);
+  float3 exitP = posW + inside * chord;
+  float3 exitN = normalize(N + inside * chord / 0.62);
+  float3 outDir = refract(inside, -exitN, Ior);
+  if (dot(outDir, outDir) < 0.5) outDir = inside;
+  float3 dir = normalize(lerp(-V, outDir, onF * Bend));
+  float3 from = lerp(posW, exitP, onF);
+  float tHit = (-1.35 - from.z) / min(dir.z, -0.05);
+  float3 hit = from + dir * max(tHit, 0.0);
     float2 buv = hit.xy / float2(4.4, 2.6) + float2(0.5, 0.10);
     float3 behind = Backdrop.Sample(BackdropSampler, buv).rgb;
     float ndv = saturate(dot(N, V));

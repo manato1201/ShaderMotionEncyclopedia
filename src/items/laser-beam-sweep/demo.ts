@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { createLaser, type Laser } from "./three";
+import { painting } from "../../kit/dressing";
 import type { Demo } from "../../demos/types";
 
 const P: Laser = { loop: 6, amp: 2.4, baseY: 1.1, bobY: 0.45 };
@@ -16,11 +17,15 @@ const demo: Demo = {
     const wall = S.props.block(6.4, 3.0, 0.25, S.mat.matte("graphite"));
     wall.position.set(0, 0, -1.7);
     S.scene.add(wall);
-    for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) {
-      const b = S.props.block(0.85, 1.5, 0.5, S.mat.ceramic("bone"));
-      b.position.set(x, 0.35, -1.25);
-      S.scene.add(b);
-    }
+    // 美術館の壁に並ぶ額(前面は z = -1.0 付近にそろえる)
+    [-2.4, -1.2, 0, 1.2, 2.4].forEach((x, i) => {
+      const art = painting(0.98, i % 2 ? 1.5 : 1.22, i + 1);
+      art.position.set(x, 1.22, -1.05);
+      S.scene.add(art);
+      const plate = S.props.block(0.3, 0.08, 0.03, S.mat.metal("graphite"));
+      plate.position.set(x, 0.24, -1.55);
+      S.scene.add(plate);
+    });
     const emitter = S.props.block(0.34, 0.34, 0.5, S.mat.metal("graphite"));
     emitter.position.set(FROM.x, FROM.y - 0.17, FROM.z);
     emitter.rotation.y = 0.7;

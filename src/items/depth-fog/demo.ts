@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { createDepthFogMaterial } from "./three";
+import { lantern, pine } from "../../kit/dressing";
+import { rockGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -22,23 +24,39 @@ const demo: Demo = {
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(2, 4, 4);
     inner.add(key);
-    const cols = ["#3fd8c7", "#ffb056", "#ff6f61", "#9a8cff", "#e4dfd6", "#3fd8c7", "#ffb056", "#ff6f61"];
-    const pillars: THREE.Mesh[] = [];
-    cols.forEach((c, i) => {
-      const p = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 2.2, 0.55),
-        new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }),
-      );
-      p.position.set(i % 2 === 0 ? -0.85 : 0.85, 0.6, 1.6 - i * 1.7);
-      inner.add(p);
-      pillars.push(p);
-    });
+    // 並木道: 針葉樹と灯籠が奥へ続く。遠いものほど霧に沈む
+    const pillars: THREE.Object3D[] = [];
+    const needles = new THREE.MeshStandardMaterial({ color: "#2f6b4c", roughness: 0.8 });
+    const bark = new THREE.MeshStandardMaterial({ color: "#4a3626", roughness: 0.95 });
+    const stone = new THREE.MeshStandardMaterial({ color: "#c7bca6", roughness: 0.85 });
+    const fire = new THREE.MeshStandardMaterial({ color: "#000000", emissive: "#ffb056", emissiveIntensity: 2.4 });
+    for (let i = 0; i < 9; i++) {
+      for (const side of [-1, 1]) {
+        const tree = pine(1.45 + 0.35 * Math.sin(i * 2.3 + side), needles, bark, i * 1.7 + side);
+        tree.position.set(side * (1.75 + 0.3 * Math.sin(i * 3.1 + side * 2)), -0.5, 1.2 - i * 1.7);
+        inner.add(tree);
+        if (side < 0) pillars.push(tree);
+      }
+      const lamp = lantern(stone);
+      lamp.position.set(i % 2 ? 0.9 : -0.9, -0.5, 1.4 - i * 1.7);
+      const light = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), fire);
+      light.position.y = 0.8;
+      lamp.add(light);
+      inner.add(lamp);
+    }
+    for (let i = 0; i < 40; i++) {
+      const slab = new THREE.Mesh(rockGeometry((i % 5) + 1, 1), stone);
+      slab.scale.set(0.28, 0.04, 0.22);
+      slab.position.set((i % 2 ? 0.2 : -0.2) + 0.08 * Math.sin(i * 5), -0.49, 2.2 - i * 0.42);
+      slab.rotation.y = i * 1.3;
+      inner.add(slab);
+    }
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(8, 22),
-      new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.9 }),
+      new THREE.PlaneGeometry(30, 34),
+      new THREE.MeshStandardMaterial({ color: "#3b4236", roughness: 0.95 }),
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -0.5, -5);
+    ground.position.set(0, -0.5, -9);
     inner.add(ground);
 
     const depthTexture = new THREE.DepthTexture(1024, 640);

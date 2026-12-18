@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { phase, rng } from "../../kit/math";
 import { GODRAYS_LOOP, shaftMaterial } from "./three";
+import { grassField } from "../../kit/dressing";
+import { bushGeometry } from "../../kit/nature";
 import type { Demo } from "../../demos/types";
 
 const SUN = new THREE.Vector3(-1.7, 3.6, -3.2);
@@ -36,24 +38,29 @@ const demo: Demo = {
       [-3.4, -2.6, 1.15], [-2.2, -3.0, 0.95], [-0.7, -2.8, 1.25], [0.7, -3.1, 1.0],
       [2.0, -2.7, 1.2], [3.4, -3.0, 0.95], [-2.9, -1.2, 0.8], [2.9, -1.1, 0.85],
     ];
+    const clumps = [0, 1, 2].map((i) => bushGeometry(i + 40, 240));
     for (const [x, z, s] of trees) {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.15 * s, 3.4 * s, 10), trunkMat);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * s, 0.17 * s, 3.4 * s, 12), trunkMat);
       trunk.position.set(x, 1.7 * s, z);
       trunk.castShadow = true;
       S.scene.add(trunk);
-      for (let i = 0; i < 4; i++) {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry((0.75 - i * 0.1) * s, 20, 14), leafMats[i % 3]);
-        blob.position.set(x + (rand() - 0.5) * 0.9, (2.9 + i * 0.42) * s, z + (rand() - 0.5) * 0.5);
-        blob.scale.y = 0.78;
-        blob.castShadow = true;
-        S.scene.add(blob);
+      for (let i = 0; i < 9; i++) {
+        const leaf = new THREE.Mesh(clumps[i % 3]!, leafMats[i % 3]);
+        leaf.position.set(x + (rand() - 0.5) * 1.2 * s, (2.8 + rand() * 1.5) * s, z + (rand() - 0.5) * 0.8);
+        leaf.scale.setScalar((0.34 + rand() * 0.22) * s);
+        leaf.rotation.set(rand() * 3, rand() * 6, rand() * 3);
+        leaf.castShadow = true;
+        S.scene.add(leaf);
       }
     }
     // 地面の草むら
-    for (let i = 0; i < 26; i++) {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), leafMats[i % 3]);
-      tuft.position.set(-3.8 + rand() * 7.6, 0.18, -1.8 + rand() * 2.6);
-      S.scene.add(tuft);
+    S.scene.add(S.track(grassField(1800, (a, b) => [-4.2 + a * 8.4, 0, -2.4 + b * 3.6], "#3f6b45", 0.24)));
+    const ferns = S.mat.matte("#24503a");
+    for (let i = 0; i < 18; i++) {
+      const fern = new THREE.Mesh(clumps[i % 3]!, ferns);
+      fern.position.set(-3.8 + rand() * 7.6, 0.1, -2.2 + rand() * 1.6);
+      fern.scale.set(0.3, 0.22, 0.3);
+      S.scene.add(fern);
     }
 
     // 光の筋: 太陽から地面の光だまりへ向けて開く板を、隙間の方向に置く

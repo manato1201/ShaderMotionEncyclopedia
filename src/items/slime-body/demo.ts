@@ -11,9 +11,8 @@ const demo: Demo = {
     const studio = S.studio({ keyAzimuth: -35, keyElevation: 48, focus: new THREE.Vector3(0, 1.2, 0) });
 
     const mat = studio.bind(S.track(createSlimeBodyMaterial()));
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.78, 64, 48), mat);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 2.8), mat);
     body.position.set(0, 0.82, 0);
-    body.castShadow = true;
     S.scene.add(body);
     // 目と口(体に追従)
     const face = new THREE.Group();
@@ -38,11 +37,14 @@ const demo: Demo = {
     S.scene.add(base);
     // 小さな子スライム
     const childMat = studio.bind(S.track(createSlimeBodyMaterial({ colorA: "#7fd8ff", colorB: "#2a6fb0", amount: 1.3 })));
-    const child = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 36), childMat);
+    const child = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 2.8), childMat);
+    child.scale.setScalar(0.42);
     child.position.set(1.05, 0.62, 0.35);
-    child.castShadow = true;
     S.scene.add(child);
     const mats = [mat, childMat];
+    // 箱は影を落とさないので、接地の影を敷く
+    const shade = studio.contactShadow(1.15, 0.55);
+    shade.position.y = 0.283;
 
     S.camera.fov = 36;
     S.camera.position.set(1.8, 1.7, 4.2);
