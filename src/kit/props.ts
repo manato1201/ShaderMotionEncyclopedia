@@ -67,57 +67,103 @@ export function createProps(mat: Materials) {
       return shadowed(g);
     },
 
-    /** 人の大きさの目安になる簡単なマネキン(高さ約 1.7)。素材の色 c */
+    /** 人の大きさの目安になるマネキン(高さ約 1.75、足元が y=0、正面は +z)。
+        先細りの四肢・関節・胴のくびれ・手足を持たせ、丸と箱だけの人形に見えないようにする。
+        外からは 1 つの Group として置く・回す・拡大するだけで使われる(中の並びには依存させない) */
     figure(c: string = "bone"): THREE.Group {
       const g = new THREE.Group();
       g.name = "figure";
-      const m = mat.ceramic(c);
-      const joint = mat.ceramic("stone");
-      const cap = (
-        r: number,
-        len: number,
-        x: number,
-        y: number,
-        z = 0,
-        rz = 0,
-      ) => {
-        const mesh = new THREE.Mesh(
-          new THREE.CapsuleGeometry(r, len, 8, 24),
-          m,
-        );
-        mesh.position.set(x, y, z);
-        mesh.rotation.z = rz;
-        g.add(mesh);
-        return mesh;
+      const skin = mat.ceramic(c);
+      const joint = mat.plastic("stone");
+      const shoe = mat.matte("graphite");
+
+      /** 先細りのカプセル(中心が原点、軸は y)。bottom 側の半径 rb、top 側の半径 rt、両端の球の中心の間が len */
+      const limb = (rt: number, rb: number, len: number, m: THREE.Material) => {
+        const pts: THREE.Vector2[] = [new THREE.Vector2(0, -len / 2 - rb)];
+        for (let k = 1; k <= 6; k++) {
+          const a = -Math.PI / 2 + (k / 6) * (Math.PI / 2);
+          pts.push(new THREE.Vector2(rb * Math.cos(a), -len / 2 + rb * Math.sin(a)));
+        }
+        for (let k = 0; k <= 6; k++) {
+          const a = (k / 6) * (Math.PI / 2);
+          pts.push(new THREE.Vector2(rt * Math.cos(a), len / 2 + rt * Math.sin(a)));
+        }
+        return new THREE.Mesh(new THREE.LatheGeometry(pts, 24), m);
       };
-      cap(0.085, 0.62, -0.11, 0.42); // 脚
-      cap(0.085, 0.62, 0.11, 0.42);
-      const hips = new THREE.Mesh(
-        new THREE.SphereGeometry(0.17, 32, 16),
-        joint,
-      );
-      hips.scale.set(1.2, 0.7, 0.9);
-      hips.position.y = 0.86;
-      g.add(hips);
-      const torso = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.17, 0.34, 8, 32),
-        m,
-      );
-      torso.position.y = 1.16;
-      torso.scale.set(1.15, 1, 0.78);
-      g.add(torso);
-      cap(0.06, 0.5, -0.3, 1.04, 0, -0.07); // 腕(肩から下げる)
-      cap(0.06, 0.5, 0.3, 1.04, 0, 0.07);
-      const neck = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.06, 0.1, 16),
-        joint,
-      );
-      neck.position.y = 1.46;
-      g.add(neck);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 32, 24), m);
-      head.scale.set(0.92, 1.12, 1);
-      head.position.y = 1.6;
-      g.add(head);
+      const ball = (r: number, x: number, y: number, z: number, m = joint) => {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), m);
+        b.position.set(x, y, z);
+        return b;
+      };
+
+      for (const s of [-1, 1]) {
+        const x = 0.1 * s;
+        // 脚: 太もも・ひざ・すね・くつ
+        const thigh = limb(0.082, 0.057, 0.41, skin);
+        thigh.position.set(x, 0.675, 0);
+        const shin = limb(0.054, 0.04, 0.38, skin);
+        shin.position.set(x, 0.275, 0);
+        const foot = new THREE.Mesh(new RoundedBoxGeometry(0.105, 0.07, 0.27, 3, 0.03), shoe);
+        foot.position.set(x, 0.035, 0.045);
+        g.add(thigh, shin, foot, ball(0.06, x, 0.47, 0.004), ball(0.042, x, 0.085, 0));
+
+        // 腕: 肩を軸に少し開き、ひじを少し曲げる
+        const arm = new THREE.Group();
+        arm.position.set(0.205 * s, 1.41, 0);
+        arm.rotation.z = 0.1 * s;
+        const upper = limb(0.047, 0.04, 0.27, skin);
+        upper.position.y = -0.15;
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.29;
+        elbow.rotation.x = -0.22;
+        const fore = limb(0.039, 0.03, 0.25, skin);
+        fore.position.y = -0.14;
+        const hand = limb(0.028, 0.024, 0.06, skin);
+        hand.position.y = -0.31;
+        hand.scale.set(1.3, 1, 0.75);
+        elbow.add(fore, hand, ball(0.04, 0, 0, 0));
+        arm.add(upper, elbow, ball(0.058, 0, 0, 0));
+        g.add(arm);
+      }
+
+      // 骨盤と、くびれのある胴(断面を滑らかな曲線でつないで回す)
+      const hips = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 18), skin);
+      hips.scale.set(1.12, 0.6, 0.74);
+      hips.position.y = 0.92;
+      const prof = new THREE.SplineCurve(
+        [
+          [0.0, 0.88],
+          [0.13, 0.9],
+          [0.128, 0.98],
+          [0.124, 1.05],
+          [0.13, 1.12],
+          [0.162, 1.25],
+          [0.178, 1.34],
+          [0.15, 1.44],
+          [0.07, 1.5],
+          [0.0, 1.51],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+      ).getPoints(40);
+      const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 36), skin);
+      torso.scale.set(1.1, 1, 0.7);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.052, 0.12, 20), joint);
+      neck.position.y = 1.52;
+      // 頭: 卵形(あご側をすぼめる)。顔は描かない(向きは足と肩で分かる)
+      const headPts = new THREE.SplineCurve(
+        [
+          [0.0, -0.118],
+          [0.05, -0.105],
+          [0.088, -0.05],
+          [0.104, 0.02],
+          [0.092, 0.085],
+          [0.05, 0.12],
+          [0.0, 0.128],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+      ).getPoints(24);
+      const head = new THREE.Mesh(new THREE.LatheGeometry(headPts, 32), skin);
+      head.scale.set(0.95, 1, 1.08);
+      head.position.y = 1.64;
+      g.add(hips, torso, neck, head);
       return shadowed(g);
     },
 
