@@ -257,7 +257,21 @@ export class Detail {
 
     const chips = el("ul", "d-chips mono");
     chips.setAttribute("aria-label", "数値");
-    for (const v of it.values) chips.append(el("li", null, v));
+    for (const v of it.values) {
+      // 押すと、その数値(「名前 値」の値の部分)だけをコピーする
+      const li = el("li", null);
+      const b = el("button", "chip-copy", v);
+      b.type = "button";
+      const val = v.trim().split(/\s+/).pop() ?? v;
+      b.title = `押すと「${val}」をコピー`;
+      b.addEventListener("click", async () => {
+        const ok = await copyText(val);
+        b.classList.toggle("is-copied", ok);
+        window.setTimeout(() => b.classList.remove("is-copied"), 1200);
+      });
+      li.append(b);
+      chips.append(li);
+    }
     spec.append(chips);
 
     // 文章と作り方(notes.ts とコードのファイル)は読み込んでから、ここへ差し込む
@@ -417,8 +431,10 @@ export class Detail {
     copyB.addEventListener("click", async () => {
       const code = codeOf(current);
       if (!code) return;
-      status.textContent = (await copyText(code)) ? "コピーしました" : "コピーできませんでした";
-      window.setTimeout(() => (status.textContent = ""), 1800);
+      const ok = await copyText(code);
+      status.textContent = ok ? "✓ コピーしました" : "コピーできませんでした";
+      copyB.classList.toggle("is-copied", ok);
+      window.setTimeout(() => { status.textContent = ""; copyB.classList.remove("is-copied"); }, 1800);
     });
     select("three");
     sec.append(head, tabs, panel);

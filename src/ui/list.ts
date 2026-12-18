@@ -57,6 +57,16 @@ export function card(it: ItemMeta): HTMLElement {
   m.setAttribute("aria-label", "作り方");
   for (const k of REQUIRED_METHODS) m.append(el("li", null, METHOD_LABELS[k]));
   body.append(m);
+  // 開く前に選べる手がかり: 用途・印象と、効きどころの数値(詳細の数値チップと同じ値)
+  const hints = el("ul", "card-hints");
+  hints.setAttribute("aria-label", "用途と印象");
+  for (const u of it.uses.slice(0, 2)) hints.append(el("li", "hint hint--use", USES[u]));
+  for (const i of it.impressions.slice(0, 1)) hints.append(el("li", "hint hint--imp", IMPRESSIONS[i]));
+  if (hints.childElementCount) body.insertBefore(hints, m);
+  const vals = el("ul", "card-values mono");
+  vals.setAttribute("aria-label", "数値");
+  for (const v of it.values.slice(0, 3)) vals.append(el("li", null, v));
+  if (vals.childElementCount) body.insertBefore(vals, m);
   a.append(media, body);
   art.append(a, favButton(it));
   return art;
