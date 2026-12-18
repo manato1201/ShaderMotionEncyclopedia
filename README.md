@@ -4,7 +4,7 @@
 
 - 設計: [`ShaderMotionEncyclopedia_DESIGN.md`](ShaderMotionEncyclopedia_DESIGN.md)・計画: [`docs/plans/2026-11-26-p0.md`](docs/plans/2026-11-26-p0.md)
 - 項目の書き方: [`docs/authoring.md`](docs/authoring.md)
-- 状態: **608 件**(シェーダー 341・モーション 267、一覧の 14 分類)。必須 4 種(three・glsl・hlsl・houdini)は検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認したものだけを載せている。必須 4 種は 608 件すべてで確認済み。公開: Cloudflare Pages。
+- 状態: **642 件**(シェーダー 375・モーション 267、一覧の 14 分類)。必須 4 種(three・glsl・hlsl・houdini)は検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認したものだけを載せている。必須 4 種は 642 件すべてで確認済み。公開: Cloudflare Pages。
 - 既知の未解決: なし(2026-12-18 に、Houdini 7 件の値の確認と、モーション 19 件の GLSL ハーネスをすべて通した)。
 
 ## 起動

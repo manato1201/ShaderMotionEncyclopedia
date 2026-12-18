@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["film", "ui", "product"],
   impressions: ["bold", "explanatory"],
   compare: { off: "元の彩度 1.0", on: "彩度 1.8 で鮮やかに" },
-  values: ["saturation 1.8", "exposure 1.0", "回転台 8s / 1 周", "絵 320 × 200"],
+  values: ["saturation 1.8", "exposure 1.0", "回転台 8s / 1 周", "絵 512 × 320"],
   related: ["hue-rotate-shift", "color-grading-lut", "sepia-tone", "duotone-map"]
 };
 export default meta;

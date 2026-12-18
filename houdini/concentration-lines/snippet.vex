@@ -1,0 +1,19 @@
+// 集中線(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに角度区画のハッシュと線のマスクを出す。effect が線の強さ、Cd が線を重ねた色。
+// 画素ごとの線はレンダーのシェーダーで描き、ここでは項の値を点の属性で確かめる。
+float amount = chf("amount");
+float density = max(chf("density"), 1.0);
+vector p = set(@P.x / 4.0, @P.z / 4.0, 0.0);
+float r = length(p);
+float ang = atan2(p.y, p.x) / (2.0 * PI) + 0.5;
+float sector = floor(ang * density);
+float fracA = frac(ang * density) - 0.5;
+float h1 = rand(sector);
+float h2 = rand(sector + 57.0);
+float flow = frac(@Time / 6.0 * 3.0 + h2);
+float inner = lerp(0.34, 0.15, flow) * 0.5 + h1 * 0.05;
+float width = (0.10 + rand(sector + 131.0) * 0.22) * amount;
+float lineMask = (1.0 - smooth(width, width + 0.06, abs(fracA)))
+    * smooth(inner, inner + 0.015, r) * ((h1 >= 0.18) ? 1.0 : 0.0);
+f@effect = clamp(lineMask, 0.0, 1.0);
+v@Cd = lerp(v@Cd, set(0.03, 0.03, 0.07), f@effect * 0.92);

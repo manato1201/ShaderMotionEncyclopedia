@@ -1,0 +1,11 @@
+// アスキーアート(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとにセルへ丸め、模様の明るさから文字の段階(0..5)を effect に出す。
+float amount = chf("amount");
+float cells = max(chf("cells"), 1.0);
+vector uv = set(clamp((@P.x + 2.0) / 4.0, 0.0, 1.0), clamp((@P.z + 2.0) / 4.0, 0.0, 1.0), 0.0);
+vector cell = set(floor(uv.x * cells) / cells, floor(uv.y * cells / 1.6) / (cells / 1.6), 0.0);
+float lum = dot(v@Cd, set(0.2126, 0.7152, 0.0722));
+float level = floor(clamp(pow(max(lum, 0.0), 0.62), 0.0, 0.999) * 6.0);
+f@effect = level;
+v@Cd = lerp(set(0.035, 0.045, 0.06), clamp(v@Cd * 1.25 + 0.08, set(0, 0, 0), set(1, 1, 1)),
+            clamp(level / 5.0, 0.0, 1.0) * clamp(amount, 0.0, 1.0));

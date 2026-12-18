@@ -14,7 +14,7 @@ export function createPosterizeMaterial(
     fragmentShader: fragment,
     uniforms: {
       tScene: { value: sceneTexture },
-      uSteps: { value: 4 },
+      uSteps: { value: 6 },
       uOn: { value: 1 },
     },
   });

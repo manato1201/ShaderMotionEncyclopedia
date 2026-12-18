@@ -11,6 +11,8 @@ const demo: Demo = {
   setup(S) {
     S.studio({ floor: "plain", keyIntensity: 1.2, focus: new THREE.Vector3(0, 1.1, 0) });
     const mat = S.track(createSlitScanMaterial());
+    S.track(mat.uniforms.uBg!.value as THREE.Texture);
+    S.track(mat.uniforms.uCar!.value as THREE.Texture);
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.69), mat);
     plate.position.y = 1.38;

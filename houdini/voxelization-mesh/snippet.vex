@@ -1,0 +1,11 @@
+// Voxel化(ボクセル化)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに壺の輪郭の内側かどうかを effect に出す。
+// 本来は Volume の符号付き距離から立方体を置くが、ここでは判定の値を確かめる。
+float amount = chf("amount");
+float cell = max(chf("cell"), 0.01);
+vector snapped = set((floor(@P.x / cell) + 0.5) * cell, 0.0, (floor(@P.z / cell) + 0.5) * cell);
+float h = clamp((@P.z + 2.0) / 4.0, 0.0, 1.0);   // 高さの代わりに奥行きを使う
+float radius = 0.35 + 0.85 * sin(h * PI) - 0.45 * h;
+float dist = length(set(snapped.x, snapped.z, 0.0));
+f@effect = dist < radius ? 1.0 : 0.0;
+v@Cd = lerp(set(0.08, 0.08, 0.12), set(0.25, 0.5, 0.85), f@effect * clamp(amount, 0.0, 1.0));

@@ -1,0 +1,11 @@
+// 暗視(ナイトビジョン)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに増幅した明るさを effect に、緑の表示色を Cd に出す。
+float amount = chf("amount");
+float gain = max(chf("gain"), 0.01);
+float lum = dot(v@Cd, set(0.2126, 0.7152, 0.0722));
+float amp = 1.0 - exp(-lum * gain * amount);
+vector p = set((@P.x / 4.0) * 1.6, @P.z / 4.0, 0.0);
+float r = length(p) * 2.0;
+amp *= 1.0 - smooth(0.55, 1.05, r) * 0.55;
+f@effect = amp;
+v@Cd = lerp(set(0.01, 0.05, 0.02), set(0.35, 1.0, 0.45), clamp(amp, 0.0, 1.0));

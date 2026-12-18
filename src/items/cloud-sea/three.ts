@@ -1,38 +1,52 @@
-// 雲海(Three.js)
-// GLSL は shaders/cloud-sea.glsl をそのまま読み込み、見出し(//== vertex == など)で 2 段に分けて ShaderMaterial に渡す。
-// uOn を 0 にすると効果なしの比較状態になる。
-import * as THREE from "three";
-import source from "../../../shaders/cloud-sea.glsl?raw";
-import { splitStages } from "../../kit/glsl";
+/* 雲海(Three.js)
+   谷を埋める雲の層を体積レイマーチング(kit/clouds)で描く。
+   上面は 3D ノイズで起伏し、峰だけが島のように突き出る。
+   ノイズは格子を折り返すタイル可能な形で、12 秒かけて 1 周期ぶん
+   流れて頭の形に戻る。off は雲が消えて谷底まで見える。 */
+import { createCloudScene, type CloudScene } from "../../kit/clouds";
 
-/** ループ秒数。雲の流れは平行移動のため、終わりで頭の絵へ戻る */
 export const LOOP = 12;
+/** 1 ループで雲が流れる距離(ノイズのタイル周期 / スケール) */
+export const FLOW_DISTANCE = 20;
 
-export function createCloudSeaMaterial(
-  opts: { colorA?: THREE.ColorRepresentation; colorB?: THREE.ColorRepresentation; amount?: number } = {},
-): THREE.ShaderMaterial {
-  const { vertex, fragment } = splitStages(source);
-  return new THREE.ShaderMaterial({
-    vertexShader: vertex,
-    fragmentShader: fragment,
-    transparent: false,
-    depthWrite: true,
-    side: THREE.FrontSide,
-    uniforms: {
-      uTime: { value: 0 },
-      uLoop: { value: LOOP },
-      uOn: { value: 1 },
-      uAmount: { value: opts.amount ?? 1.0 }, // 雲の厚さ
-      uColorA: { value: new THREE.Color(opts.colorA ?? "#ffd9a0") },
-      uColorB: { value: new THREE.Color(opts.colorB ?? "#5a6f96") },
-      // 光と霧(舞台に合わせて studio.bind で差し替える)
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(1.4, 1.35, 1.3) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
+export type CloudSeaScene = CloudScene;
+
+export function createCloudSea(): CloudSeaScene {
+  return createCloudScene({
+    loop: LOOP,
+    sunDir: [0.38, 0.16, -0.91],
+    skyZenith: "#1a4c8c",
+    skyHorizon: "#e8bd92",
+    sunColor: "#ffd9a8",
+    ambient: "#a8c2dd",
+    ambientStrength: 0.38,
+    sunStrength: 0.85,
+    cloudCenter: [0, 1.1, -10],
+    cloudRadii: [16, 1.6, 14],
+    sea: true,
+    seaTop: 2.1,
+    seaBase: -0.2,
+    coverage: 0.44,
+    density: 1.35,
+    noiseScale: 0.20,
+    windRadius: 0,
+    tilePeriod: 4,
+    gOn: 0.62,
+    gOff: 0.62,
+    technique: "sea",
+    haloOn: 0.65,
+    haloOff: 0.65,
+    multiBase: 0.32,
+    tauScale: 1.1,
+    groundShadow: 0.55,
+    hazeDensity: 0.005,
+    cirrus: 0.18,
+    terrain: {
+      amp: 7.0, scale: 0.05, seed: [7.3, 3.8], base: -1.4,
+      valleyDepth: 2.2, valleyWidth: 7, snowLine: 3.2,
+      low: "#33512f", high: "#5d7050", rock: "#4e463e",
     },
+    boxMin: [-15, -0.4, -27],
+    boxMax: [15, 3.6, 1.0],
   });
 }

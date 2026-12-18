@@ -1,0 +1,62 @@
+// 葉の透過光と AO(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを葉 1 枚とみなし(x が横、y が根元→先)、透過量 trans と色 Cd を書く。
+// パラメータ time・loop・effect_on・translucency・ao は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float translucency = chf("translucency");
+float ao = chf("ao");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float u = clamp(px / 1.8 + 0.5, 0.0, 1.0);
+float v = clamp(py / 3.2 + 0.5, 0.0, 1.0);
+float across = abs(u - 0.5) * 2.0;
+float dv = across / 0.06;
+float vein = exp(-dv * dv);
+float thickness = 0.35 + 0.65 * (1.0 - across);
+float back = 0.85 + 0.15 * sin(phase * 2.0);
+float trans = back * (1.15 - thickness) * translucency * (1.0 - 0.55 * vein) * effect_on;
+vector albedo = lerp(set(0.03, 0.12, 0.03), set(0.09, 0.24, 0.05), v);
+vector trans_col = lerp(set(0.35, 0.75, 0.12), set(0.75, 0.85, 0.25), v);
+float ao_f = (1.0 - ao * 0.55 * (1.0 - smooth(0.0, 0.45, v))) * (1.0 - ao * 0.30 * vein);
+vector col = albedo * 0.35 + trans_col * trans * 0.8;
+v@Cd = lerp(albedo * 0.35, col * ao_f, effect_on);
+f@trans = trans;

@@ -15,8 +15,8 @@ export function createBloomThresholdMaterial(
       tScene: { value: sceneTexture },
       uPhase: { value: 0 },
       uThreshold: { value: 0.6 },
-      uRadius: { value: 0.012 },
-      uStrength: { value: 0.9 },
+      uRadius: { value: 0.016 },
+      uStrength: { value: 1.15 },
       uOn: { value: 1 },
     },
   });

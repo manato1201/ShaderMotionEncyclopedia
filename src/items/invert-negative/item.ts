@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["ui", "film", "diagram"],
   impressions: ["bold", "tense"],
   compare: { off: "元の色", on: "1 − 色 で裏返す" },
-  values: ["amount 1.0", "exposure 1.0", "回転台 8s / 1 周", "絵 320 × 200"],
+  values: ["amount 1.0", "exposure 1.0", "回転台 8s / 1 周", "絵 512 × 320"],
   related: ["solarize-effect", "sepia-tone", "duotone-map"]
 };
 export default meta;

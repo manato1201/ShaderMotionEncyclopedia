@@ -8,7 +8,7 @@ const meta: ItemMeta = {
   order: 160,
   title: "誤差拡散ディザ",
   aka: ["Error Diffusion Dithering"],
-  summary: "白黒2階調しか使えなくても、二値化で切り捨てた誤差を隣の画素へ回すと、点の密度として中間の濃淡が再現される。印刷やレトロな画面表現で階調を保つ定番の手法。",
+  summary: "白黒2階調しか使えなくても、二値化で切り捨てた誤差を隣の画素へ回すと、点の密度として中間の濃淡が再現される。夕焼けの湖の階調を額縁の印刷物で比べる。印刷やレトロな画面表現で階調を保つ定番の手法。",
   loop: 6,
   uses: ["game", "product"],
   impressions: ["explanatory", "bold"],

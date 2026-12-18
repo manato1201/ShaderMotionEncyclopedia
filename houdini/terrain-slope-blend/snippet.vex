@@ -1,0 +1,66 @@
+// 地形の斜面ブレンド(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを地形とみなし、fbm の高さの勾配から斜面を近似して岩マスク rock と色 Cd を書く。
+// effect_on = 0 では全面が草色になる。
+// パラメータ time・loop・effect_on・slope_thr・breakup は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float slope_thr = chf("slope_thr");
+float breakup = chf("breakup");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+// 高さの勾配から斜面を近似する(中心差分)
+float e = 0.12;
+float hgt = fbm2(px * 0.45 + 4.0, py * 0.45 + 9.0) * 2.4;
+float gx = (fbm2((px + e) * 0.45 + 4.0, py * 0.45 + 9.0) - fbm2((px - e) * 0.45 + 4.0, py * 0.45 + 9.0)) * 2.4 / (2.0 * e);
+float gy = (fbm2(px * 0.45 + 4.0, (py + e) * 0.45 + 9.0) - fbm2(px * 0.45 + 4.0, (py - e) * 0.45 + 9.0)) * 2.4 / (2.0 * e);
+float slope = 1.0 - 1.0 / sqrt(1.0 + gx * gx + gy * gy);
+float brk = (fbm2(px * 1.6, py * 1.6) - 0.5) * 0.38 * breakup;
+float rock = smooth(slope_thr - 0.10, slope_thr + 0.12, slope + brk) * effect_on;
+vector grass = lerp(set(0.028, 0.105, 0.024), set(0.085, 0.19, 0.038), fbm2(px * 0.55 + 7.0, py * 0.55 + 7.0));
+grass *= 1.0 + 0.045 * sin(phase * 2.0 + fbm2(px * 2.0, py * 2.0) * 9.0);
+float band = 0.5 + 0.5 * sin(hgt * 15.0 + fbm2(px * 2.2, py * 2.2) * 5.0);
+vector rock_col = lerp(set(0.085, 0.078, 0.072), set(0.23, 0.20, 0.17), band);
+vector albedo = lerp(grass, rock_col, rock);
+float scree = rock * (1.0 - rock) * 4.0;
+albedo = lerp(albedo, set(0.27, 0.23, 0.18), scree * 0.38);
+v@Cd = albedo;
+f@rock = rock;

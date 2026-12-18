@@ -1,0 +1,61 @@
+// スプライン沿いの配置(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを道のリボンとみなし(x が横、y が弧長)、轍と縁フェードを Cd と path に書く。
+// パラメータ time・loop・effect_on・rut・edge_fade は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float rut = chf("rut");
+float edge_fade = chf("edge_fade");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float across = clamp(px / 1.25 + 0.5, 0.0, 1.0);
+float along = py + 3.5;
+vector dirt = lerp(set(0.24, 0.17, 0.10), set(0.34, 0.26, 0.16), fbm2(across * 3.0, along * 0.8));
+float dl = (across - 0.30) / 0.075;
+float dr = (across - 0.70) / 0.075;
+float rut_mask = max(exp(-dl * dl), exp(-dr * dr));
+dirt *= 1.0 - rut * 0.38 * rut_mask;
+float dc = (across - 0.5) / 0.13;
+float center_grass = exp(-dc * dc) * (0.4 + 0.6 * vnoise2(along * 2.2, across * 4.0));
+dirt = lerp(dirt, set(0.07, 0.17, 0.045), center_grass * 0.55);
+float edge = smooth(0.0, edge_fade, across) * (1.0 - smooth(1.0 - edge_fade, 1.0, across));
+v@Cd = dirt;
+f@path = edge * effect_on;

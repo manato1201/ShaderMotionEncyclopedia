@@ -8,11 +8,11 @@ const meta: ItemMeta = {
   order: 360,
   title: "モザイク(ピクセル化)",
   aka: ["Pixelate", "モザイク"],
-  summary: "画面座標を粗い升目へ丸め、升目の中心の色をその升目全体に塗る。形の輪郭は残るのに細部が消え、解像度を落としたような見え方になる。",
+  summary: "画面座標を粗い升目へ丸め、升目の中心の色をその升目全体に塗る。花瓶と果物の静物では形の輪郭は残るのに細部が消え、解像度を落としたような見え方になる。",
   loop: 6,
   uses: ["game", "ui", "film"],
   impressions: ["bold", "brisk"],
-  compare: { off: "なし", on: "粗い升目ごとに同じ色" },
+  compare: { off: "なし(細部が見える)", on: "静物が粗い升目になる" },
   values: ["loop 6s", "横 42〜70 升", "縦は横の 0.625 倍", "中心の色を読む"],
   related: ["vignette", "bloom-threshold"]
 };

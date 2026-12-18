@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["film", "game", "product"],
   impressions: ["immersive", "calm"],
   compare: { off: "元の色", on: "LUT で影は青緑・明部は暖色" },
-  values: ["LUT 16×16×16", "amount 1.0", "exposure 1.0", "絵 320 × 200"],
+  values: ["LUT 16×16×16", "amount 1.0", "exposure 1.0", "絵 512 × 320"],
   related: ["hue-rotate-shift", "saturation-control", "duotone-map"]
 };
 export default meta;

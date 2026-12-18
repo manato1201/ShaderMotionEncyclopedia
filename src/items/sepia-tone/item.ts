@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["film", "ui", "product"],
   impressions: ["calm", "dreamy"],
   compare: { off: "元の色", on: "茶色寄りの配合に組み直す" },
-  values: ["amount 1.0", "exposure 1.0", "配合 R 0.393/0.769/0.189", "絵 320 × 200"],
+  values: ["amount 1.0", "exposure 1.0", "配合 R 0.393/0.769/0.189", "絵 512 × 320"],
   related: ["duotone-map", "saturation-control", "invert-negative"]
 };
 export default meta;

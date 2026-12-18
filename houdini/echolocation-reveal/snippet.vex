@@ -1,0 +1,10 @@
+// エコロケーション(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに音源(原点)からの距離と波面の到達を effect に出す。
+float amount = chf("amount");
+float radius = max(chf("radius"), 0.01);
+float dist = length(set(@P.x, 0.0, @P.z));
+float passed = radius - dist;
+float front = exp(-pow(passed / 0.16, 2.0));
+float trail = passed > 0.0 ? exp(-passed * 1.9) : 0.0;
+f@effect = clamp((front * 2.2 + trail * 0.4) * amount, 0.0, 2.0);
+v@Cd = set(0.004, 0.006, 0.012) + set(0.35, 0.75, 1.0) * f@effect;

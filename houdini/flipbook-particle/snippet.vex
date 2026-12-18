@@ -1,0 +1,64 @@
+// フリップブック粒子(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを煙の粒子とみなし、寿命からコマのアルファ frame_alpha と色 Cd を書く。
+// パラメータ time・loop・effect_on・speed・size は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float speed = chf("speed");
+float size = chf("size");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float rnd = hash21(floor(px * 2.0), floor(py * 2.0));
+float age = frac(time / loop * speed + rnd);
+float frame_f = age * 15.0;
+float blend = frac(frame_f);
+float u = clamp(px / 4.0 + 0.5, 0.0, 1.0);
+float v = clamp(py / 4.0 + 0.5, 0.0, 1.0);
+float r = length(set(u - 0.5, v - 0.5, 0.0)) * (2.6 - age * 1.1);
+float puff_a = clamp(1.0 - r, 0.0, 1.0) * (0.55 + 0.45 * fbm2(u * 5.0 + floor(frame_f), v * 5.0));
+float puff_b = clamp(1.0 - r * 0.92, 0.0, 1.0) * (0.55 + 0.45 * fbm2(u * 5.0 + floor(frame_f) + 1.0, v * 5.0));
+float tex_a = lerp(puff_a, puff_b, blend);
+float fixed_a = clamp(1.0 - length(set(u - 0.5, v - 0.5, 0.0)) * 2.0, 0.0, 1.0) * 0.7;
+tex_a = lerp(fixed_a, tex_a, effect_on);
+float fade = sin(3.14159 * clamp(age, 0.0, 1.0));
+vector smoke_col = lerp(set(0.42, 0.30, 0.24), set(0.52, 0.55, 0.60), smooth(0.0, 0.55, age));
+v@Cd = smoke_col * size;
+f@frame_alpha = tex_a * fade * effect_on;

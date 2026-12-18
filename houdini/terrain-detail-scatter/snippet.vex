@@ -1,0 +1,65 @@
+// 地形ディテールの自動配置(PCG)(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを草原とみなし、湿り気・斜面・道のマスクの積 density と地面色 Cd を書く。
+// パラメータ time・loop・effect_on・moisture・path_width は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float moisture = chf("moisture");
+float path_width = chf("path_width");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float e = 0.12;
+float gx = (fbm2((px + e) * 0.36 + 6.0, py * 0.36 + 1.0) - fbm2((px - e) * 0.36 + 6.0, py * 0.36 + 1.0)) * 1.5 / (2.0 * e);
+float gy = (fbm2(px * 0.36 + 6.0, (py + e) * 0.36 + 1.0) - fbm2(px * 0.36 + 6.0, (py - e) * 0.36 + 1.0)) * 1.5 / (2.0 * e);
+float slope = 1.0 - 1.0 / sqrt(1.0 + gx * gx + gy * gy);
+float moist = smooth(0.38, 0.68, fbm2(px * 0.42 + 13.0, py * 0.42 + 13.0)) * moisture;
+float pd = abs(py - sin(px * 0.55) * 1.15);
+float path_free = smooth(path_width + 0.05, path_width + 0.45, pd);
+float flat_ok = 1.0 - smooth(0.22, 0.40, slope);
+float density = moist * flat_ok * path_free * effect_on;
+vector dry = lerp(set(0.10, 0.16, 0.04), set(0.20, 0.20, 0.06), fbm2(px * 0.7 + 4.0, py * 0.7 + 4.0));
+vector lush = lerp(set(0.025, 0.11, 0.03), set(0.06, 0.19, 0.045), fbm2(px * 1.1 + 9.0, py * 1.1 + 9.0));
+vector albedo = lerp(dry, lush, moist);
+float path = (1.0 - smooth(path_width - 0.12, path_width + 0.10, pd)) * effect_on;
+albedo = lerp(albedo, set(0.26, 0.19, 0.11), path);
+vector off_col = lerp(set(0.05, 0.14, 0.035), set(0.09, 0.19, 0.045), fbm2(px * 0.8, py * 0.8));
+v@Cd = lerp(off_col, albedo, effect_on);
+f@density = density;

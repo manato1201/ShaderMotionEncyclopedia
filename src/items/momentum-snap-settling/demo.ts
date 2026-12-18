@@ -2,47 +2,51 @@
    最後はカードの中心に吸着して止まる。
    比較の off は「離れた場所で中途半端に止まる」。 */
 import * as THREE from "three";
+import { paintPhoto, type PhotoKind } from "../../kit/flat-picture-redraw";
 import { fmt } from "../../kit/hud";
+import { canvas, pictureTexture } from "../../kit/scenery";
 import { clamp, smoothstep } from "../../kit/math";
 import { PITCH, SNAP_LOOP, scrollAt } from "./three";
 import type { Demo } from "../../demos/types";
 
-const LABELS: [string, string][] = [
-  ["海", "#2e6f8e"], ["山", "#3d6b4f"], ["街", "#8a6db8"], ["森", "#2e5d43"],
-  ["空", "#7fa3b8"], ["砂漠", "#c98f4e"], ["雪", "#b8c9d4"], ["花", "#c96a8a"],
+const LABELS: [string, PhotoKind][] = [
+  ["海", "sea"], ["山", "valley-snow"], ["街", "night"], ["森", "valley-forest"],
+  ["空", "sky"], ["砂漠", "dusk-rocks"], ["雪", "valley"], ["花", "valley-flowers"],
 ];
 
-function photoTexture(title: string, color: string): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 384;
-  c.height = 480;
-  const g = c.getContext("2d");
-  if (!g) throw new Error("2D canvas が使えない");
-  const grad = g.createLinearGradient(0, 0, 0, 480);
-  grad.addColorStop(0, color);
-  grad.addColorStop(1, "#1c1f24");
-  g.fillStyle = grad;
+/** 写真カード: 実景の切り取りに白枠・題字の帯・つやを付けた1枚 */
+function photoTexture(title: string, kind: PhotoKind): THREE.CanvasTexture {
+  const [c, g] = canvas(512, 640);
+  const photo = paintPhoto(kind, 512, 640);
+  g.save();
   g.beginPath();
-  g.roundRect(0, 0, 384, 480, 30);
-  g.fill();
-  g.fillStyle = "rgba(255,255,255,0.85)";
-  g.beginPath();
-  g.arc(292, 104, 42, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "rgba(0,0,0,0.28)";
-  g.beginPath();
-  g.moveTo(0, 480);
-  g.lineTo(150, 250);
-  g.lineTo(280, 480);
-  g.closePath();
-  g.fill();
+  g.roundRect(0, 0, 512, 640, 36);
+  g.clip();
+  g.drawImage(photo, 0, 0);
+  // 下部の題字帯(写真の上に重なる半透明の帯)
+  const band = g.createLinearGradient(0, 500, 0, 640);
+  band.addColorStop(0, "rgba(10,14,20,0)");
+  band.addColorStop(0.45, "rgba(10,14,20,0.55)");
+  band.addColorStop(1, "rgba(10,14,20,0.82)");
+  g.fillStyle = band;
+  g.fillRect(0, 500, 512, 140);
+  // つや(斜めの光)
+  const gloss = g.createLinearGradient(0, 0, 512, 640);
+  gloss.addColorStop(0, "rgba(255,255,255,0.20)");
+  gloss.addColorStop(0.35, "rgba(255,255,255,0.03)");
+  gloss.addColorStop(0.6, "rgba(255,255,255,0)");
+  g.fillStyle = gloss;
+  g.fillRect(0, 0, 512, 640);
   g.fillStyle = "#ffffff";
-  g.font = "bold 64px sans-serif";
-  g.fillText(title, 36, 430);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+  g.font = "bold 72px sans-serif";
+  g.fillText(title, 42, 592);
+  g.restore();
+  g.strokeStyle = "rgba(255,255,255,0.9)";
+  g.lineWidth = 6;
+  g.beginPath();
+  g.roundRect(3, 3, 506, 634, 34);
+  g.stroke();
+  return pictureTexture(c);
 }
 
 const demo: Demo = {
@@ -64,10 +68,10 @@ const demo: Demo = {
     S.scene.add(frame);
 
     const cards: THREE.Mesh[] = [];
-    LABELS.forEach(([title, color], i) => {
+    LABELS.forEach(([title, kind], i) => {
       const card = new THREE.Mesh(
         new THREE.PlaneGeometry(1.42, 1.78),
-        new THREE.MeshBasicMaterial({ map: S.track(photoTexture(title, color)) }),
+        new THREE.MeshBasicMaterial({ map: S.track(photoTexture(title, kind)), transparent: true }),
       );
       card.position.set(i * PITCH, 1.78, 0);
       cards.push(card);

@@ -1,0 +1,67 @@
+// デカール投影(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを壁とみなし、投影箱の内側だけ星と飛沫を評価して Cd と decal を書く。
+// パラメータ time・loop・effect_on・opacity・fade は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float opacity = chf("opacity");
+float fade = chf("fade");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float u = clamp(px / 5.0 + 0.5, 0.0, 1.0);
+float v = clamp(py / 5.0 + 0.5, 0.0, 1.0);
+float edge = smooth(0.0, fade, u) * (1.0 - smooth(1.0 - fade, 1.0, u))
+           * smooth(0.0, fade, v) * (1.0 - smooth(1.0 - fade, 1.0, v));
+float cx = u - 0.5;
+float cy = v - 0.5;
+float r = length(set(cx, cy, 0.0)) * 2.0;
+float ring = 1.0 - smooth(0.04, 0.10, abs(r - 0.62));
+float ang = atan2(cy, cx);
+float star = 1.0 - smooth(0.36, 0.42, r + 0.16 * sin(ang * 5.0));
+float splat = smooth(0.75, 0.95, fbm2(u * 14.0, v * 14.0)) * (1.0 - smooth(0.7, 1.15, r));
+vector tex_col = set(0.91, 0.33, 0.24);
+tex_col = lerp(tex_col, set(0.15, 0.63, 0.67), clamp(ring, 0.0, 1.0));
+tex_col = lerp(tex_col, set(0.94, 0.70, 0.17), clamp(star, 0.0, 1.0));
+float tex_a = clamp(ring + star + splat, 0.0, 1.0);
+float decal = tex_a * edge * opacity * effect_on;
+vector wall = set(0.35, 0.22, 0.16) * (0.85 + 0.3 * fbm2(px * 2.0, py * 2.0));
+v@Cd = lerp(wall, tex_col, decal);
+f@decal = decal;

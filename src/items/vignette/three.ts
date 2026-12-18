@@ -14,9 +14,9 @@ export function createVignetteMaterial(
     uniforms: {
       tScene: { value: sceneTexture },
       uPhase: { value: 0 },
-      uRadius: { value: 0.55 },
-      uSoft: { value: 0.45 },
-      uStrength: { value: 0.65 },
+      uRadius: { value: 0.45 },
+      uSoft: { value: 0.4 },
+      uStrength: { value: 0.8 },
       uOn: { value: 1 },
     },
   });

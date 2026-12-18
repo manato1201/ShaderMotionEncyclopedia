@@ -1,6 +1,7 @@
 /* 共通要素遷移。一覧の写真カードが、そのまま詳細画面の大きな写真へ
    移動・拡大する(on)。off は消えて別の場所に現れる。 */
 import * as THREE from "three";
+import { photoTexture, type PhotoKind } from "../../kit/flat-picture-redraw";
 import { fmt } from "../../kit/hud";
 import { clamp, ease, lerp, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
@@ -52,7 +53,7 @@ const demo: Demo = {
     const listUI = new THREE.Group();
     phone.add(listUI);
     addLine(listUI, 1.1, -0.45, 1.82, true); // 見出し
-    const thumbColors = ["#7fb3d5", "#f2b134", "#9a6bc0"];
+    const thumbKinds: PhotoKind[] = ["sea", "dusk", "night"];
     const listRows: THREE.Group[] = [];
     for (let i = 0; i < 3; i++) {
       const row = new THREE.Group();
@@ -67,8 +68,8 @@ const demo: Demo = {
       // サムネイル(主役は真ん中の行。別途動くカードが重なる)
       if (i !== 1) {
         const thumb = new THREE.Mesh(
-          new THREE.BoxGeometry(0.78, 0.84, 0.035),
-          S.track(new THREE.MeshStandardMaterial({ color: thumbColors[i], roughness: 0.6 })),
+          new THREE.PlaneGeometry(0.78, 0.84),
+          S.track(new THREE.MeshBasicMaterial({ map: S.track(photoTexture(thumbKinds[i]!, 312, 336)) })),
         );
         thumb.position.set(-0.55, 0, 0.1);
         row.add(thumb);
@@ -93,30 +94,19 @@ const demo: Demo = {
     button.position.set(0, -1.78, 0.1);
     detailUI.add(button);
 
-    // 主役の写真カード: 山と太陽の絵。位置と大きさが遷移する
+    // 主役の写真カード: 夕焼けの湖の写真。位置と大きさが遷移する
     const photo = new THREE.Group();
     const photoBase = new THREE.Mesh(
       new THREE.BoxGeometry(1, 1, 0.04),
-      S.track(new THREE.MeshStandardMaterial({ color: "#f2b134", roughness: 0.55 })),
+      S.track(new THREE.MeshStandardMaterial({ color: "#f6f2e8", roughness: 0.55 })),
     );
     photo.add(photoBase);
-    const mountain = new THREE.Mesh(
-      new THREE.ConeGeometry(0.34, 0.5, 4),
-      S.track(new THREE.MeshStandardMaterial({ color: "#3f5d6b", roughness: 0.8 })),
+    const photoFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.94, 0.94),
+      S.track(new THREE.MeshBasicMaterial({ map: S.track(photoTexture("dusk", 752, 752)) })),
     );
-    mountain.position.set(-0.14, -0.18, 0.045);
-    mountain.rotation.y = Math.PI / 4;
-    photo.add(mountain);
-    const mountain2 = new THREE.Mesh(
-      new THREE.ConeGeometry(0.26, 0.38, 4),
-      S.track(new THREE.MeshStandardMaterial({ color: "#5d7d8a", roughness: 0.8 })),
-    );
-    mountain2.position.set(0.22, -0.24, 0.045);
-    mountain2.rotation.y = Math.PI / 4;
-    photo.add(mountain2);
-    const sunDot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), S.mat.glow("amber", 2.0));
-    sunDot.position.set(0.3, 0.28, 0.05);
-    photo.add(sunDot);
+    photoFace.position.z = 0.025;
+    photo.add(photoFace);
     phone.add(photo);
 
     // 机の上の小物(実景の手がかり)
@@ -126,7 +116,18 @@ const demo: Demo = {
     const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.42, 20), S.mat.ceramic("coral"));
     mug.position.set(2.1, 0.02, 0.9);
     mug.castShadow = true;
-    S.scene.add(mug);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 10, 24), S.mat.ceramic("coral"));
+    handle.position.set(2.36, 0.02, 0.9);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.035, 28), S.mat.ceramic("bone"));
+    saucer.position.set(2.1, -0.18, 0.9);
+    const deskBook = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.07, 0.6), S.mat.ceramic("#3c6e8f"));
+    deskBook.position.set(-2.0, -0.16, 0.75);
+    deskBook.rotation.y = 0.35;
+    deskBook.castShadow = true;
+    const deskBook2 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.52), S.mat.ceramic("#c96a4a"));
+    deskBook2.position.set(-1.98, -0.095, 0.76);
+    deskBook2.rotation.y = 0.18;
+    S.scene.add(mug, handle, saucer, deskBook, deskBook2);
 
     S.camera.fov = 38;
     S.camera.position.set(0.7, 2.4, 7.7);

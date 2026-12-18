@@ -2,6 +2,7 @@
    実物の表現として組む。絵は時間 t と比較の on だけで決まり、
    位相は t / 6 の小数部なのでループの頭と尻が一致する。 */
 import * as THREE from "three";
+import { paintPhoto, type PhotoKind } from "../../kit/flat-picture-redraw";
 
 export const LOOP = 6;
 export const TAU = Math.PI * 2;
@@ -76,28 +77,36 @@ export function createSubject(): Subject {
   phone.add(screen);
   phone.position.y = 2.05;
   group.add(phone);
-  const scenes: [string, string, string][] = [
-    ["#7fb2d9", "#3e6b35", "山"], ["#f2a65a", "#8a4b3a", "夕日"], ["#5aa9a3", "#2e5a66", "海"],
-    ["#c9a0c8", "#5a4a7a", "花"], ["#e8d9a0", "#7a6a3a", "砂丘"]];
+  const scenes: [PhotoKind, string][] = [
+    ["valley-forest", "里山"], ["dusk", "夕日"], ["sea", "灯台"],
+    ["night", "夜景"], ["dusk-rocks", "岩場"]];
+  // 写真は先に描いておく(送るたびに描き直さない)
+  const photos = scenes.map(([kind]) => paintPhoto(kind, 636, 1040));
   const card = (x: number, y: number, w: number, h: number, i: number) => {
-    const [sky, land, label] = scenes[i]!;
+    const label = scenes[i]![1];
     g.save();
     g.beginPath();
     g.roundRect(x, y, w, h, 26);
     g.clip();
-    const gr = g.createLinearGradient(0, y, 0, y + h);
-    gr.addColorStop(0, sky); gr.addColorStop(1, land);
-    g.fillStyle = gr; g.fillRect(x, y, w, h);
-    g.fillStyle = "rgba(255,255,255,0.9)";
-    g.beginPath(); g.arc(x + w * 0.76, y + h * 0.2, w * 0.11, 0, TAU); g.fill();
-    g.fillStyle = land;
-    g.beginPath(); g.moveTo(x, y + h * 0.78);
-    g.quadraticCurveTo(x + w * 0.32, y + h * (0.56 + i * 0.03), x + w * 0.62, y + h * 0.76);
-    g.quadraticCurveTo(x + w * 0.84, y + h * 0.88, x + w, y + h * 0.8);
-    g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.fill();
+    g.drawImage(photos[i]!, x, y, w, h);
+    const band = g.createLinearGradient(0, y + h - 130, 0, y + h);
+    band.addColorStop(0, "rgba(10,14,20,0)");
+    band.addColorStop(1, "rgba(10,14,20,0.78)");
+    g.fillStyle = band;
+    g.fillRect(x, y + h - 130, w, 130);
+    const gloss = g.createLinearGradient(x, y, x + w, y + h);
+    gloss.addColorStop(0, "rgba(255,255,255,0.16)");
+    gloss.addColorStop(0.4, "rgba(255,255,255,0)");
+    g.fillStyle = gloss;
+    g.fillRect(x, y, w, h);
     g.fillStyle = "#ffffff"; g.font = "bold 44px sans-serif"; g.textAlign = "left";
     g.fillText(label, x + 24, y + h - 28);
     g.restore();
+    g.strokeStyle = "rgba(255,255,255,0.35)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(x + 1, y + 1, w - 2, h - 2, 25);
+    g.stroke();
   };
   let index = 0, lastKey = "";
   const draw = (f: number, on: boolean) => {

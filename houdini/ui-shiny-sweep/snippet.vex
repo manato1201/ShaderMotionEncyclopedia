@@ -1,0 +1,10 @@
+// UIキラッと光る(シャインスイープ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに斜めの光の帯の強さを effect に出す。
+float amount = chf("amount");
+float center = chf("center");
+vector uv = set(clamp((@P.x + 2.0) / 4.0, 0.0, 1.0), clamp((@P.z + 2.0) / 4.0, 0.0, 1.0), 0.0);
+float diag = uv.x + uv.y * 0.35;
+float band = exp(-pow((diag - center) / 0.11, 2.0));
+float core = exp(-pow((diag - center) / 0.035, 2.0));
+f@effect = clamp(band + core, 0.0, 2.0);
+v@Cd = clamp(v@Cd + set(1.0, 0.97, 0.88) * band * 0.38 * amount, set(0, 0, 0), set(1, 1, 1));

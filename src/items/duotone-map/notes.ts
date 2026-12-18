@@ -3,7 +3,7 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "板の中の段と球を見る。on では暗い所が紺、明るい所が淡い黄になり、中間はその混ざった色になる。球の元の色は消え、明るさの並びだけが残る。",
+  lookFor: "板の中の静物の明暗を見る。on では暗い所が紺、明るい所が淡い黄になり、中間はその混ざった色になる。花や果物の元の色は消え、明るさの並びだけが残る。",
   caution: "色の情報は捨てるので、色で区別していた物は明るさが近いと見分けられなくなる。2 色の明るさの差が小さいと階調が平らになる。",
   tips: [
     "出力 = mix(shadow, highlight, 明るさ^gamma)。gamma 1.0 がこのデモの値",
@@ -13,7 +13,7 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "小さな舞台を 320 × 200 の描画先へ描き、その絵に GLSL タブのシェーダーを掛けた板を枠に吊る。板が描かれる直前(onBeforeRender)に描画先を描き直すので、比較の左右でも同じ時刻の絵になる。2 色は表示色のまま uniform で渡す(NoColorSpace)。表示色で混ぜて線形へ戻す。",
+      notes: "小さな舞台を 512 × 320 の描画先へ描き、その絵に GLSL タブのシェーダーを掛けた板を枠に吊る。板が描かれる直前(onBeforeRender)に描画先を描き直すので、比較の左右でも同じ時刻の絵になる。2 色は表示色のまま uniform で渡す(NoColorSpace)。表示色で混ぜて線形へ戻す。",
       verified: true,
     },
     glsl: {

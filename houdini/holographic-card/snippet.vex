@@ -1,0 +1,15 @@
+// キラカード(ホログラム箔)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに色相の回転から箔の虹色を Cd に、きらめきを effect に出す。
+float amount = chf("amount");
+float angle = chf("angle");
+vector uv = set(clamp((@P.x + 2.0) / 4.0, 0.0, 1.0), clamp((@P.z + 2.0) / 4.0, 0.0, 1.0), 0.0);
+float hue = angle * 1.6 + (uv.x * 0.7 + uv.y * 0.9) * 1.4;
+vector foil = set(0.5 + 0.5 * cos(2.0 * PI * hue),
+                  0.5 + 0.5 * cos(2.0 * PI * (hue + 0.33)),
+                  0.5 + 0.5 * cos(2.0 * PI * (hue + 0.67)));
+float band = 0.55 + 0.45 * sin(2.0 * PI * ((uv.x + uv.y) * 1.5 - angle * 2.2));
+vector cell = set(floor(uv.x * 220.0), floor(uv.y * 308.0), 0.0);
+float h = rand(cell.x * 131.0 + cell.y * 17.0);
+float twinkle = pow(max(0.0, sin(2.0 * PI * (h + angle * 1.8))), 24.0);
+f@effect = twinkle;
+v@Cd = lerp(v@Cd, foil, clamp(band * 0.42 * amount, 0.0, 1.0)) + set(1.0, 0.98, 0.92) * twinkle * 0.5;

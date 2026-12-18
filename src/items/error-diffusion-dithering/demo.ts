@@ -1,7 +1,10 @@
 /* 誤差拡散ディザ。額縁の風景画を白黒2階調に落としても、誤差を隣へ回すと
    点の密度で中間の濃淡が残る。off は単純な二値化で階調が潰れる。 */
 import * as THREE from "three";
+import { paintPhoto } from "../../kit/flat-picture-redraw";
 import { fmt } from "../../kit/hud";
+import { seeded } from "../../kit/painting";
+import { canvas, pictureTexture } from "../../kit/scenery";
 import { TAU } from "../../kit/math";
 import type { Demo } from "../../demos/types";
 const LOOP = 6;
@@ -20,18 +23,17 @@ function canvasTex(w:number,h:number,draw:(g:CanvasRenderingContext2D,w:number,h
 
 const W = 320, Hh = 240;
 function sceneGray(): Float32Array {
-  // 風景(空の勾配・太陽・山・湖)の濃淡を式で作る
+  // 元の絵は夕焼けの湖(空の階調・雲・山の重なり・水面の映り込み)。
+  // 輝度へ落としてから、点の密度で読み分けられるよう濃淡を引き伸ばす。
+  const [, g] = canvas(W, Hh);
+  g.drawImage(paintPhoto("dusk", 960, 720), 0, 0, W, Hh);
+  const img = g.getImageData(0, 0, W, Hh).data;
   const a = new Float32Array(W * Hh);
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-    const u = x / W, v = y / Hh;
-    let g = 0.92 - v * 0.45; // 空
-    const sun = Math.hypot(u - 0.72, (v - 0.26) * 1.33);
-    if (sun < 0.13) g = 0.98;
-    const ridge = 0.52 - 0.2 * Math.exp(-((u - 0.3) ** 2) / 0.02) - 0.13 * Math.exp(-((u - 0.78) ** 2) / 0.03);
-    if (v > ridge && v < 0.74) g = 0.42 - (v - ridge) * 0.35; // 山
-    if (v >= 0.74) g = 0.62 + Math.sin(u * 60 + v * 24) * 0.06 - (v - 0.74) * 0.5; // 湖
-    if (Math.hypot(u - 0.72, (v - 0.82) * 2.4) < 0.1) g = 0.9; // 太陽の映り
-    a[y * W + x] = Math.min(1, Math.max(0, g));
+  for (let i = 0; i < W * Hh; i++) {
+    const lum = (0.2126 * img[i * 4]! + 0.7152 * img[i * 4 + 1]! + 0.0722 * img[i * 4 + 2]!) / 255;
+    // S字で中間調を広げ、暗部と明部を潰しすぎない
+    const curved = lum * lum * (3 - 2 * lum);
+    a[i] = Math.min(0.97, Math.max(0.03, 0.08 + curved * 0.86));
   }
   return a;
 }
@@ -70,15 +72,41 @@ const demo: Demo = {
     const threshold = new Uint8Array(W * Hh);
     let blackT = 0;
     for (let i = 0; i < W * Hh; i++) { threshold[i] = gray[i]! > 0.5 ? 1 : 0; if (!threshold[i]) blackT++; }
-    const texOn = toTex(dithered), texOff = toTex(threshold);
+    const texOn = S.track(toTex(dithered)), texOff = S.track(toTex(threshold));
     texOn.magFilter = texOff.magFilter = THREE.NearestFilter;
-    // 額縁と壁、スポットライトの台
-    S.scene.add(box(9, 5.2, 0.16, "#6e6257", 0, 2.6, -1.5));
+    // 額縁と壁(漆喰の粒と腰壁)、絵画灯、ベンチ
+    const [wallCv, wg] = canvas(1024, 512);
+    const wrnd = seeded(6102);
+    const wallGrad = wg.createLinearGradient(0, 0, 0, 512);
+    wallGrad.addColorStop(0, "#8a7a68");
+    wallGrad.addColorStop(0.78, "#776855");
+    wallGrad.addColorStop(1, "#5d5042");
+    wg.fillStyle = wallGrad;
+    wg.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 14000; i++) {
+      wg.fillStyle = wrnd() < 0.5 ? "rgba(255,246,230,0.06)" : "rgba(30,22,16,0.08)";
+      wg.fillRect(wrnd() * 1024, wrnd() * 512, 2, 2);
+    }
+    wg.fillStyle = "rgba(46,36,26,0.85)";
+    wg.fillRect(0, 512 - 58, 1024, 6);
+    wg.fillStyle = "rgba(255,246,230,0.13)";
+    wg.fillRect(0, 512 - 52, 1024, 52);
+    const wallTex = S.track(pictureTexture(wallCv));
+    const wallMesh = mesh(new THREE.PlaneGeometry(9, 5.2),
+      S.track(new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 })), 0, 2.6, -1.5);
+    wallMesh.castShadow = false;
+    S.scene.add(wallMesh);
     const frame = box(4.5, 3.45, 0.12, "#2e2a24", 0, 2.15, -1.38, 0.5);
-    const artMat = new THREE.MeshBasicMaterial({ map: texOn }); // 印刷物そのものの白黒を見せる
+    const matBoard = box(4.3, 3.26, 0.03, "#e9e2d2", 0, 2.15, -1.325, 0.9);
+    const artMat = S.track(new THREE.MeshBasicMaterial({ map: texOn })); // 印刷物そのものの白黒を見せる
     const art = mesh(new THREE.PlaneGeometry(4.14, 3.1), artMat, 0, 2.15, -1.31);
     art.castShadow = false;
-    S.scene.add(frame, art, box(3.4, 0.1, 0.7, "#4c4238", 0, 0.32, -0.7));
+    // 絵画灯と作品プレート
+    const lampBar = mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 14), S.mat.metal("#c9a24a"), 0, 4.02, -1.12);
+    lampBar.rotation.z = Math.PI / 2;
+    const plateMesh = box(0.62, 0.2, 0.03, "#d9d2c2", 2.62, 1.55, -1.44, 0.6);
+    S.scene.add(frame, matBoard, art, lampBar, plateMesh, box(3.4, 0.1, 0.7, "#4c4238", 0, 0.32, -0.7));
+    for (const bx of [-1.45, 1.45]) S.scene.add(box(0.12, 0.32, 0.6, "#3a332a", bx, 0.16, -0.7));
     const fig = S.props.figure("graphite"); fig.position.set(2.35, 0, 0.9); fig.rotation.y = 0.35;
     S.scene.add(fig);
     S.camera.fov = 34; S.camera.position.set(0.5, 2.2, 6.9); S.target.set(0, 1.95, -0.8);

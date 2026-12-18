@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["film", "game"],
   impressions: ["immersive", "calm"],
   compare: { off: "揺れない景色", on: "地平線がゆらゆら揺れる" },
-  values: ["loop 6s", "ゆらぎの強さ strength 0.03", "上昇 3 cycles/loop", "効くのは地平線の上下", "空は青のグラデーション・路面は暗灰色"],
+  values: ["loop 6s", "ゆらぎの強さ strength 0.03", "上昇 3 cycles/loop", "効くのは地平線の上下", "真夏の街並みと逃げ水"],
   related: ["smoke-rise", "waterfall-sheet", "dissolve"]
 };
 export default meta;

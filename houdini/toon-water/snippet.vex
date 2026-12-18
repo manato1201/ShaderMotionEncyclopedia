@@ -1,0 +1,12 @@
+// トゥーン水(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに色の段階を effect に、水の色を Cd に出す。
+float amount = chf("amount");
+float steps = max(chf("steps"), 2.0);
+vector uv = set(clamp((@P.x + 2.0) / 4.0, 0.0, 1.0), clamp((@P.z + 2.0) / 4.0, 0.0, 1.0), 0.0);
+float depth = clamp(0.25 + uv.y * 0.75 - abs(uv.x - 0.5) * 0.35, 0.0, 1.0);
+float wave = sin(@P.x * 3.1 + @Time * 1.6) * 0.4 + sin(@P.z * 4.3 - @Time * 1.2) * 0.35;
+float q = floor(clamp(depth + wave * 0.16, 0.0, 0.999) * steps) / (steps - 1.0);
+f@effect = q;
+vector shallow = set(0.45, 0.85, 0.85);
+vector deep = set(0.03, 0.32, 0.62);
+v@Cd = lerp(shallow, deep, clamp(q, 0.0, 1.0) * clamp(amount, 0.0, 1.0));

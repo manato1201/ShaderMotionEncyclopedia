@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["film", "ui"],
   impressions: ["dreamy", "tense"],
   compare: { off: "元の色", on: "0.50 より明るい成分を折り返す" },
-  values: ["threshold 0.50", "amount 1.0", "回転台 8s / 1 周", "絵 320 × 200"],
+  values: ["threshold 0.50", "amount 1.0", "回転台 8s / 1 周", "絵 512 × 320"],
   related: ["invert-negative", "duotone-map"]
 };
 export default meta;

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { createSubject } from "../../kit/subject";
 import { attachFeed, createFeedTarget, createGaussianBlurMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
@@ -16,7 +17,7 @@ const demo: Demo = {
   setup(S) {
     S.studio({ keyAzimuth: -30, keyElevation: 44, focus: new THREE.Vector3(-1, 0.9, -0.6) });
 
-    // 撮られる側: 回転台の上のマネキン・柱・細い縞の板・光る球
+    // 撮られる側: 回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく・皿・布)
     const subject = new THREE.Group();
     subject.position.set(-2.1, 0, -0.9);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.04, 0.08, 96), S.mat.matte("graphite"));
@@ -24,28 +25,7 @@ const demo: Demo = {
     table.receiveShadow = true;
     const turn = new THREE.Group();
     turn.position.y = 0.08;
-    const fig = S.props.figure();
-    fig.position.set(-0.25, 0, 0.15);
-    const c1 = S.props.column(1.7, 0.14);
-    c1.position.set(0.55, 0, -0.4);
-    const c2 = S.props.column(1.15, 0.12);
-    c2.position.set(0.15, 0, -0.62);
-    turn.add(fig, c1, c2);
-    // 細い縞の板(細部の見え方を確かめる)
-    const board = new THREE.Group();
-    board.position.set(-0.72, 0, -0.45);
-    board.rotation.y = 0.35;
-    for (let i = 0; i < 12; i++) {
-      const stripe = S.props.block(0.055, 1.25, 0.04, S.mat.ceramic(i % 2 === 0 ? "bone" : "ink"));
-      stripe.position.x = (i - 5.5) * 0.06;
-      board.add(stripe);
-    }
-    turn.add(board);
-    const ballA = new THREE.Mesh(new THREE.SphereGeometry(0.17, 40, 28), S.mat.glow("violet", 2.4));
-    ballA.position.set(0.62, 0.35, 0.42);
-    const ballB = new THREE.Mesh(new THREE.SphereGeometry(0.13, 40, 28), S.mat.ceramic("bone"));
-    ballB.position.set(-0.68, 0.22, 0.48);
-    turn.add(ballA, ballB);
+    turn.add(createSubject(S.mat, S.track));
     subject.add(table, turn);
     S.scene.add(subject, S.props.mark(1.25, "violet").translateX(-2.1).translateZ(-0.9));
 
@@ -108,6 +88,7 @@ const demo: Demo = {
         };
       },
       select: [panel],
+      lab: { bloom: 0.35 }, // 板の明部と炎でにじみが広がりすぎないよう弱める
       uniforms: [
         { key: "uStepPx", label: "読む間隔", min: 0.5, max: 4, step: 0.1, value: 2.0, unit: "px", digits: 1, apply: (v) => (u.uStepPx!.value = v) },
         { key: "uAmount", label: "ぼかしの混ぜ具合", min: 0, max: 1, step: 0.05, value: 1, digits: 2, apply: (v) => (u.uAmount!.value = v) },

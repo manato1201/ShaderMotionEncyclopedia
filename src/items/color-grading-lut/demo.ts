@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { createSubject } from "../../kit/subject";
 import { attachFeed, createFeedTarget, createLutTexture, createColorGradingLutMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
@@ -16,7 +17,7 @@ const demo: Demo = {
   setup(S) {
     S.studio({ keyAzimuth: -30, keyElevation: 44, focus: new THREE.Vector3(-1, 0.9, -0.6) });
 
-    // 撮られる側: 回転台の上のマネキンと、色とりどりの球
+    // 撮られる側: 回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく・皿・布)
     const subject = new THREE.Group();
     subject.position.set(-2.1, 0, -0.9);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.04, 0.08, 96), S.mat.matte("graphite"));
@@ -24,21 +25,7 @@ const demo: Demo = {
     table.receiveShadow = true;
     const turn = new THREE.Group();
     turn.position.y = 0.08;
-    const fig = S.props.figure();
-    turn.add(fig);
-    const hues = ["#d94f3d", "#e8a13a", "#e5d24a", "#4fae62", "#3a7bd5", "#7a5fd0"];
-    hues.forEach((hex, i) => {
-      const a = (i / hues.length) * TAU;
-      const stand = S.props.block(0.16, 0.34, 0.16, S.mat.matte("graphite"));
-      stand.position.set(Math.cos(a) * 0.68, 0, Math.sin(a) * 0.68);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 40, 28), S.mat.ceramic(hex));
-      ball.position.set(Math.cos(a) * 0.68, 0.52, Math.sin(a) * 0.68);
-      ball.castShadow = true;
-      turn.add(stand, ball);
-    });
-    const c1 = S.props.column(1.5, 0.13);
-    c1.position.set(-0.62, 0, -0.55);
-    turn.add(c1);
+    turn.add(createSubject(S.mat, S.track));
     subject.add(table, turn);
     S.scene.add(subject, S.props.mark(1.25, "amber").translateX(-2.1).translateZ(-0.9));
 
@@ -63,7 +50,7 @@ const demo: Demo = {
     S.scene.add(rig, pole);
 
     // 枠に吊った板(ここに効果を掛けた絵が映る)
-    const target = S.track(createFeedTarget(320, 200));
+    const target = S.track(createFeedTarget(512, 320));
     const lut = S.track(createLutTexture());
     const mat = S.track(createColorGradingLutMaterial(target, lut));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
@@ -97,11 +84,12 @@ const demo: Demo = {
           tag: on ? "表を引いて色調を替える" : "元の色",
           lines: [
             on ? `amount ${fmt.num(u.uAmount!.value, 2)} · exposure ${fmt.num(u.uExposure!.value, 2)}` : "表を引かない",
-            "LUT 16×16×16 · 絵 320 × 200",
+            "LUT 16×16×16 · 絵 512 × 320",
           ],
         };
       },
       select: [panel],
+      lab: { bloom: 0.35 }, // 板の明部と炎でにじみが広がりすぎないよう弱める
       uniforms: [
         { key: "uAmount", label: "LUT の効き", min: 0, max: 1, step: 0.05, value: 1, digits: 2, apply: (v) => (u.uAmount!.value = v) },
         { key: "uExposure", label: "露出", min: 0.5, max: 2, step: 0.05, value: 1, digits: 2, apply: (v) => (u.uExposure!.value = v) },

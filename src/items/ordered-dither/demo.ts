@@ -1,8 +1,9 @@
-/* 網点・ディザ。回転台の上のマネキンと柱を三脚のカメラで撮り、その絵に Bayer のディザを掛けて門形の枠に吊った板へ映す。
+/* 網点・ディザ。回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく)を三脚のカメラで撮り、その絵に Bayer のディザを掛けて門形の枠に吊った板へ映す。
    比較の off は「なめらかな階調(白黒の濃淡)」、on は「4×4 の Bayer で白と黒の 2 値」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { createSubject } from "../../kit/subject";
 import { attachFeed, createDitherMaterial, createFeedTarget } from "./three";
 import type { Demo } from "../../demos/types";
 
@@ -16,7 +17,7 @@ const demo: Demo = {
   setup(S) {
     S.studio({ keyAzimuth: -30, keyElevation: 42, focus: new THREE.Vector3(-0.8, 1, -0.4) });
 
-    // 撮られる側: 回転台の上のマネキンと 2 本の柱
+    // 撮られる側: 回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく・皿・布)
     const subject = new THREE.Group();
     subject.position.set(-2.1, 0, -0.9);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.04, 0.08, 96), S.mat.matte("graphite"));
@@ -24,12 +25,7 @@ const demo: Demo = {
     table.receiveShadow = true;
     const turn = new THREE.Group();
     turn.position.y = 0.08;
-    const fig = S.props.figure();
-    const c1 = S.props.column(1.7, 0.14);
-    c1.position.set(-0.55, 0, -0.45);
-    const c2 = S.props.column(1.2, 0.12);
-    c2.position.set(0.55, 0, -0.35);
-    turn.add(fig, c1, c2);
+    turn.add(createSubject(S.mat, S.track));
     subject.add(table, turn);
     S.scene.add(subject, S.props.mark(1.25, "coral").translateX(-2.1).translateZ(-0.9));
 
@@ -93,7 +89,7 @@ const demo: Demo = {
       },
       select: [panel],
       // 細かい白黒の点に色収差が掛かると縁が紫ににじむので、この項目だけ初期値を 0 にする
-      lab: { ca: 0 },
+      lab: { ca: 0, bloom: 0.35 },
       uniforms: [
         { key: "uCell", label: "升目の大きさ", min: 1, max: 6, step: 1, value: 2, unit: "px", digits: 0, apply: (v) => (u.uCell!.value = v) },
         { key: "uLevels", label: "階調の数", min: 2, max: 6, step: 1, value: 2, digits: 0, apply: (v) => (u.uLevels!.value = v) },

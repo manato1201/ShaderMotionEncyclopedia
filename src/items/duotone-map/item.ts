@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["ui", "film", "product"],
   impressions: ["bold", "calm"],
   compare: { off: "元の色", on: "影の紺と明部の淡黄の2色" },
-  values: ["shadow #1d2a4a", "highlight #f2d492", "gamma 1.0", "絵 320 × 200"],
+  values: ["shadow #1d2a4a", "highlight #f2d492", "gamma 1.0", "絵 512 × 320"],
   related: ["sepia-tone", "color-grading-lut", "saturation-control", "ordered-dither"]
 };
 export default meta;

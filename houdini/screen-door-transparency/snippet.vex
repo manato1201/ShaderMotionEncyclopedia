@@ -1,0 +1,15 @@
+// ディザ半透明(スクリーンドア)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとにベイヤーしきい値を引き、不透明度で残るかどうかを effect に出す。
+float amount = chf("amount");
+float opacity = chf("opacity");
+int ix = int(floor((@P.x + 2.0) / 4.0 * 80.0)) % 4;
+int iz = int(floor((@P.z + 2.0) / 4.0 * 80.0)) % 4;
+int idx = ix + iz * 4;
+float mv = 0.0;
+if (idx == 0) mv = 0.0; else if (idx == 1) mv = 8.0; else if (idx == 2) mv = 2.0; else if (idx == 3) mv = 10.0;
+else if (idx == 4) mv = 12.0; else if (idx == 5) mv = 4.0; else if (idx == 6) mv = 14.0; else if (idx == 7) mv = 6.0;
+else if (idx == 8) mv = 3.0; else if (idx == 9) mv = 11.0; else if (idx == 10) mv = 1.0; else if (idx == 11) mv = 9.0;
+else if (idx == 12) mv = 15.0; else if (idx == 13) mv = 7.0; else if (idx == 14) mv = 13.0; else mv = 5.0;
+float threshold = (mv + 0.5) / 16.0;
+f@effect = opacity * amount >= threshold ? 1.0 : 0.0;
+v@Cd = lerp(set(0.08, 0.08, 0.1), set(0.85, 0.45, 0.3), f@effect);

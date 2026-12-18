@@ -1,0 +1,10 @@
+// 角丸UI(SDF)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに角丸長方形の符号付き距離を effect に出す(内側は負)。
+float amount = chf("amount");
+float radius = max(chf("radius"), 0.001);
+vector p = set(@P.x * 0.72, @P.z * 0.5, 0.0);
+vector q = set(abs(p.x) - 1.4 + radius, abs(p.y) - 0.96 + radius, 0.0);
+float d = length(set(max(q.x, 0.0), max(q.y, 0.0), 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+f@effect = d;
+float mask = 1.0 - smooth(-0.01, 0.01, d);
+v@Cd = lerp(set(0.08, 0.08, 0.12), set(0.45, 0.75, 0.95), mask * clamp(amount, 0.0, 1.0));

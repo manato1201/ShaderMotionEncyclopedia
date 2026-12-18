@@ -1,0 +1,57 @@
+// 植生の距離フェード(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを地面とみなし(y が奥行き)、カメラからの距離で fade と色 Cd を書く。
+// パラメータ time・loop・effect_on・fade_dist・fade_band は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float fade_dist = chf("fade_dist");
+float fade_band = chf("fade_band");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+vector cam = set(0.0, 2.4, 3.5);
+vector wp = set(px, 0.0, py - 2.5);
+float dist = length(cam - wp);
+float fade = 1.0 - smooth(fade_dist - fade_band * 0.5, fade_dist + fade_band * 0.5, dist);
+float hard = (dist <= fade_dist) ? 1.0 : 0.0;
+float f = lerp(hard, fade, effect_on);
+vector albedo = lerp(set(0.03, 0.09, 0.025), set(0.14, 0.30, 0.06), f);
+v@Cd = albedo;
+f@fade = f * effect_on;

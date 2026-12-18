@@ -1,0 +1,67 @@
+// 草原の草マスク(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを草原とみなし、湿り気・斜面・道の積で草マスク grass と地面色 Cd を書く。
+// パラメータ time・loop・effect_on・mask_thr・wind は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float mask_thr = chf("mask_thr");
+float wind = chf("wind");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float e = 0.12;
+float gx = (fbm2((px + e) * 0.34 + 7.0, py * 0.34 + 3.0) - fbm2((px - e) * 0.34 + 7.0, py * 0.34 + 3.0)) * 1.35 / (2.0 * e);
+float gy = (fbm2(px * 0.34 + 7.0, (py + e) * 0.34 + 3.0) - fbm2(px * 0.34 + 7.0, (py - e) * 0.34 + 3.0)) * 1.35 / (2.0 * e);
+float slope = 1.0 - 1.0 / sqrt(1.0 + gx * gx + gy * gy);
+float moist = fbm2(px * 0.40 + 19.0, py * 0.40 + 19.0);
+float pd = abs(py - (px * 0.42 - 0.4));
+float path_free = clamp((pd - 0.42) / 0.35, 0.0, 1.0);
+float flat_ok = 1.0 - clamp((slope - 0.18) / 0.25, 0.0, 1.0);
+float mask = moist * 1.25 * path_free * flat_ok;
+float density = smooth(mask_thr - 0.22, mask_thr + 0.18, mask);
+float gust = 0.5 + 0.5 * sin((px * 0.94 - py * 0.34) * 1.9 - phase * 2.0);
+vector dry = set(0.16, 0.17, 0.05);
+vector lush = set(0.035, 0.12, 0.03);
+vector albedo = lerp(dry, lush, smooth(0.40, 0.70, moist));
+albedo *= 1.0 + 0.06 * gust * wind;
+float path = (1.0 - smooth(0.42, 0.62, pd)) * effect_on;
+albedo = lerp(albedo, set(0.27, 0.20, 0.12), path);
+v@Cd = albedo;
+f@grass = lerp(0.55, density, effect_on) * effect_on;

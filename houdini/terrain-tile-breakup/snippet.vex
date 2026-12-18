@@ -1,0 +1,85 @@
+// 地形タイルの繰り返し崩し(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを草原とみなし、タイル模様の素の配置と崩した配置を評価して Cd に書く。
+// effect_on = 0 では素のタイリングになる。
+// パラメータ time・loop・effect_on・breakup・tile_size は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float breakup = chf("breakup");
+float tile_size = chf("tile_size");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+// タイル模様(斑点の位置が固定)を評価する。回転は 90 度刻み
+float cellx = floor(px / tile_size);
+float celly = floor(py / tile_size);
+float fx = frac(px / tile_size);
+float fy = frac(py / tile_size);
+float rnd = hash21(cellx, celly);
+float turn = floor(rnd * 4.0);
+float rx = fx - 0.5;
+float ry = fy - 0.5;
+if (turn == 1.0) { float tmp = rx; rx = -ry; ry = tmp; }
+else if (turn == 2.0) { rx = -rx; ry = -ry; }
+else if (turn == 3.0) { float tmp = rx; rx = ry; ry = -tmp; }
+float ox = (hash21(cellx + 7.0, celly + 7.0) - 0.5) * 0.7;
+float oy = (hash21(cellx + 13.0, celly + 13.0) - 0.5) * 0.7;
+float bx = frac(rx + 0.5 + ox);
+float by = frac(ry + 0.5 + oy);
+// 素の模様と崩した模様(クローバーの斑点+土の斑点)
+float clover_p = (1.0 - smooth(0.13, 0.20, length(set(fx - 0.30, fy - 0.70, 0.0))));
+float soil_p = (1.0 - smooth(0.10, 0.17, length(set(fx - 0.76, fy - 0.24, 0.0))));
+vector plain = lerp(set(0.026, 0.10, 0.024), set(0.07, 0.175, 0.036), fbm2(fx * 5.0, fy * 5.0));
+plain = lerp(plain, set(0.16, 0.32, 0.08), clover_p * 0.85);
+plain = lerp(plain, set(0.20, 0.13, 0.07), soil_p * 0.9);
+float clover_b = (1.0 - smooth(0.13, 0.20, length(set(bx - 0.30, by - 0.70, 0.0))));
+float soil_b = (1.0 - smooth(0.10, 0.17, length(set(bx - 0.76, by - 0.24, 0.0))));
+vector broken_col = lerp(set(0.026, 0.10, 0.024), set(0.07, 0.175, 0.036), fbm2(bx * 5.0, by * 5.0));
+broken_col = lerp(broken_col, set(0.16, 0.32, 0.08), clover_b * 0.85);
+broken_col = lerp(broken_col, set(0.20, 0.13, 0.07), soil_b * 0.9);
+float macro = fbm2(px * 0.32 + 17.0, py * 0.32 + 17.0);
+broken_col *= 0.72 + 0.55 * macro;
+float driftx = cos(phase) * 1.1;
+float drifty = sin(phase) * 1.1;
+float cloud_shadow = smooth(0.52, 0.78, fbm2(px * 0.20 + driftx + 31.0, py * 0.20 + drifty + 31.0));
+vector albedo = lerp(plain, broken_col, breakup * effect_on);
+albedo *= 1.0 - 0.30 * cloud_shadow * effect_on;
+v@Cd = albedo;
+f@broken = breakup * effect_on;

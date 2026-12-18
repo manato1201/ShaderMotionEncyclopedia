@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { createSubject } from "../../kit/subject";
 import { attachFeed, createFeedTarget, createSolarizeEffectMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
@@ -16,7 +17,7 @@ const demo: Demo = {
   setup(S) {
     S.studio({ keyAzimuth: -30, keyElevation: 44, focus: new THREE.Vector3(-1, 0.9, -0.6) });
 
-    // 撮られる側: 回転台の上の、明るさの階段と色の球
+    // 撮られる側: 回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく・皿・布)
     const subject = new THREE.Group();
     subject.position.set(-2.1, 0, -0.9);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.04, 0.08, 96), S.mat.matte("graphite"));
@@ -24,23 +25,7 @@ const demo: Demo = {
     table.receiveShadow = true;
     const turn = new THREE.Group();
     turn.position.y = 0.08;
-    const grays = ["#23262b", "#3c4048", "#5a5f68", "#7d828c", "#a6abb3", "#cfd2d6", "#f0eee8"];
-    grays.forEach((hex, i) => {
-      const stepBlock = S.props.block(0.2, 0.22 + i * 0.19, 0.42, S.mat.ceramic(hex));
-      stepBlock.position.set((i - 3) * 0.22, 0, -0.28);
-      turn.add(stepBlock);
-    });
-    const hues = ["#d94f3d", "#4fae62", "#3a7bd5"];
-    hues.forEach((hex, i) => {
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 40, 28), S.mat.ceramic(hex));
-      ball.position.set((i - 1) * 0.52, 0.3, 0.42);
-      ball.castShadow = true;
-      turn.add(ball);
-    });
-    const fig = S.props.figure();
-    fig.position.set(0.72, 0, 0.28);
-    fig.scale.setScalar(0.72);
-    turn.add(fig);
+    turn.add(createSubject(S.mat, S.track));
     subject.add(table, turn);
     S.scene.add(subject, S.props.mark(1.25, "amber").translateX(-2.1).translateZ(-0.9));
 
@@ -65,7 +50,7 @@ const demo: Demo = {
     S.scene.add(rig, pole);
 
     // 枠に吊った板(ここに効果を掛けた絵が映る)
-    const target = S.track(createFeedTarget(320, 200));
+    const target = S.track(createFeedTarget(512, 320));
     const mat = S.track(createSolarizeEffectMaterial(target));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
     const gantry = S.props.gantry(PANEL_W + 0.5, 2.55, "amber");
@@ -98,11 +83,12 @@ const demo: Demo = {
           tag: on ? "明るい成分だけ折り返す" : "元の色",
           lines: [
             on ? `threshold ${fmt.num(u.uThreshold!.value, 2)} · amount ${fmt.num(u.uAmount!.value, 2)}` : "元のまま",
-            "回転台 8s / 1 周 · 絵 320 × 200",
+            "回転台 8s / 1 周 · 絵 512 × 320",
           ],
         };
       },
       select: [panel],
+      lab: { bloom: 0.35 }, // 板の明部と炎でにじみが広がりすぎないよう弱める
       uniforms: [
         { key: "uThreshold", label: "折り返すしきい値", min: 0.2, max: 0.8, step: 0.01, value: 0.5, digits: 2, apply: (v) => (u.uThreshold!.value = v) },
         { key: "uAmount", label: "折り返しの混ぜ具合", min: 0, max: 1, step: 0.05, value: 1, digits: 2, apply: (v) => (u.uAmount!.value = v) },

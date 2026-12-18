@@ -1,0 +1,55 @@
+// 葉のはためき(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを樹冠とみなし、位相をずらしたはためき量 flutter_amt と色 Cd を書く。
+// パラメータ time・loop・effect_on・flutter・freq は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise2(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm2(float xIn; float yIn)
+{
+    float x = xIn;
+    float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise2(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float flutter = chf("flutter");
+float freq = chf("freq");
+float px = @P.x;
+float py = @P.y;
+float phase = time / loop * TAU;
+float rnd = hash21(floor(px * 3.0), floor(py * 3.0));
+float flap = sin(phase * freq + rnd * TAU + px * 1.4) * 0.55 * flutter * effect_on;
+float sway = sin(phase + py * 0.8) * 0.045 * effect_on;
+vector albedo = lerp(set(0.035, 0.13, 0.035), set(0.11, 0.28, 0.06), clamp(py / 7.0 + 0.5, 0.0, 1.0));
+albedo *= 0.88 + 0.24 * (0.5 + 0.5 * sin(phase * freq + rnd * TAU + 1.2)) * effect_on;
+v@Cd = albedo;
+f@flutter_amt = (abs(flap) + abs(sway) * 4.0) * effect_on;

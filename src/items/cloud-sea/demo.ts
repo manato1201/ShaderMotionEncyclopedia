@@ -1,52 +1,43 @@
-/* 雲海。比較の off は「晴れて谷底まで見える」、on は「雲が谷を埋め、峰だけが島になる」。 */
+/* 雲海。谷を埋めた体積雲の層がゆっくり流れ、峰だけが島になる(on)。
+   off は晴れて谷底まで見える。 */
 import * as THREE from "three";
+import { cloudStepsLabel } from "../../kit/clouds";
 import { fmt } from "../../kit/hud";
-import { LOOP, createCloudSeaMaterial } from "./three";
 import type { Demo } from "../../demos/types";
+import { FLOW_DISTANCE, LOOP, createCloudSea } from "./three";
 
 const demo: Demo = {
   id: "cloud-sea",
   still: 3.0,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 48, focus: new THREE.Vector3(0, 1.2, 0) });
-
-    const mat = studio.bind(S.track(createCloudSeaMaterial()));
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.05), mat);
-    plate.position.set(0, 2.0, -2.4);
-    S.scene.add(plate);
-    // 手前の岩場と見上げる人影
-    const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), S.mat.matte("ink"));
-    rock.scale.set(2.6, 0.42, 0.9);
-    rock.position.set(-1.9, -0.22, -1.2);
-    rock.receiveShadow = true;
-    S.scene.add(rock);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.85);
-    figure.position.set(-1.55, 0.12, -1.15);
-    figure.rotation.y = Math.PI;
-    S.scene.add(figure);
-
-    S.camera.fov = 34;
-    S.camera.position.set(0.3, 2.0, 3.4);
-    S.target.set(0, 1.85, -1.2);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "none", env: 0, focus: new THREE.Vector3(0, 2.2, -10) });
+    const subject = createCloudSea();
+    for (const m of subject.materials) S.track(m);
+    S.scene.add(subject.group);
+    S.camera.fov = 36;
+    S.camera.position.set(0, 4.4, 7.5);
+    S.target.set(0, 2.6, -12);
+    const u = subject.uniforms;
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
           tag: on ? "雲が谷を埋め、峰だけが島になる" : "晴れて谷底まで見える",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            on ? `雲の厚さ ${fmt.num(u.uAmount!.value)} · 流れ 12s/周期` : "雲なし · 谷底まで見える",
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · ${cloudStepsLabel}`,
+            on
+              ? `雲の濃さ ${fmt.num(u.uSeaAmount!.value as number)} · ${LOOP}s で ${FLOW_DISTANCE} 単位流れて周期で閉じる`
+              : "雲なし · 谷底まで見える",
           ],
         };
       },
       uniforms: [
-        { key: "uAmount", label: "雲の厚さ", min: 0, max: 2, step: 0.05, value: 1.0, digits: 2, apply: (v) => (u.uAmount!.value = v) },
+        {
+          key: "uSeaAmount", label: "雲海の濃さ", min: 0.2, max: 1.8, step: 0.05,
+          value: 1, digits: 2, apply: (v) => (u.uSeaAmount!.value = v),
+        },
       ],
     };
   },

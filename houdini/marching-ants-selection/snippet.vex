@@ -1,0 +1,15 @@
+// 選択範囲の破線(マーチングアンツ)(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに枠までの距離と破線の明暗を effect に出す。
+float amount = chf("amount");
+float phase0 = chf("phase");
+vector p = set(@P.x * 0.8, @P.z * 0.5, 0.0);
+vector hs = set(0.96, 0.54, 0.0);
+vector q = set(abs(p.x) - hs.x, abs(p.y) - hs.y, 0.0);
+float d = length(set(max(q.x, 0.0), max(q.y, 0.0), 0.0)) + min(max(q.x, q.y), 0.0);
+float along = abs(p.x) / hs.x > abs(p.y) / hs.y
+    ? (p.y > 0.0 ? p.x : -p.x) + hs.x
+    : (p.x > 0.0 ? -p.y : p.y) + hs.y + hs.x * 2.0;
+float dash = frac(along * 9.0 - phase0 * 4.0) >= 0.5 ? 1.0 : 0.0;
+float band = 1.0 - smooth(0.02, 0.04, abs(d));
+f@effect = band > 0.01 ? 0.05 + dash * 0.95 : 0.0;
+v@Cd = lerp(v@Cd * (d > 0.0 ? 0.62 : 1.0), set(dash, dash, dash), band * clamp(amount, 0.0, 1.0));

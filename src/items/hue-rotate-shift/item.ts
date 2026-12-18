@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["ui", "game", "product"],
   impressions: ["bold", "brisk"],
   compare: { off: "元の色相", on: "色相を −120° 回す" },
-  values: ["shift −120°", "amount 1.0", "回転台 8s / 1 周", "絵 320 × 200"],
+  values: ["shift −120°", "amount 1.0", "回転台 8s / 1 周", "絵 512 × 320"],
   related: ["saturation-control", "color-grading-lut", "duotone-map"]
 };
 export default meta;

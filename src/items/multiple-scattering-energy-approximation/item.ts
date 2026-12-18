@@ -8,11 +8,11 @@ const meta: ItemMeta = {
   order: 190,
   title: "雲の影側が真っ暗にならない多重散乱",
   aka: ["Multiple Scattering Approximation"],
-  summary: "雲のような媒質では光が何度も散って内部へ回り込むため、影側も柔らかく明るい。単一散乱だけでは影側が暗くなり過ぎるので、回り込みを近似して足す。",
+  summary: "雲のような媒質では光が何度も散って内部へ回り込むため、厚い部分も影側も柔らかく明るい。単一散乱だけでは影側が暗くなり過ぎるので、散乱次数のオクターブ近似で回り込みを足す。",
   loop: 4,
   uses: ["game", "film"],
   impressions: ["explanatory", "calm"],
   compare: { off: "単一散乱だけで影側が真っ暗", on: "回り込みで影側が柔らかく明るい" },
-  values: ["loop 4s", "夕日の雲", "影側の持ち上げ"],
+  values: ["loop 4s", "視線 56 歩 · 光 6 歩", "散乱 3 オクターブ"],
 };
 export default meta;

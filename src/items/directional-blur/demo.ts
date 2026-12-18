@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
+import { createSubject } from "../../kit/subject";
 import { attachFeed, createFeedTarget, createDirectionalBlurMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
@@ -14,7 +15,7 @@ const demo: Demo = {
   still: 1.0,
   setup(S) {
     S.studio({ keyAzimuth: -30, keyElevation: 46, focus: new THREE.Vector3(-0.6, 0.9, -0.4) });
-    // 撮られる側: 回転台の上の果物色の球・マネキン・柱
+    // 撮られる側: 回転台の上の静物(花瓶と花・果物の鉢・本・ろうそく・皿・布)
     const subject = new THREE.Group();
     subject.position.set(-2.35, 0, -0.8);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.99, 0.08, 64), S.mat.matte("graphite"));
@@ -22,24 +23,7 @@ const demo: Demo = {
     table.receiveShadow = true;
     const turn = new THREE.Group();
     turn.position.y = 0.08;
-    const fig = S.props.figure("#3f7fbf");
-    fig.position.set(-0.3, 0, -0.25);
-    fig.scale.setScalar(0.82);
-    turn.add(fig);
-    const fruitColors = ["#d63a2f", "#f08c1e", "#2fae72", "#7a4fd0", "#e8c832"];
-    fruitColors.forEach((c, i) => {
-      const a = (i / fruitColors.length) * TAU;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.17, 32, 22), S.mat.ceramic(c));
-      ball.position.set(Math.cos(a) * 0.55, 0.17, Math.sin(a) * 0.55);
-      ball.castShadow = true;
-      turn.add(ball);
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), S.mat.matte("#2e7d46"));
-      leaf.position.set(Math.cos(a) * 0.55, 0.4, Math.sin(a) * 0.55);
-      turn.add(leaf);
-    });
-    const column = S.props.column(1.5, 0.12);
-    column.position.set(0.62, 0, -0.45);
-    turn.add(column);
+    turn.add(createSubject(S.mat, S.track, 0.7)); // この件だけ撮影カメラが近いので小さく置く
     subject.add(table, turn);
     S.scene.add(subject);
     // 撮影用カメラと、その位置のカメラの小道具
@@ -91,6 +75,7 @@ const demo: Demo = {
         };
       },
       select: [panel],
+      lab: { bloom: 0.35 }, // 板の明部と炎でにじみが広がりすぎないよう弱める
       uniforms: [
         { key: "uLengthPx", label: "筋の長さ", min: 0, max: 48, step: 2, value: 42, unit: "px", digits: 0, apply: (v) => (u.uLengthPx!.value = v) },
         { key: "uAngle", label: "方向", min: -1.57, max: 1.57, step: 0.05, value: 0, unit: "rad", digits: 2, apply: (v) => (u.uAngle!.value = v) },

@@ -13,6 +13,6 @@ const meta: ItemMeta = {
   uses: ["game", "film"],
   impressions: ["explanatory", "bold"],
   compare: { off: "青灰色の雲・暈なし", on: "白い雲と太陽の暈" },
-  values: ["loop 5s", "雲 5 塊"],
+  values: ["loop 5s", "視線 56 歩 · 光 6 歩", "g 0.82"],
 };
 export default meta;

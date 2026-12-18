@@ -1,6 +1,7 @@
-/* ブルーム(明るい所のにじみ)。小さな舞台を描画先へ描き、その絵に GLSL を掛けた板を置く。
+/* ブルーム(明るい所のにじみ)。夜の街を描画先へ描き、その絵に GLSL を掛けた板を置く。
    比較の off は「なし」、on は「明るい所だけぼかして足す」。 */
 import * as THREE from "three";
+import { pictureStage } from "../../kit/flat-picture-redraw";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { createBloomThresholdMaterial } from "./three";
@@ -12,33 +13,10 @@ const demo: Demo = {
   setup(S) {
     S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1, 0) });
 
-    // 内側の舞台: 色のはっきりした形を、中心と四隅に置く
-    const inner = new THREE.Scene();
-    inner.background = new THREE.Color("#14181f");
-    const innerCam = new THREE.PerspectiveCamera(40, 1024 / 640, 0.1, 50);
-    innerCam.position.set(0, 0.4, 5.2);
-    innerCam.lookAt(0, 0, 0);
-    inner.add(new THREE.HemisphereLight(0xdfe8ff, 0x222222, 1.1));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
-    key.position.set(2, 3, 4);
-    inner.add(key);
-    const knot = new THREE.Mesh(
-      new THREE.TorusKnotGeometry(0.55, 0.18, 220, 32, 2, 3),
-      new THREE.MeshStandardMaterial({ color: "#e4dfd6", roughness: 0.35 }),
-    );
-    inner.add(knot);
-    const orbs: THREE.Mesh[] = [];
-    const orbCols = ["#ff6f61", "#ffb056", "#3fd8c7", "#9a8cff"];
-    const orbPos: [number, number][] = [[-1.9, 1.05], [1.9, 1.05], [-1.9, -1.05], [1.9, -1.05]];
-    orbPos.forEach(([x, y], i) => {
-      const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.34, 48, 32),
-        new THREE.MeshStandardMaterial({ color: orbCols[i], emissive: orbCols[i], emissiveIntensity: 1.6, roughness: 0.3 }),
-      );
-      orb.position.set(x, y, -0.4);
-      inner.add(orb);
-      orbs.push(orb);
-    });
+    // 内側の舞台: 夜の街の窓と看板の絵を描画先へ描く
+    const inner = pictureStage("night");
+    S.track(inner.tex);
+    const innerCam = inner.camera;
 
     const rt = S.track(new THREE.WebGLRenderTarget(1024, 640));
     const mat = S.track(createBloomThresholdMaterial(rt.texture));
@@ -54,20 +32,17 @@ const demo: Demo = {
     return {
       update(t, on) {
         const a = (t / 6) * TAU; // 6 秒で 1 周(頭と尻で一致)
-        knot.rotation.set(a, a, 0);
-        orbs.forEach((orb, i) => {
-          orb.position.y = orbPos[i]![1] + Math.sin(a + i * (TAU / 4)) * 0.08;
-        });
+        inner.pan(a, 0.8);
         u.uPhase!.value = a;
         u.uOn!.value = on ? 1 : 0;
         const prev = S.renderer.getRenderTarget();
         S.renderer.setRenderTarget(rt);
-        S.renderer.render(inner, innerCam);
+        S.renderer.render(inner.scene, innerCam);
         S.renderer.setRenderTarget(prev);
       },
       hud(t, on) {
         return {
-          tag: on ? "明るい所だけぼかして足す" : "なし",
+          tag: on ? "窓と看板の光がにじむ" : "なし(光は点のまま)",
           lines: [
             `phase ${fmt.num((t / 6) * TAU)} rad`,
             `しきい値 ${fmt.num(u.uThreshold!.value)} · 強さ ${fmt.num(u.uStrength!.value)}`,
@@ -76,17 +51,11 @@ const demo: Demo = {
       },
       select: [plate],
       dispose() {
-        inner.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.geometry.dispose();
-            (mesh.material as THREE.Material).dispose();
-          }
-        });
+        inner.dispose();
       },
       uniforms: [
         { key: "uThreshold", label: "しきい値", min: 0, max: 1, step: 0.01, value: 0.6, digits: 2, apply: (v) => (u.uThreshold!.value = v) },
-        { key: "uStrength", label: "にじみの強さ", min: 0, max: 2, step: 0.05, value: 0.9, digits: 2, apply: (v) => (u.uStrength!.value = v) },
+        { key: "uStrength", label: "にじみの強さ", min: 0, max: 2, step: 0.05, value: 1.15, digits: 2, apply: (v) => (u.uStrength!.value = v) },
       ],
     };
   },

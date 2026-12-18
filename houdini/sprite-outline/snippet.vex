@@ -1,0 +1,11 @@
+// スプライトアウトライン(Houdini / Attribute Wrangle・Run Over: Points)
+// 格子の点ごとに、形(円)の内側・縁の帯・外を effect に出す。
+float amount = chf("amount");
+float width = max(chf("width"), 0.001);
+float dist = length(set(@P.x, @P.z, 0.0));
+float inside = dist < 1.1 ? 1.0 : 0.0;
+float nearIn = dist < 1.1 + width * 4.0 ? 1.0 : 0.0;
+float outline = clamp(nearIn - inside, 0.0, 1.0);
+f@effect = outline > 0.5 ? 1.0 : inside * 0.5;
+v@Cd = lerp(set(0.08, 0.08, 0.12), set(1.0, 0.98, 0.94), outline * clamp(amount, 0.0, 1.0));
+v@Cd = lerp(v@Cd, set(0.85, 0.45, 0.3), inside);
