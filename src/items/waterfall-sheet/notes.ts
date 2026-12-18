@@ -35,7 +35,7 @@ const notes: ItemNotes = {
         "「スペアパラメータを作る」ボタンで phase・flow を出す(flow 1)",
         "f@value が筋の明るさ、Cd が水の色になる",
       ],
-      notes: "build.py はノードを組んで cook し、属性と値の範囲を assert で確かめる作りになっている。verify:hlsl と verify:houdini で確認した。",
+      notes: "build.py はノードを組んで cook し、属性と値の範囲を assert で確かめる作りになっている。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

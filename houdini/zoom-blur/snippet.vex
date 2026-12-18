@@ -1,0 +1,42 @@
+// ズームブラー(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッド(3.2 × 2.0)を画面とみなし、放射状の光の筋がある絵を手続き的に作って、
+// 中心へ向かう線分上の 24 点を平均する(GLSL 版と同じ読み方)。
+// effect_on = 0 では平均せず元の絵。中心ほどぼけず、端ほど伸びることを value で確かめられる。
+// パラメータ strength・effect_on は「スペアパラメータを作る」ボタンで出す。
+vector scene(float ux; float uy)
+{
+    // 放射状の筋と明るい点のある絵
+    float dx = ux - 0.5;
+    float dy = (uy - 0.5) * 0.625;
+    float r = sqrt(dx * dx + dy * dy);
+    float ang = atan2(dy, dx);
+    float rays = 0.5 + 0.5 * sin(ang * 24.0);
+    vector col = lerp(set(0.02, 0.03, 0.06), set(0.10, 0.35, 0.55), rays * smooth(0.05, 0.45, r));
+    col += set(1.0, 0.75, 0.35) * exp(-r * r * 60.0) * 1.6;      // 中心の光
+    float dots = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7853981;
+        float ddx = dx - cos(a) * 0.34;
+        float ddy = dy - sin(a) * 0.34;
+        dots += exp(-(ddx * ddx + ddy * ddy) * 220.0);
+    }
+    col += set(0.4, 0.95, 1.0) * dots;
+    return col;
+}
+float strength = chf("strength");
+float effect_on = chf("effect_on");
+float ux = @P.x / 3.2 + 0.5;
+float uy = @P.y / 2.0 + 0.5;
+vector col = scene(ux, uy);
+if (effect_on > 0.5) {
+    vector sum = set(0.0, 0.0, 0.0);
+    for (int i = 0; i < 24; i++) {
+        float f = float(i) / 23.0;
+        sum += scene(ux - (ux - 0.5) * strength * f, uy - (uy - 0.5) * strength * f);
+    }
+    col = sum / 24.0;
+}
+v@Cd = col;
+float dx = ux - 0.5;
+float dy = uy - 0.5;
+f@value = sqrt(dx * dx + dy * dy) * strength * effect_on;   // ぼけの長さ(端ほど大きい)

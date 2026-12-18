@@ -1,25 +1,56 @@
-// フォトニック結晶の構造色(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 構造色(角度で色が変わる蝶の羽)(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、薄膜干渉の位相2nd·cosθ/λから色を作り、羽ばたきで入射角が変わると色相が移る。offは色素の一定色。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+vector spectrum(float x) {
+  vector c = lerp(set(0.45, 0.20, 0.85), set(0.15, 0.45, 0.95), smooth(0.0, 0.35, x));
+  c = lerp(c, set(0.15, 0.85, 0.55), smooth(0.35, 0.65, x));
+  c = lerp(c, set(0.98, 0.80, 0.25), smooth(0.65, 1.0, x));
+  return c;
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.6, 1.0);
+  vector bg = lerp(set(0.10, 0.16, 0.14), set(0.24, 0.36, 0.28), uv.y);
+  float flap = sin(ph * TAU * 2.0);
+  float wingSpread = 0.72 + 0.28 * flap;
+  vector2 q = set(abs(p.x) / wingSpread, p.y);
+  float wing = length((q - set(0.34, 0.10)) * set(1.0, 1.45)) - 0.34;
+  float wing2 = length((q - set(0.30, -0.28)) * set(1.0, 1.35)) - 0.27;
+  float d = min(wing, wing2);
+  float thickness = lerp(220.0, 520.0, clamp(q.x * 1.4, 0.0, 1.0));
+  float cosTheta = clamp(0.55 + 0.45 * flap, 0.05, 1.0);
+  float phase = frac(2.0 * 1.6 * thickness * cosTheta / 550.0);
+  vector structural = spectrum(phase) * (0.75 + 0.25 * noise2(uv * 30.0));
+  vector pigment = set(0.30, 0.35, 0.85);
+  vector wingCol = lerp(pigment, structural, on);
+  vector col = lerp(bg, wingCol, (1.0 - smooth(-0.01, 0.01, d)));
+  float body = sdSeg(p, set(0.0, -0.42), set(0.0, 0.34)) - 0.045;
+  return lerp(col, set(0.12, 0.10, 0.12), (1.0 - smooth(-0.006, 0.006, body)));
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.655, 0.953, 0.816);
-vector colorB = set(0.220, 0.741, 0.973);
-vector colorC = set(0.118, 0.161, 0.231);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

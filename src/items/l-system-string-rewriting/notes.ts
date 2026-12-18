@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "書き換えの世代ごとに枝の数が増える様子を見る。記号と動作の対応を確認する。",
+  lookFor: "世代が進むごとに枝が 2〜3 本ずつ分かれて増え、末端に葉が付く様子を見る。off は枝のない一本の茎のまま。",
   caution: "世代を進めすぎると要素数が指数的に増えて描画が重くなる。",
   tips: ["分岐角と長さの比で樹形が決まる", "確率的規則で個体差が出せる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 10 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "ShaderMaterial に GLSL タブのソースをそのまま渡し、uTime と uOn(比較の on/off)を切り替える。デモ本体とは別の最小形で、描画確認は未実施。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "放射の計算を位相で進める。freq 11・cycles 1・amp 0.39 がデモとそろう。",
+      notes: "世代が進むごとに枝を増やす最小形。デモ側は再帰で枝を生成し、こちらは世代ごとの出現で同じ考え方を示す。 glslangValidator で頂点・フラグメント両段のコンパイルを確認した。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10、警告もエラー扱い)で VSMain/PSMain のコンパイルを確認した。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
-      notes: "グリッドの各点に放射の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

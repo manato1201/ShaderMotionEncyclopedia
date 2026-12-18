@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "camo-pattern",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 1140,
+  order: 30,
   title: "迷彩模様(ノイズを段に切る)",
   aka: ["Camouflage", "カモフラージュ"],
   summary: "なめらかなノイズをしきい値で何段かに切ると、輪郭のはっきりした斑点が重なる迷彩模様になる。段の切り方で、斑点の大きさと色の割合が決まる。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["bold", "calm"],
   compare: { off: "切らない濃淡", on: "4 段に切る" },
   values: ["4 段のしきい値", "ノイズ 3 オクターブ", "scale 2.1", "8s ループ"],
-  related: ["billow-noise", "fbm-terrain-height", "checker-pattern"],
+  related: ["fbm-terrain-height", "checker-pattern"]
 };
 export default meta;

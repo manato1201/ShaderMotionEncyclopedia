@@ -1,0 +1,26 @@
+// エイムオフセット(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(上半身は正面固定(標的を外す))。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float yaw = atan2(sin(phase) * 2.3, 3.4 - cos(phase) * 0.5) * on;
+ float pitch = sin(phase * 2.0 + 1.0) * 0.30 * on;
+ float upper = smooth(0.80, 0.95, @P.y);
+ float cy = cos(yaw * upper); float sy = sin(yaw * upper);
+ float px = @P.x; float pz = @P.z;
+ @P.x = px * cy + pz * sy; @P.z = -px * sy + pz * cy;
+ float cp = cos(pitch * upper); float sp = sin(pitch * upper);
+ float py = @P.y - 0.85; pz = @P.z;
+ @P.y = 0.85 + py * cp - pz * sp; @P.z = py * sp + pz * cp;
+ v@Cd = lerp({0.85,0.82,0.78}, {1.0,0.69,0.34}, upper * on * 0.7);
+ f@effect = yaw;

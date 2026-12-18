@@ -1,56 +1,26 @@
-/* スピードランプ(途中で倍率を切り替える)(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* スピードランプ(Three.js)
+   再生倍率を途中で切り替える。見せ場の手前で滑らかにスローへ落とし、
+   過ぎたら速く戻すと、速さの変化自体が演出になる。 */
+import { lerp, smoothstep } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 6;
-export const COUNT = 30;
-export const FREQ = 9;
-export const CYCLES = 3;
-export const AMP = 0.28;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const RAMP_LOOP = 6;
+/** スロー区間の倍率 */
+export const SLOW_RATE = 0.16;
 
-export type SpeedRampingRateChange = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createSpeedRampingRateChange(): SpeedRampingRateChange {
-  const group = new THREE.Group();
-  const size = 0.34;
-  void size;
-  const mats = ["#7209b7", "#f72585", "#4cc9f0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.ConeGeometry(size * 0.62, size * 1.5, 24), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
-  }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+/** 時刻 t での再生倍率(on のとき)。中央の見せ場で落ちる */
+export function rateAt(t: number, on: boolean): number {
+  if (!on) return 1;
+  const dip = smoothstep(1.7, 2.5, t) * (1 - smoothstep(3.9, 4.7, t));
+  return lerp(1, SLOW_RATE, dip);
 }
+
+/** 倍率を積分した物語時間。数値積分で決定的に求める */
+export function storyTime(t: number, on: boolean): number {
+  const steps = 240;
+  let sum = 0;
+  for (let i = 0; i < steps; i++) {
+    sum += rateAt((t * (i + 0.5)) / steps, on);
+  }
+  return (sum / steps) * t;
+}
+

@@ -1,25 +1,25 @@
-/* XPBD布拘束のコンプライアンス配分 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 布シミュレーションの硬さ(伸びにくく曲がりやすい) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/xpbd-cloth-constraints.glsl|.hlsl・houdini/xpbd-cloth-constraints/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "まず「反復回数で硬さが変わる布」の状態を確認し、次に「種別ごとに硬さを配分した布」へ変わる境目を見る。伸びにくく曲がりやすい布の垂れ方が、反復を増やしてもほぼ変わらない様子に注目すると、原理の働きが読み取れる。",
-  caution: "自己衝突の処理は別途必要で負荷が大きい。",
-  tips: ["伸縮は硬く、曲げは柔らかくといった配分ができる", "小さい時間刻みを複数回回す方式と相性が良い"],
+  lookFor: "布の長さと折り目を見る。onでは裾の位置がほぼ変わらず縦の折り目が波打ち、offでは布全体が伸びて裾が下がり、模様も縦に引き伸ばされる。",
+  caution: "自己衝突の処理は別途必要で負荷が大きい。拘束の配分を誤ると布が紙やゴムに見える。",
+  tips: ["伸縮・せん断・曲げで硬さを分けて設定する", "反復回数に依存しにくい解法だと調整が安定する"],
   methods: {
     three: {
       lang: "ts",
-      notes: "波打つ面を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "旗の布を頂点ごとに変形し、onでは長さを保ちながら折り目の波を大きくし、offでは縦に伸ばして模様も引き伸ばす。風の強さは周期で変える。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "放射の計算を位相で進める。freq 6・cycles 2・amp 0.23 がデモとそろう。",
+      notes: "on では伸び約 2% に抑えて折り目 7 本を波打たせ、off では約 38% 伸びて模様も引き伸ばす旗の最小形。デモ側も拘束ソルバではなく頂点変形で見せる。 glslangValidator で頂点・フラグメント両段のコンパイルを確認した。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10、警告もエラー扱い)で VSMain/PSMain のコンパイルを確認した。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
-      notes: "グリッドの各点に放射の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

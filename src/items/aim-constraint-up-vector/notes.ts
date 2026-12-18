@@ -1,36 +1,36 @@
-/* エイム拘束とアップベクター — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 目標を向き続けるエイム拘束 — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/aim-constraint-up-vector.glsl|.hlsl・houdini/aim-constraint-up-vector/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "対象が常に目標を向く条件を思い浮かべて見る。上方向が保たれ裏返っていないかも確認する。",
+  lookFor: "砲身が常にドローンの中心を向いているか、背びれが真上を保ってロールしていないかを見る。",
   caution: "目標方向がアップベクターと平行に近づくと向きが定まらず跳ぶ場合がある。重みで部分的に向ける調整が要ることがある。",
   tips: ["上方向の基準を明示する", "アップベクターと平行に近い方向では重みを弱める"],
   methods: {
     three: {
       lang: "ts",
-      notes: "公転を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "ドローンの位置からヨー=atan2(x,z)、ピッチ=atan2(y,水平距離)を解いて砲塔へ与える。アップベクターは真上に固定し、ロールは常に 0。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "勾配の計算を位相で進める。freq 11・cycles 1・amp 0.18 がデモとそろう。",
+      notes: "目標方向をforwardとし、up基準からright=normalize(cross(up,forward))、真のup=cross(forward,right)を作ってロールを0に保つエイム拘束の芯。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に勾配の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

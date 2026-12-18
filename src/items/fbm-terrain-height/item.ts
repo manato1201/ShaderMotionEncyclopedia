@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "fbm-terrain-height",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 1030,
+  order: 130,
   title: "fBm の地形(重ねたノイズで高さを作る)",
   aka: ["fBm", "Fractal Brownian Motion", "地形生成"],
   summary: "ノイズを周波数を倍々にしながら 5 段重ね、大きなうねりの上に細かい凹凸を乗せて地形の高さにする。段を増やすほど、山肌らしい細部が増えていく。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["immersive", "calm"],
   compare: { off: "ノイズ 1 段だけ", on: "5 段重ねる(fBm)" },
   values: ["5 オクターブ", "周波数 ×2.02 / 段", "振幅 ×0.5 / 段", "高さ 0.38"],
-  related: ["perlin-gradient-noise", "billow-noise", "turbulence-marble"],
+  related: ["perlin-gradient-noise", "turbulence-marble"]
 };
 export default meta;

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "clock-wipe-transition",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1050,
+  order: 60,
   title: "時計ワイプ(針のように掃く)",
   aka: ["Clock Wipe", "時計ワイプ", "放射ワイプ"],
   summary: "画面中央から伸びる境界が時計の針のように回り、掃かれた側から次の場面が現れるつなぎ方。回転の向きが時間の進みをそのまま表すので、時間経過の省略に強い。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "中心は画面中央(NDC 0, 0)",
     "針と真上の継ぎ目に発光線、ease inOutCubic",
   ],
-  related: ["circle-wipe-transition", "diamond-wipe-transition", "spin-transition"],
+  related: ["circle-wipe-transition", "spin-transition"]
 };
 export default meta;

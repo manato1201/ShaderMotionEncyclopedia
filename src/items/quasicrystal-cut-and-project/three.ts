@@ -1,50 +1,56 @@
-/* 準結晶(切り取りと射影)(Three.js)
-   点群を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* 準結晶タイル(10回対称の模様)(Three.js)
+   芯の計算: 5方向の余弦波の重ね合わせによる準結晶模様。
+   デモ本体(demo.ts)とは別の最小再現。時間 t と比較の on だけで決め、ループの頭と尻で絵が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 67;
-export const FREQ = 8;
-export const CYCLES = 2;
-export const AMP = 0.4;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type QuasicrystalCutAndProject = { group: THREE.Group; update(t: number, on: boolean): void };
 
+const FRAGMENT = `
+uniform float uTime;
+uniform float uLoop;
+uniform float uOn;
+varying vec2 vUv;
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(7.1, 4.0);
+  float ph = fract(uTime / uLoop);
+  float sum = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float a = float(i) * 6.28318530718 / 5.0;
+    sum += cos(dot(p, vec2(cos(a), sin(a))) * 4.0 - ph * 6.28318530718);
+  }
+  float quasi = 0.5 + 0.5 * sum / 5.0;
+  float grid = 0.5 + 0.25 * (cos(p.x * 4.0 - ph * 6.28318530718) + cos(p.y * 4.0 - ph * 6.28318530718));
+  float v = mix(grid, quasi, uOn);
+  vec3 col = mix(vec3(0.10, 0.14, 0.28), vec3(0.85, 0.72, 0.42), smoothstep(0.35, 0.85, v));
+  col = mix(col, vec3(0.95, 0.92, 0.85), smoothstep(0.86, 0.97, v));
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
 export function createQuasicrystalCutAndProject(): QuasicrystalCutAndProject {
   const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#4361ee", "#f72585", "#ffd60a"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
+  const uniforms = { uTime: { value: 0 }, uLoop: { value: LOOP }, uOn: { value: 1 } };
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.8, 3.85),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: FRAGMENT,
+    }),
   );
-
-  const pos = new Float32Array(COUNT * 3);
-  const col = new Float32Array(COUNT * 3);
-  const cols = ["#4361ee", "#f72585", "#ffd60a"].map((h) => { const cc = new THREE.Color(h); const l = 0.2126 * cc.r + 0.7152 * cc.g + 0.0722 * cc.b; return l < 0.25 ? cc.lerp(new THREE.Color(0xffffff), 0.55) : cc; });
-  for (let i = 0; i < COUNT; i++) { const cc = cols[i % 3]!; col.set([cc.r, cc.g, cc.b], i * 3); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, sizeAttenuation: true }));
-  group.add(pts);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 24), mats[1]);
-  core.position.y = 1.15; core.castShadow = true; group.add(core);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / COUNT;
-      const a = u * TAU * 3 + (on ? ph * CYCLES * TAU : 0);
-      const rad = on ? 0.5 + 1.6 * u : 1.55;
-      const y = on ? 0.25 + u * 2.1 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 0.5 : 0.3 + (i % 8) * 0.26;
-      pos.set([Math.cos(a) * rad, y, Math.sin(a) * rad * 0.72], i * 3);
-    }
-    geo.attributes.position!.needsUpdate = true;
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.35 : 1);
-  } };
-
+  panel.position.y = 1.95;
+  group.add(panel);
+  return {
+    group,
+    update(t, on) {
+      uniforms.uTime.value = t;
+      uniforms.uOn.value = on ? 1 : 0;
+    },
+  };
 }

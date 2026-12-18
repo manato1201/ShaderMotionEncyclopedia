@@ -1,49 +1,32 @@
-/* 差集合で彫り込む(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 差集合で彫り込む(CSG subtraction, Three.js)
+   石の塊から球と円筒の道具で形を引く。塊は小さな立方体の集まりで表し、
+   道具の内側に入った立方体を取り除くことで、貫通穴と窪みの内壁まで実物として見える。 */
 
-export const TAU = Math.PI * 2;
-export const LOOP = 5;
-export const COUNT = 54;
-export const FREQ = 7;
-export const CYCLES = 3;
-export const AMP = 0.45;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const CSG_LOOP = 5;
+/** 塊の一辺の分割数 */
+export const GRID = 11;
 
-export type CsgSubtraction = { group: THREE.Group; update(t: number, on: boolean): void };
+export type Voxel = { pos: [number, number, number]; removedAt: number };
 
-export function createCsgSubtraction(): CsgSubtraction {
-  const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#6d597a", "#b56576", "#eaac8b"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.CylinderGeometry(size * 0.5, size * 0.5, size * 1.4, 24);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
+/** 道具(球+横向き円筒)が掃引する範囲に入るボクセルと、消える時刻を決める */
+export function buildVoxels(size: number): Voxel[] {
+  const voxels: Voxel[] = [];
+  const step = size / GRID;
+  for (let ix = 0; ix < GRID; ix++) {
+    for (let iy = 0; iy < GRID; iy++) {
+      for (let iz = 0; iz < GRID; iz++) {
+        const x = -size / 2 + (ix + 0.5) * step;
+        const y = (iy + 0.5) * step;
+        const z = -size / 2 + (iz + 0.5) * step;
+        // 球の窪み(手前右上)と、横に貫通する円筒の穴
+        const inSphere = Math.hypot(x - 0.42, y - 1.62, z - 0.55) < 0.52;
+        const inCylinder = Math.hypot(y - 0.78, z + 0.05) < 0.34;
+        let removedAt = -1;
+        if (inCylinder) removedAt = 0.18 + (x + size / 2) / size * 0.34; // 左から右へ掘り進む
+        if (inSphere) removedAt = Math.max(removedAt, 0.58 + (0.55 - z) * 0.22);
+        voxels.push({ pos: [x, y, z], removedAt });
+      }
     }
-  } };
-
+  }
+  return voxels;
 }

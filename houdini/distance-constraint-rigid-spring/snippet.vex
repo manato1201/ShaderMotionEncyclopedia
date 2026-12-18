@@ -1,25 +1,48 @@
-// 距離拘束(剛体とばね)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 伸びない鎖・ロープ(距離拘束)(VEX / Attribute Wrangle, Run Over: Points)
+// 鎖の各節を距離拘束の反復緩和(Jakobsen法)で解き、節間距離を
+// 静止長に保つ。off はたるみ量が変わるばね的な配置で間隔が伸縮する。
+// on = 1 が技法側、0 が比較側(間隔が伸び縮みするばね)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float rest_length = chf("rest_length");  // 節間の静止長 (既定 0.23)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.486, 0.227, 0.929);
-vector colorB = set(0.769, 0.710, 0.992);
-vector colorC = set(0.984, 0.443, 0.522);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 anchorA = set(-1.9, 1.95);
+vector2 anchorB = set(1.9, 1.95 + sin(ph * TAU) * 0.35);
+vector2 pts[] = {}; resize(pts, 21);
+for (int k = 0; k < 21; k++) {
+  float s = float(k) / 20.0;
+  pts[k] = lerp(anchorA, anchorB, s) + set(0.0, -sin(s * 3.14159265) * 0.85);
+}
+for (int it = 0; it < 28; it++) {
+  pts[0] = anchorA;
+  pts[20] = anchorB;
+  for (int k = 0; k < 20; k++) {
+    vector2 delta = pts[k + 1] - pts[k];
+    float dist = max(length(delta), 0.00001);
+    float diff = (dist - rest_length) / dist;
+    if (k == 0) {
+      pts[k + 1] -= delta * diff;
+    } else if (k == 19) {
+      pts[k] += delta * diff;
+    } else {
+      pts[k] += delta * diff * 0.5;
+      pts[k + 1] -= delta * diff * 0.5;
+    }
+  }
+}
+int idx = int(u * 20.999);
+float s = float(idx) / 20.0;
+vector2 spring = lerp(anchorA, anchorB, s) + set(0.0, -sin(s * 3.14159265) * (0.85 + 0.45 * sin(ph * TAU * 2.0)));
+vector2 pos = lerp(spring, pts[idx], on);
+vector center = set(pos.x, pos.y, 0.0);
+float shade = s;
+float pscale = (idx == 0 || idx == 20) ? 1.5 : 1.05;
+vector col = (idx == 0 || idx == 20) ? set(0.95, 0.60, 0.18) : set(0.55, 0.62, 0.72);
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

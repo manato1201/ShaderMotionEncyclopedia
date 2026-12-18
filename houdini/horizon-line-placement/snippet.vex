@@ -1,6 +1,43 @@
 // 地平線は目の高さに置く(Houdini / Attribute Wrangle・Run Over: Points)
-// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
-float eye = 1.15 + 0.7 * (0.5 - 0.5 * cos(2 * PI * @Time / 8.0));
-f@cue = (eye - 1.15) / 0.7;
-f@horizon_y = eye;
-v@Cd = lerp(v@Cd, set(1.0, 0.55, 0.15), (abs(v@P.y - eye) <= 0.5 ? 1.0 : 0.0));
+// 地平線(アイレベル)がカメラの目の高さに現れる投影の芯。カメラ高さが変わると人物の頭が線の上下どちらへ出るかで高さが読める。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
+vector2 p = uv - 0.5;
+float ph = frac(time / loop);
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float eyeH = 1.6;                                          // 目の高さ
+float camH = lerp(0.5, 2.7, 0.5 + 0.5 * sin(TAU * ph));     // カメラの上下
+float horizonY = 0.5 + (eyeH - camH) * 0.16;              // 画面上の地平線
+float sea = (1.0 - smooth(horizonY - 0.01, horizonY, uv.y));
+col = lerp(colB, colA, sea);                                // 空と海
+float headY = 0.5 + (1.7 - camH) * 0.16;                   // 人物の頭(1.7m)
+float person = (1.0 - smooth(0.04, 0.05, length(uv - set(0.38, headY))));
+float lampY = 0.5 + (3.2 - camH) * 0.16;
+float lamp = (1.0 - smooth(0.03, 0.04, length(uv - set(0.66, lampY))));
+col = lerp(col, colC, max(person, lamp));
+float eyeLine = (1.0 - smooth(0.0, 0.006, abs(uv.y - horizonY))) * on;
+col = lerp(col, set(1.0, 1.0, 1.0), eyeLine);                        // on: 目線の線を引く
+value = horizonY + eyeLine + on * 0.2;
+disp = set(0.0, (camH - eyeH) * 0.08 * amt, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

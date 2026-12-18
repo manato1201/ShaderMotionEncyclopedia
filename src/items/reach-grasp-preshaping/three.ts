@@ -1,49 +1,37 @@
 /* 掴む前に手の形が決まる(Three.js)
-   放射の開閉を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+   到達距離に応じて指の開きを先に用意する(最大開口は接触前、そこから対象寸法へ閉じる)把持の事前形成の芯。
+   update(t, on) の t は秒、on=false が比較の off。ループ 10s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 60;
-export const FREQ = 15;
-export const CYCLES = 4;
-export const AMP = 0.48;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type ReachGraspPreshaping = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createReachGraspPreshaping(): ReachGraspPreshaping {
   const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#f4a261", "#264653", "#e9c46a"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 36, 26), mats[1]);
-  core.position.y = 1.3; core.castShadow = true; group.add(core);
-  const petals: THREE.Group[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.position.y = 1.3;
-    pivot.rotation.y = (i / COUNT) * TAU;
-    const petal = new THREE.Mesh(new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36), mats[i % 3]);
-    petal.scale.set(0.8, 2.4, 0.8);
-    petal.position.set(0, 0.62, 0);
-    petal.castShadow = true;
-    pivot.add(petal); group.add(pivot); petals.push(pivot);
-  }
+  const apple = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18),
+    new THREE.MeshStandardMaterial({ color: "#d90429", roughness: 0.35 }));
+  apple.position.set(0.85, 0.85, 0);
+  const skin = new THREE.MeshStandardMaterial({ color: "#f2c9a0", roughness: 0.55 });
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.34), skin);
+  const fingerA = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.42, 6, 12), skin);
+  const fingerB = fingerA.clone();
+  group.add(apple, palm, fingerA, fingerB);
+  const smooth = (a: number, b: number, x: number) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
   return { group, update(t, on) {
     const ph = phase(t);
-    const open = on ? 0.5 + pingpong(ph) * (0.45 + AMP) : 0.12;
-    for (let i = 0; i < COUNT; i++) {
-      petals[i]!.rotation.z = open;
-      petals[i]!.rotation.y = (i / COUNT) * TAU + (on ? ph * TAU : 0);
-    }
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.45 : 1);
+    const approach = smooth(0.05, 0.75, ph);
+    const handX = -1.15 + approach * 1.35;
+    // on: 接触前に開いて用意し、対象寸法へ閉じる / off: 触れてから開く
+    const preshape = smooth(0.05, 0.55, ph) * (1 - smooth(0.72, 0.82, ph) * 0.55);
+    const aperture = on ? 0.14 + preshape * 0.62 : 0.14 + smooth(0.82, 0.95, ph) * 0.62;
+    palm.position.set(handX, 0.85, 0);
+    fingerA.position.set(handX + 0.42, 0.85 + aperture / 2, 0);
+    fingerB.position.set(handX + 0.42, 0.85 - aperture / 2, 0);
+    fingerA.rotation.z = -Math.PI / 2.4; fingerB.rotation.z = -Math.PI / 1.7;
+    apple.position.x = 0.85 + (!on && ph > 0.72 && ph < 0.9 ? Math.sin(ph * 90) * 0.03 : 0);
   } };
-
 }

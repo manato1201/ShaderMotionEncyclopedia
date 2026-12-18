@@ -1,25 +1,59 @@
-// ACESフィルミック曲線(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// ACESトーンマッピング(明部の白飛びを滑らかに)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: HDR値に露出を掛け、ACES近似曲線 x(2.51x+0.03)/(x(2.43x+0.59)+0.14) で明部の肩を滑らかに白へ抜けさせる。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「ACES近似曲線で明部の階調が残る」、on = 0 が「単純クランプで明部が平らな白に潰れる」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 正式なACES色変換全体ではなく、広く使われる有理関数近似(Narkowicz近似)だけを使う。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float exposure = pow(2.0, lerp(-0.85, 0.85, tri));
+    vector hdr = lerp(set(0.05, 0.08, 0.16), set(0.55, 0.38, 0.22), uv.y);
+    hdr += set(6.0, 4.2, 2.4) * exp(-length(p - set(-0.45, 0.22)) * 5.0);
+    hdr += set(3.2, 0.7, 0.5) * exp(-length(p - set(0.35, -0.05)) * 9.0);
+    hdr += set(0.4, 1.8, 3.0) * exp(-length(p - set(0.62, 0.28)) * 11.0);
+    hdr += set(0.25, 0.22, 0.18) * ((uv.y) >= (0.62) ? 1.0 : 0.0) * ((0.55) >= (uv.x) ? 1.0 : 0.0);
+    vector x = hdr * exposure;
+    vector mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    vector col = lerp(clamp(x, 0.0, 1.0), mapped, on);
+    return set(sqrt(max(col.x, 0.0)), sqrt(max(col.y, 0.0)), sqrt(max(col.z, 0.0)));
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.133, 0.133, 0.231);
-vector colorB = set(0.604, 0.549, 0.596);
-vector colorC = set(0.949, 0.914, 0.894);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

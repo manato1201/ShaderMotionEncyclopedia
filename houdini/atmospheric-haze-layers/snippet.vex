@@ -1,6 +1,0 @@
-// 霞の層を重ねて奥行きを作る(Houdini / Attribute Wrangle・Run Over: Points)
-// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
-float sheets = clamp(floor(abs(v@P.z) / 2.5), 0, 5);
-f@cue = sheets / 5.0;
-f@transmittance = pow(0.84, sheets);
-v@Cd = lerp(v@Cd, set(0.55, 0.62, 0.8), 1 - f@transmittance);

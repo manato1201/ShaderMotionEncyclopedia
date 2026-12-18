@@ -1,18 +1,18 @@
-/* カスケードシャドウマップ(距離で分割) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* カスケードシャドウ（近い影は細かく、遠い影は粗く） — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "cascaded-shadow-maps",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 2300,
-  title: "カスケードシャドウマップ(距離で分割)",
+  order: 130,
+  title: "カスケードシャドウ（近い影は細かく、遠い影は粗く）",
   aka: ["Cascaded Shadow Maps"],
-  summary: "遠近で必要な影の細かさが違うため、視錐台を距離帯に切って近い帯ほど狭い範囲へ解像度を集中させる。デモでは板を距離帯の段として見せ、帯ごとに模様の細かさが切り替わる様子を示す。",
+  summary: "低い太陽で道を横切る並木の長い影は、手前では細かく、遠くでは粗くてよい。距離帯ごとに影地図を分けるカスケードでは、手前の影の輪郭が崩れず、遠景まで影が届く。",
   loop: 4,
-  uses: ["game", "film"],
+  uses: ["game"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "一枚の影地図で全距離", on: "距離帯ごとに密度が変わる" },
-  values: ["loop 4s", "count 16 · freq 3", "cycles 1 / loop · amp 0.18", "#f4a261 → #264653 → #e9c46a"],
+  compare: { off: "一枚の影地図で手前の影がギザギザ", on: "距離帯ごとに分けて手前が細かい" },
+  values: ["loop 4s", "並木 7 対", "on 512²描画+手前を描き直し", "off 48²を拡大"],
 };
 export default meta;

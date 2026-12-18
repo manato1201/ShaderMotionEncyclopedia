@@ -1,25 +1,53 @@
-// クロマキーとスピル除去(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// クロマキー合成と緑の色被り除去(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、グリーンバックの人物から緑の強さでマットを作り、スピル除去(gをrとbの平均以下に抑える)あり/なしで天気図へ合成する。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - set(0.5, 0.46)) * set(1.6, 1.0);
+  float bob = sin(ph * TAU * 2.0) * 0.012;
+  float head = length(p - set(0.0, 0.24 + bob)) - 0.13;
+  float body = sdBox2(p - set(0.0, -0.16 + bob), set(0.20, 0.30)) - 0.08;
+  float fg = (1.0 - smooth(-0.012, 0.012, min(head, body)));
+  vector keyCol = set(0.08, 0.78, 0.22);
+  vector person = lerp(set(0.93, 0.92, 0.90), set(0.96, 0.76, 0.62), smooth(0.05, 0.16, p.y));
+  float spill = (1.0 - fg) * 0.55 + fg * 0.35;
+  vector fgCol = person + set(0.0, spill * 0.45, 0.0);
+  float gCap = (fgCol.x + fgCol.z) * 0.5;
+  fgCol.y = lerp(fgCol.y, min(fgCol.y, gCap), on);
+  vector shot = lerp(keyCol, fgCol, fg);
+  float key = clamp((shot.y - max(shot.x, shot.z)) * 2.2, 0.0, 1.0);
+  float alpha = 1.0 - key;
+  vector bg = lerp(set(0.10, 0.32, 0.58), set(0.35, 0.62, 0.85), uv.y);
+  float contour = (1.0 - smooth(0.0, 0.06, abs(frac(uv.x * 3.0 + uv.y * 2.0 + 0.35 * sin(uv.y * 9.0)) - 0.5) - 0.44));
+  bg += set(0.25, 0.35, 0.30) * contour;
+  vector outCol = lerp(bg, shot, alpha);
+  float fringe = (1.0 - smooth(0.0, 0.05, abs(min(head, body)))) * (1.0 - on);
+  return outCol + set(0.0, fringe * 0.5, 0.0);
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(1.000, 0.420, 0.208);
-vector colorB = set(0.000, 0.306, 0.537);
-vector colorC = set(0.969, 0.773, 0.282);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

@@ -1,25 +1,42 @@
-// 燐光の残光(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 蓄光(消灯後の残光)(VEX / Attribute Wrangle, Run Over: Points)
+// 充電中は明るく、消灯後は exp(-t/τ) で指数減衰する残光。
+// 星・月・石の形はSDFで切り抜く。
+// on = 1 が技法側、0 が比較側(消灯で即座に暗い)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float tau = chf("tau");  // 残光の時定数(秒) (既定 1.05)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(1.000, 0.820, 0.400);
-vector colorB = set(0.494, 0.784, 1.000);
-vector colorC = set(0.169, 0.227, 0.333);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 p = set((uv.x - 0.5) * 1.8, uv.y * 1.4 - 0.1);
+float tSec = ph * 4.0;
+float lightsOn = tSec < 1.25 ? 1.0 : 0.0;
+float after = max(tSec - 1.25, 0.0);
+float glow = on > 0.5 ? exp(-after / tau) : 0.0;
+float star = 10.0;
+for (int k = 0; k < 6; k++) {
+  vector2 sc = set(-0.72 + float(k) * 0.29, 0.92 + 0.16 * sin(float(k) * 2.4));
+  vector2 sp = p - sc;
+  float ang = atan2(sp.y, sp.x);
+  float rr = length(sp);
+  float starR = 0.085 * (0.62 + 0.38 * cos(ang * 5.0));
+  star = min(star, rr - starR);
+}
+float moon = max(length(p - set(0.55, 0.55)) - 0.20, -(length(p - set(0.66, 0.62)) - 0.17));
+float stones = 10.0;
+for (int k = 0; k < 8; k++) {
+  vector2 sc = set(-0.78 + float(k) * 0.22, 0.10 + 0.03 * sin(float(k) * 3.1));
+  stones = min(stones, length(set((p.x - sc.x) * 1.4, p.y - sc.y)) - 0.075);
+}
+float shape = min(min(star, moon), stones);
+float mask = (1.0 - smooth(-0.012, 0.012, shape));
+vector room = lerp(set(0.55, 0.58, 0.66), set(0.78, 0.80, 0.86), uv.y);
+vector dark = set(0.03, 0.04, 0.08);
+vector col = lerp(dark, room, lightsOn);
+vector phosphor = set(0.45, 0.95, 0.55);
+col = lerp(col, phosphor * (0.25 + 0.75 * lightsOn), mask * max(lightsOn, glow));
+col += phosphor * exp(-max(shape, 0.0) * 7.0) * glow * (1.0 - lightsOn) * 0.55;
+float value = mask * glow;
+@Cd = col;
+f@value = value;

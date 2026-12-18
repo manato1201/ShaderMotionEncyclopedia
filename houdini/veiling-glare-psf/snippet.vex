@@ -1,25 +1,40 @@
-// ベイリンググレア(広い散乱)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// ベイリンググレア(白っぽい霞)(Houdini / Attribute Wrangle・Run Over: Points)
+// 強い光がレンズ内で広い裾を持つPSFで画面全体へ散り、暗部を持ち上げるベイリンググレアの芯。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(0.059, 0.298, 0.361);
-vector colorB = set(0.165, 0.616, 0.561);
-vector colorC = set(0.914, 0.769, 0.416);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.0588, 0.2980, 0.3608); vector colB = set(0.1647, 0.6157, 0.5608); vector colC = set(0.9137, 0.7686, 0.4157);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+vector scene = lerp(colA * 0.35, colA, uv.y);                 // 暗い室内
+vector2 windowC = set(0.68, 0.66);
+float windowMask = (1.0 - smooth(0.18, 0.20, max(abs(uv.x - windowC.x), abs(uv.y - windowC.y) * 1.3)));
+scene = lerp(scene, set(1.0, 0.97, 0.90), windowMask);     // 強い光源
+float r = length(uv - windowC);
+float psf = 1.0 / (1.0 + pow(r / 0.16, 2.0));              // 広い裾のPSF
+float glareAmt = (0.16 + 0.38 * psf) * amt * on;           // 全体へ薄く散る
+vector glareCol = set(0.92, 0.90, 0.82);
+col = scene * (1.0 - glareAmt) + glareCol * glareAmt;      // 暗部が持ち上がる
+value = glareAmt;
+disp = set(0.0, 0.0, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

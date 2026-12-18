@@ -3,31 +3,20 @@
 export type Kind = "shader" | "motion";
 
 export type CategoryId =
-  // シェーダー
-  | "lighting"
-  | "surface"
-  | "deform"
-  | "reveal"
-  | "procedural"
-  | "screen"
-  | "flow"
-  // 3D モーション
-  | "depth"
-  | "camera"
-  | "body"
-  | "array"
-  | "transition"
-  | "lightmove"
-  | "physics"
-  | "optics"
-  | "sampling"
-  | "colorscience"
-  | "sdf"
-  | "geometryproc"
-  | "volumetrics"
-  | "interpolation"
-  | "uimotion"
-  | "constraints";
+  | "shader-weather"
+  | "shader-light"
+  | "shader-sf"
+  | "shader-vfx"
+  | "shader-surface"
+  | "shader-post"
+  | "shader-procedural"
+  | "motion-basic"
+  | "motion-character"
+  | "motion-blend"
+  | "motion-camera"
+  | "motion-ui"
+  | "motion-physics"
+  | "motion-special";
 
 export type UseId = "ui" | "film" | "game" | "product" | "diagram";
 export type ImpressionId =

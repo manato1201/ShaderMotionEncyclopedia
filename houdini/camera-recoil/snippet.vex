@@ -1,0 +1,18 @@
+// カメラのリコイル(Houdini / Attribute Wrangle・Run Over: Points)
+// 跳ね上がり value を書き、主役の点を反動の分だけ持ち上げる。
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float tt = ph * loop;
+float value = 0;
+for (int i = 0; i < 4; i++) {
+    float shot = 0.5 + float(i) * 1.5;
+    float dt = tt - shot;
+    if (dt >= 0.0 && dt < 1.4) {
+        value += (1.0 - exp(-30.0 * dt)) * exp(-5.5 * dt);
+    }
+}
+f@value = value;
+if (@ptnum == 0) v@P = set(0, 0.35 + value * 0.9, value * 0.4);
+else v@P = set(0, 0.35, 0);

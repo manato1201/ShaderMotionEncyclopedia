@@ -1,18 +1,18 @@
-/* レンズの色収差 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* レンズの色収差(輪郭の色にじみ) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "chromatic-aberration-lens",
-  cat: "optics",
+  cat: "shader-post",
   kind: "shader",
-  order: 2270,
-  title: "レンズの色収差",
+  order: 80,
+  title: "レンズの色収差(輪郭の色にじみ)",
   aka: ["Chromatic Aberration"],
-  summary: "レンズは青を強く曲げるため、色ごとに焦点位置と倍率が違い、輪郭に色の縁が出る。デモでは板の輪郭に色の帯が現れる様子として見せる。",
+  summary: "レンズは色ごとに倍率が違うため、画面の周辺ほど輪郭に赤と青の縁が出る。写真らしさや安いレンズの質感を出すポストエフェクトに使う。",
   loop: 5,
   uses: ["product", "diagram"],
   impressions: ["immersive", "soft"],
-  compare: { off: "色のにじまない輪郭", on: "輪郭の色の帯" },
-  values: ["loop 5s", "count 48 · freq 5", "cycles 3 / loop · amp 0.45", "#a7f3d0 → #38bdf8 → #1e293b"],
+  compare: { off: "色のにじまない輪郭", on: "周辺の輪郭に色の縁" },
+  values: ["loop 5s", "周辺のずれ ±12px", "中心は0px"],
 };
 export default meta;

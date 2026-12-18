@@ -1,18 +1,18 @@
-/* マーチングスクエア(等高線の抽出) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 等高線の地形図（マーチングスクエア） — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "marching-squares-contours",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2580,
-  title: "マーチングスクエア(等高線の抽出)",
+  order: 290,
+  title: "等高線の地形図（マーチングスクエア）",
   aka: ["Marching Squares"],
-  summary: "滑らかな場から、島や鞍部を持つ等高線の模様が得られる。デモでは等高線として引かれた模様として見せ、濃淡だけの場との対比で原理が読めるようにする。",
+  summary: "滑らかな高さの場から、同じ高さを結ぶ等高線を引くと地形図の模様になる。線の間隔で斜面の急さが、閉じた輪で山や谷が読める。",
   loop: 5,
-  uses: ["film", "diagram"],
+  uses: ["game", "film"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "濃淡だけの場", on: "等高線として引かれた模様" },
-  values: ["loop 5s", "count 61 · freq 6", "cycles 4 / loop · amp 0.26", "#22223b → #9a8c98 → #f2e9e4"],
+  compare: { off: "濃淡だけの地形", on: "等高線が引かれた地形図" },
+  values: ["loop 5s", "等高線 9 本 · 間隔 0.18m", "地形 6.4×4.4m", "主曲線は 5 本ごと太く"],
 };
 export default meta;

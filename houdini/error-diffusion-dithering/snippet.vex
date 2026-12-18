@@ -1,25 +1,43 @@
 // 誤差拡散ディザ(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// Floyd-Steinberg法そのもの:走査順に二値化し、切り捨て誤差を
+// 7/16・3/16・5/16・1/16で未処理の隣へ配る。off はしきい値だけ。
+// on = 1 が技法側、0 が比較側(単純な二値化で階調が潰れる)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float threshold = chf("threshold");  // 二値化のしきい値 (既定 0.5)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(0.133, 0.133, 0.231);
-vector colorB = set(0.604, 0.549, 0.596);
-vector colorC = set(0.949, 0.914, 0.894);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 grid = set(24.0, 18.0);
+vector2 cell = floor(uv * grid);
+float eCur[] = {}; resize(eCur, 26);
+float eNext[] = {}; resize(eNext, 26);
+for (int k = 0; k < 26; k++) { eCur[k] = 0.0; eNext[k] = 0.0; }
+float result = 0.0;
+float sceneCell = 0.0;
+for (int row = 0; row < 18; row++) {
+  float carry = 0.0;
+  for (int colI = 0; colI < 24; colI++) {
+    vector2 q = set((float(colI) + 0.5) / 24.0, (float(row) + 0.5) / 18.0);
+    float ridge = 0.42 + 0.16 * sin(q.x * 9.0 + 1.7) + 0.08 * sin(q.x * 23.0);
+    float scene = 0.88 - 0.45 * q.y;
+    if (q.y < ridge) scene = 0.18 + 0.35 * q.y;
+    float sunD = length(q - set(0.72 + 0.08 * sin(ph * TAU), 0.78));
+    if (sunD < 0.13) scene = 0.97;
+    float val = scene + eCur[colI + 1] + carry;
+    float outV = val > threshold ? 1.0 : 0.0;
+    float err = val - outV;
+    carry = err * 7.0 / 16.0;
+    eNext[colI] += err * 3.0 / 16.0;
+    eNext[colI + 1] += err * 5.0 / 16.0;
+    eNext[colI + 2] += err * 1.0 / 16.0;
+    if (float(colI) == cell.x && float(row) == cell.y) { result = outV; sceneCell = scene; }
+  }
+  for (int k = 0; k < 26; k++) { eCur[k] = eNext[k]; eNext[k] = 0.0; }
+}
+float bw = on > 0.5 ? result : (sceneCell > threshold ? 1.0 : 0.0);
+vector col = lerp(set(0.08, 0.09, 0.14), set(0.96, 0.94, 0.88), bw);
+float value = bw;
+@Cd = col;
+f@value = value;

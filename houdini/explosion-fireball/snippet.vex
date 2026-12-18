@@ -1,0 +1,115 @@
+// 爆発の火球(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 閃光、ノイズで崩れる輪郭の火球(白から赤へ冷める)、立ち上がる煙、地面の衝撃波を時間配分で重ねる。
+// on = 0 が「爆発前の静かな置き場」、on = 1 が「膨らむ火球と煙」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・blast_size・smoke_amt は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float blastSize; float smokeAmt)
+{
+    vector2 p = uv;
+    float ang = ph * TAU;
+    // 静かな置き場: 空、遠くの丘、地面
+    vector col = lerp(set(0.16, 0.14, 0.12), set(0.35, 0.42, 0.55), smooth(0.25, 0.95, p.y));
+    float hill = 0.34 + 0.05 * vnoise(set(p.x * 4.0, 1.0));
+    col = lerp(col, set(0.13, 0.16, 0.15), 1.0 - smooth(hill - 0.01, hill + 0.01, p.y));
+    col = lerp(col, set(0.20, 0.17, 0.14), 1.0 - smooth(0.24, 0.26, p.y));
+    col += set(0.9, 0.75, 0.5) * exp(-length(p - set(0.82, 0.82)) * 5.0) * 0.5;
+    // 爆発の時間配分: ph 0.08 で閃光、火球は膨らんで冷め、煙が残って消える
+    float age = clamp((ph - 0.08) / 0.80, 0.0, 1.0);
+    float alive = on * smooth(0.06, 0.09, ph) * (1.0 - smooth(0.90, 0.99, ph));
+    vector2 center = set(0.5, 0.30 + age * 0.34);
+    float grow = 1.0 - exp(-age * 5.0);
+    float radius = blastSize * 0.34 * grow;
+    vector2 q = (p - center) * set(1.55, 1.0);
+    float d = length(q);
+    float wobble = fbm(p * 7.0 + set(0.0, -ph * 3.0)) - 0.5;
+    float edge = radius * (1.0 + wobble * 0.55);
+    // 火球: 中心ほど熱く、時間で冷める
+    float heat = clamp(1.0 - d / max(edge, 0.001), 0.0, 1.0);
+    float temp = heat * (1.0 - age * 0.75);
+    vector fireCol = lerp(set(0.25, 0.05, 0.02), set(0.95, 0.30, 0.05), smooth(0.05, 0.45, temp));
+    fireCol = lerp(fireCol, set(1.0, 0.72, 0.25), smooth(0.45, 0.75, temp));
+    fireCol = lerp(fireCol, set(1.0, 0.97, 0.90), smooth(0.75, 0.98, temp));
+    float fireMask = (1.0 - smooth(edge * 0.92, edge * 1.05, d)) * alive;
+    col = lerp(col, fireCol * 1.6, fireMask);
+    // 煙: 火球の上に広がる灰色の雲
+    vector2 sq = (p - set(0.5, 0.42 + age * 0.30)) * set(1.35, 1.0);
+    float smokeR = blastSize * (0.20 + age * 0.38);
+    float smokeN = fbm(p * 6.0 + set(ph * 1.0, -age * 2.0));
+    float smokeMask = (1.0 - smooth(smokeR * 0.55, smokeR, length(sq) * (1.15 - smokeN * 0.5)))
+      * smokeAmt * alive * smooth(0.10, 0.45, age);
+    vector smokeCol = lerp(set(0.16, 0.15, 0.15), set(0.42, 0.40, 0.39), smokeN);
+    smokeCol += set(0.55, 0.22, 0.05) * heat * (1.0 - age) * 0.6;
+    col = lerp(col, smokeCol, clamp(smokeMask, 0.0, 0.92));
+    // 閃光: 最初の一瞬だけ画面全体が白く飛ぶ
+    float flash = exp(-abs(ph - 0.085) * 60.0) * on;
+    col += set(1.0, 0.95, 0.85) * flash * 1.4;
+    // 衝撃波: 地面を走る楕円の輪
+    float waveR = age * 0.85;
+    vector2 wq = (p - set(0.5, 0.25)) * set(1.0, 3.2);
+    float wave = exp(-abs(length(wq) - waveR) * 34.0) * (1.0 - age) * alive;
+    col += set(0.85, 0.78, 0.66) * wave * 0.7;
+    // 飛び散る破片の点
+    float fi = 0.0;
+    for (int i = 0; i < 14; i++) {
+      fi += 1.0;
+      float a = hash21(set(fi * 3.1, 9.0)) * TAU;
+      float speed = 0.25 + 0.45 * hash21(set(fi * 5.7, 4.0));
+      vector2 pos = set(0.5, 0.30) + set(cos(a) * speed * age * 1.2,
+        sin(a) * speed * age * 0.8 + age * 0.35 - age * age * 0.55);
+      float shard = exp(-length((p - pos) * set(1.5, 1.0)) * 90.0);
+      col += set(1.0, 0.55, 0.20) * shard * alive * (1.0 - age * 0.7) * 1.2;
+    }
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float blast_size = chf("blast_size");
+float smoke_amt = chf("smoke_amt");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, blast_size, smoke_amt);
+vector col_off = shade(uv, ph, 0.0, blast_size, smoke_amt);
+v@Cd = col;
+f@effect = length(col - col_off);

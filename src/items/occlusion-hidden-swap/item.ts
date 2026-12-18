@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "occlusion-hidden-swap",
-  cat: "reveal",
-  kind: "shader",
-  order: 2200,
+  cat: "motion-special",
+  kind: "motion",
+  order: 110,
   title: "遮蔽の裏で入れ替える出現",
   aka: ["Occlusion-Hidden Swap"],
-  summary: "完全に隠れている時間さえあれば、その間に何が替わっても観る人は切れ目を見ない。遮蔽物の通過速度と入れ替えのタイミングの一致が要になる。デモでは前景が横切る裏で中身が替わる要素として見せる。",
+  summary: "完全に隠れている時間さえあれば、その間に何が替わっても観る人は切れ目を見ない。バスが中央を塞ぐ裏で赤い車が青いボートに替わり、両端の残像が入れ替えの前後を示す。遮蔽物の通過と入れ替えのタイミングを一致させるのが、出現・変身・ワープ演出の要。",
   loop: 10,
-  uses: ["film", "diagram"],
+  uses: ["game", "film"],
   impressions: ["soft", "calm"],
-  compare: { off: "切れ目が見える入れ替え", on: "遮蔽に隠れた入れ替え" },
-  values: ["loop 10s", "count 54 · freq 4", "cycles 4 / loop · amp 0.555", "#7209b7 → #4cc9f0 → #f72585"],
+  compare: { off: "見えている場所で替わる", on: "バスの裏で車↔ボートが入れ替わる" },
+  values: ["loop 10s", "遮蔽物 バス幅 3.2 m", "両端に前後の残像"],
 };
 export default meta;

@@ -1,6 +1,7 @@
-/* ホワイトバランスと色の恒常性(Three.js)
-   球の表面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+/* ホワイトバランス(白を白く)(Three.js)
+   芯の計算: 画面の平均色から光源色を推定し、チャンネルゲインで白を白に戻す。
+   GLSLタブ(shaders/white-balance-color-constancy.glsl)のソースをそのまま板に貼る最小再現。
+   デモ本体(demo.ts)とは別物。 */
 import * as THREE from "three";
 import source from "../../../shaders/white-balance-color-constancy.glsl?raw";
 import { splitStages } from "../../kit/glsl";
@@ -14,14 +15,8 @@ export function createWhiteBalanceColorConstancyMaterial(): THREE.ShaderMaterial
     fragmentShader: fragment,
     uniforms: {
       uTime: { value: 0 },
-      uLoop: { value: 8 },
+      uLoop: { value: WHITEBALANCECOLORCONSTANCY_LOOP },
       uOn: { value: 1 },
-      uFreq: { value: 7 },
-      uCycles: { value: 1 },
-      uAmp: { value: 0.18 },
-      uColorA: { value: new THREE.Color("#b388ff") },
-      uColorB: { value: new THREE.Color("#651fff") },
-      uColorC: { value: new THREE.Color("#84ffff") },
       uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
       uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
       uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },

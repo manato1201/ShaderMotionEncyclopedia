@@ -1,46 +1,60 @@
 /* 境界のゴム抵抗(Three.js)
-   曲線の粒を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+   行き過ぎ量にラバーバンド関数を掛け、離すと減衰振動で戻る最小構成。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 59;
-export const FREQ = 8;
-export const CYCLES = 2;
-export const AMP = 0.23;
+export const RESISTANCE = 0.55;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+
+/** ラバーバンド関数:引くほど重くなる */
+export function rubberBand(overscroll: number, dimension: number): number {
+  const x = Math.abs(overscroll);
+  return Math.sign(overscroll) * (1 - 1 / ((x * RESISTANCE) / dimension + 1)) * dimension;
+}
+
+/** リストのオフセット(引く→離す→減衰振動で戻る) */
+export function listOffset(t: number, on: boolean): number {
+  const ph = phase(t);
+  if (ph < 0.45) {
+    const drag = Math.sin((ph / 0.45) * Math.PI * 0.5) * 0.85;
+    return on ? rubberBand(drag, 1.6) : 0;
+  }
+  const lt = (ph - 0.45) * LOOP;
+  if (!on) return 0;
+  const start = rubberBand(0.85, 1.6);
+  return start * Math.exp(-lt * 2.6) * Math.cos(lt * 9.0);
+}
 
 export type RubberBandBoundary = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createRubberBandBoundary(): RubberBandBoundary {
   const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#0f766e", "#5eead4", "#facc15"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
+  const frame = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 2.9),
+    new THREE.MeshStandardMaterial({ color: "#20242e", roughness: 0.9 }),
   );
-
-  const beads: THREE.Mesh[] = [];
-  const geo = new THREE.CapsuleGeometry(size * 0.42, size * 0.8, 6, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; group.add(m); beads.push(m);
+  frame.position.y = 1.3;
+  group.add(frame);
+  const rows: THREE.Mesh[] = [];
+  for (let k = 0; k < 7; k++) {
+    const row = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.45, 0.30),
+      new THREE.MeshStandardMaterial({ color: k % 2 === 0 ? "#e8ecf2" : "#c9d6e8", roughness: 0.8 }),
+    );
+    row.position.z = 0.02;
+    rows.push(row);
+    group.add(row);
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const x = (u - 0.5) * 4.6;
-      const y = on ? 1.15 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 1.5 * Math.sin(u * Math.PI) : 1.15;
-      const z = on ? Math.cos((u * FREQ * 0.5 + ph * CYCLES) * TAU) * AMP * 0.9 : 0;
-      beads[i]!.position.set(x, y, z);
-      beads[i]!.rotation.set(0, on ? ph * CYCLES * TAU + u * TAU : 0, 0);
-      const sc = 0.75 + 0.5 * Math.sin(u * Math.PI);
-      beads[i]!.scale.setScalar(sc);
-    }
-  } };
-
+  return {
+    group,
+    update(t, on) {
+      const off = listOffset(t, on);
+      for (let k = 0; k < rows.length; k++) {
+        rows[k]!.position.y = 2.45 - k * 0.38 - off;
+      }
+    },
+  };
 }

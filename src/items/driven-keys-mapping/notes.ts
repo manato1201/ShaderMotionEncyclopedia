@@ -1,25 +1,25 @@
-/* ドリブンキー(連動カーブ) — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 連動リグ(ドリブンキー) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/driven-keys-mapping.glsl|.hlsl・houdini/driven-keys-mapping/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "入力と出力の対応がカーブどおりになる条件を思い浮かべて見る。範囲外の入力で値が暴れていないかも確認する。",
+  lookFor: "手前のレバー(珊瑚色ノブ)を倒す量に合わせて、ノブから中央の手へ伸びる珊瑚色の矢印の先で、同じ珊瑚色の指先まで全関節が同時に曲がり、指がボールの上から巻き付くか。左の半透明の手はドライバ0(開いた手)、右はドライバ1(握り切った手)で、中央がその中間の段階。off ではレバーの動きは同じでも矢印と段階の手が消え、指が順にしか曲がらず握れないことを見る。レバーと矢印と段階の手はドライバ入力と連動関係の実景化で、関節角の計算は three.ts の比率どおり。",
   caution: "対応付けを増やすと、どの操作が何を動かすか追いにくくなる。範囲外の外挿は予期しない値になりやすい。",
   tips: ["対応関係は一覧できる形で管理する", "入力範囲の外では値を丸める"],
   methods: {
     three: {
       lang: "ts",
-      notes: "曲線の粒を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(3)なのでループの頭と尻が一致する。",
+      notes: "ドライバ値に基節38°・中節48°・末節30°の比率を掛けて全関節へ与え、順運動学で指の節を置く。off は指ごとに基節だけを順に曲げる。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "格子の計算を位相で進める。freq 13・cycles 3・amp 0.48 がデモとそろう。",
+      notes: "握る量ドライバから区分線形の対応カーブで5指×3関節の角度を決め、順運動学で関節位置を求める。関節比は three.ts と同じ38°/48°/30°相当。off は人差し指だけが動く。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・driver を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

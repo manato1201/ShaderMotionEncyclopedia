@@ -1,25 +1,43 @@
-// 絞りで被写界深度を変える(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に同心円の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// 被写界深度（絞りで前後のぼけを変える）(Houdini / Attribute Wrangle・Run Over: Points)
+// 錯乱円(CoC)=絞り×|深度-焦点距離|/深度でぼけ量を決め、鮮明像とぼけた像を混ぜる被写界深度の芯。uv.yが深度、焦点は列を往復する。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((r * freq - ph * cycles) * M_TWO_PI);
-vector colorA = set(0.702, 0.533, 1.000);
-vector colorB = set(0.396, 0.122, 1.000);
-vector colorC = set(0.518, 1.000, 1.000);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float depth = lerp(0.8, 5.2, uv.y);                         // 手前..奥
+float focus = lerp(1.2, 4.6, 0.5 + 0.5 * sin(TAU * ph));    // 焦点の往復
+float aperture = 0.55 * amt;                               // F1.8相当の開き
+float coc = aperture * abs(depth - focus) / depth;         // 錯乱円の大きさ
+coc *= on;                                                 // off: 絞り込み=全鮮明
+vector2 cell = floor(uv * set(14.0, 9.0));
+vector2 cellC = (cell + 0.5) / set(14.0, 9.0);
+float flower = (1.0 - smooth(0.020, 0.035, length(uv - cellC)));
+vector sharp = lerp(colA, colC, flower);
+sharp = lerp(sharp, colB, hash21(cell) * 0.35);
+vector blurred = lerp(colA, colB, uv.y) * 0.9;                // ぼけ=近傍の平均色
+col = lerp(sharp, blurred, clamp(coc * 2.2, 0.0, 1.0));
+value = coc;
+disp = set(0.0, 0.0, -depth * 0.03);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

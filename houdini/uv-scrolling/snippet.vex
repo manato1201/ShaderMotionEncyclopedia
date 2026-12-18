@@ -1,0 +1,12 @@
+// UVスクロール(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを模様の面とみなし、流れた UV の模様値を書く。
+float u = (@P.x + 1.0) / 2.0;
+float v = (@P.y + 1.0) / 2.0;
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+float flow = time / 4.0 * 2.0 * amount * on;
+float chev = abs(frac(v * 2.0 + flow + abs(frac(u * 3.0) - 0.5) * 0.9) - 0.5);
+float band = fit(chev, 0.22, 0.30, 1.0, 0.0);
+f@value = flow + band;
+v@Cd = set(0.10 + 0.15 * band, 0.35 + 0.35 * band, 0.60 + 0.30 * band);

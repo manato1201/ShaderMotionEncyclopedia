@@ -1,36 +1,66 @@
-// 距離拘束(剛体とばね)(GLSL / インスタンス描画)
-// 関節の芯になる位相の計算を頂点シェーダーで再現する。
-// gl_InstanceID から何個目かを知り、時間だけで位置を決める。係数は整数周期なのでループが一致する。
-// @harness geometry=sphere radius=0.09 instances=64
-
+// 伸びない鎖・ロープ(距離拘束)(GLSL)
+// 鎖の各節を距離拘束の反復緩和(Jakobsen法)で解き、節間距離を
+// 静止長に保つ。off はたるみ量が変わるばね的な配置で間隔が伸縮する。
+// uOn = 1 が技法側、0 が比較側(間隔が伸び縮みするばね)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
+// @harness geometry=sphere radius=0.09 instances=21
 //== vertex ==
-uniform float uTime;    // 秒
-uniform float uLoop;    // @default 4
-uniform float uCount;   // @default 64
-uniform float uFreq;    // @default 13
-uniform float uCycles;  // @default 3
-uniform float uAmp;     // @default 0.28
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 4
+uniform float uOn; // @default 1
+uniform float uRestLength; // @default 0.23  節間の静止長
+uniform float uCount; // @default 21
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 const float TAU = 6.28318530718;
 void main() {
   float i = float(gl_InstanceID);
   float u = i / max(uCount - 1.0, 1.0);
   float ph = fract(uTime / uLoop);
-  float wave = sin((u * uFreq + ph * uCycles) * TAU);
-  vec3 center = vec3((u - 0.5) * 4.2, 1.0 + wave * uAmp, cos((u * uFreq * 0.5 + ph * uCycles) * TAU) * 0.45);
+  vec2 anchorA = vec2(-1.9, 1.95);
+  vec2 anchorB = vec2(1.9, 1.95 + sin(ph * TAU) * 0.35);
+  vec2 pts[21];
+  for (int k = 0; k < 21; k++) {
+    float s = float(k) / 20.0;
+    pts[k] = mix(anchorA, anchorB, s) + vec2(0.0, -sin(s * 3.14159265) * 0.85);
+  }
+  for (int it = 0; it < 28; it++) {
+    pts[0] = anchorA;
+    pts[20] = anchorB;
+    for (int k = 0; k < 20; k++) {
+      vec2 delta = pts[k + 1] - pts[k];
+      float dist = max(length(delta), 0.00001);
+      float diff = (dist - uRestLength) / dist;
+      if (k == 0) {
+        pts[k + 1] -= delta * diff;
+      } else if (k == 19) {
+        pts[k] += delta * diff;
+      } else {
+        pts[k] += delta * diff * 0.5;
+        pts[k + 1] -= delta * diff * 0.5;
+      }
+    }
+  }
+  int idx = int(u * 20.999);
+  float s = float(idx) / 20.0;
+  vec2 spring = mix(anchorA, anchorB, s) + vec2(0.0, -sin(s * 3.14159265) * (0.85 + 0.45 * sin(ph * TAU * 2.0)));
+  vec2 pos = mix(spring, pts[idx], uOn);
+  vec3 center = vec3(pos.x, pos.y, 0.0);
+  float shade = s;
+  float pscale = (idx == 0 || idx == 20) ? 1.5 : 1.05;
+  vec3 col = (idx == 0 || idx == 20) ? vec3(0.95, 0.60, 0.18) : vec3(0.55, 0.62, 0.72);
+  vCol = col;
+  vShade = shade;
   vNormalW = normal;
-  vIndex = u;
-  gl_Position = projectionMatrix * viewMatrix * vec4(center + position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(center + position * pscale * 1.35, 1.0);
 }
 
 //== fragment ==
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 void main() {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
   float ndl = max(dot(normalize(vNormalW), L), 0.0);
-  vec3 base = mix(vec3(0.486, 0.227, 0.929), vec3(0.769, 0.710, 0.992), vIndex);
-  base = mix(base, vec3(0.984, 0.443, 0.522), smoothstep(0.75, 1.0, vIndex));
-  gl_FragColor = vec4(base * (0.25 + 0.85 * ndl), 1.0);
+  gl_FragColor = vec4(vCol * (0.35 + 0.75 * ndl) * (0.55 + 0.45 * vShade), 1.0);
 }

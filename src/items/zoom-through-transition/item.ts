@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "zoom-through-transition",
-  cat: "transition",
+  cat: "motion-camera",
   kind: "motion",
-  order: 1090,
+  order: 400,
   title: "くぐり抜けズーム(輪を通って替わる)",
   aka: ["Zoom Through", "ポータルズーム", "くぐり抜け"],
   summary: "カメラが輪や門をくぐり抜け、その向こうに次の場面が広がるつなぎ方。移動の勢いが場面の境界を消すので、世界同士が地続きに感じられる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "入れ替えは輪の面を過ぎる 3.0s / 8.0s",
     "画角 38°→56°→38°",
   ],
-  related: ["push-zoom-transition", "portal-push", "dolly-zoom"],
+  related: ["push-zoom-transition", "portal-push", "dolly-zoom"]
 };
 export default meta;

@@ -1,6 +1,7 @@
-// 余白と欠けで先に形を読ませる出現(HLSL / Shader Model 6.0)
-// GLSL 版と同じ市松の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 空白のシルエットで先に見せる出現(HLSL / Shader Model 6.0)
+// 人物形の穴(シルエットSDF)から光が漏れて輪郭を先に示し、1.2秒後に
+// 実体が重なって現れる。off は穴なしで実体だけが現れる。
+// On = 1 が技法側、0 が比較側(実体が直接現れる)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,15 +12,7 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float LeadSec;  // 輪郭が先行する秒数 (既定 1.2)
 };
 static const float TAU = 6.28318530718;
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
@@ -33,14 +26,26 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
+    float2 uv = In.uv;
     float ph = frac(Time / Loop);
-    float v = fmod(floor(In.uv.x * Freq) + floor(In.uv.y * Freq) + floor(ph * Cycles * 2.0), 2.0);
-    v += 0.15 * sin(ph * TAU);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+  float2 p = float2((uv.x - 0.5) * 1.8, uv.y * 1.5 - 0.12);
+  float tSec = ph * 4.0;
+  float dHead = length(p - float2(0.0, 1.08)) - 0.17;
+  float2 pa = p - float2(0.0, 0.88);
+  float2 ba = float2(0.0, -0.78);
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  float dBody = length(pa - ba * h) - 0.24;
+  float dSil = min(dHead, dBody);
+  float hole = (1.0 - smoothstep(-0.015, 0.015, dSil));
+  float glow = exp(-max(dSil, 0.0) * 9.0);
+  float holeOn = On > 0.5 ? smoothstep(0.0, 0.35, tSec) * (1.0 - smoothstep(2.6, 3.4, tSec)) : 0.0;
+  float bodyOn = On > 0.5 ? smoothstep(LeadSec, LeadSec + 0.5, tSec) : smoothstep(0.3, 0.8, tSec);
+  bodyOn *= 1.0 - smoothstep(3.5, 3.95, tSec);
+  float3 col = lerp(float3(0.16, 0.15, 0.20), float3(0.30, 0.28, 0.36), uv.y);
+  col += float3(1.0, 0.82, 0.50) * glow * holeOn * 0.75;
+  col = lerp(col, float3(1.0, 0.90, 0.66), hole * holeOn * (1.0 - bodyOn));
+  float3 figure = lerp(float3(0.18, 0.30, 0.52), float3(0.85, 0.45, 0.30), smoothstep(0.75, 0.95, p.y));
+  col = lerp(col, figure, hole * bodyOn);
+  float value = holeOn * (1.0 - bodyOn) + bodyOn * 0.5;
+    return float4(col, 1.0);
 }

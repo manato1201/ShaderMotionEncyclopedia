@@ -1,25 +1,25 @@
-/* クロマキーとスピル除去 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* クロマキー合成と緑の色被り除去 — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/chroma-key-spill-suppression.glsl|.hlsl・houdini/chroma-key-spill-suppression/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "前景色に近い部分が誤って抜けない想定で見る。縁の色被りが抑えられる点も確認する。",
-  caution: "前景に背景色と近い色があると穴が開く。半透明物や細い髪は難しい。",
-  tips: ["色距離でマットを作る", "色被りを差し引く"],
+  lookFor: "人物の輪郭と白いシャツの縁を見る。offでは緑の縁取りが付き、シャツにも緑が被る。onでは背景の地図が輪郭まで見え、服の色も戻る。脇のモニターが元のグリーンバック映像である。",
+  caution: "前景に背景色と近い色があると穴が開く。細い髪や半透明物は抜きが難しい。",
+  tips: ["スピル除去は縁の色だけを弱めるのが要点", "背景の明るさに合わせて前景の露出も合わせる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "球の表面を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "天気図の背景パネルの前に人物を置き、offでは一回り大きい緑のシルエットを後ろに重ねて縁取りと色被りを表す。脇のモニターには元のグリーンバック映像を描く。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "勾配の計算を位相で進める。freq 14・cycles 4・amp 0.19 がデモとそろう。",
+      notes: "板のuv上でグリーンバックの人物から緑の強さでマットを作り、スピル除去(gをrとbの平均以下に抑える)あり/なしで天気図へ合成する最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に勾配の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点でグリーンバックの人物から緑の強さでマットを作り、スピル除去(gをrとbの平均以下に抑える)あり/なしで天気図へ合成するCdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

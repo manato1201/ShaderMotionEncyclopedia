@@ -1,56 +1,62 @@
-// CSF表面張力モデル(GLSL)
-// 渦巻きの模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 水滴の表面張力(GLSL)
+// on では水滴が球に近く戻り小滴 4 個が吸い寄せられて合体し、off では平たく広がる最小形。
+// 時間は位相 phase = uTime / uLoop * 2π で使い、係数は整数周期なのでループの頭と尻が一致する。
+// uOn = 0 が比較の off。Three.js の ShaderMaterial 用(position・uv と行列は Three.js が渡す)。
+// @harness geometry=boxes
+
 //== vertex ==
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 8
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 15
-uniform float uCycles; // @default 3
-uniform float uAmp; // @default 0.18
-uniform vec3 uColorA; // @default 0.1490, 0.2745, 0.3255
-uniform vec3 uColorB; // @default 0.1647, 0.6157, 0.5608
-uniform vec3 uColorC; // @default 0.9137, 0.7686, 0.4157
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
+
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a; vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+float disc(vec2 p, vec2 c, float r) { return smoothstep(r, r * 0.85, length(p - c)); }
+float rbox(vec2 p, vec2 c, vec2 s) {
+  vec2 d = abs(p - c) - s;
+  return smoothstep(0.01, -0.01, max(d.x, d.y));
+}
+
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
-  float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin((ang / TAU * 3.0 + r * uFreq - ph * uCycles) * TAU);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  vec3 col = mix(base, pat3, uOn);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float t01 = fract(uTime / uLoop);
+  float phase = t01 * TAU;
+  float on = uOn;
+  float fx = 0.0;
+
+  vec3 col = mix(vec3(0.20,0.38,0.20), vec3(0.42,0.62,0.34), uv.y);
+  float wob = sin(phase*3.0)*0.05;
+  vec2 c = vec2(0.5,0.52);
+  vec2 d = uv-c;
+  float aspect = mix(1.55,1.0,on);
+  float drop = smoothstep(0.24,0.21,length(d*vec2(aspect,1.0-wob*on)));
+  float small = 0.0;
+  for (int i=0;i<4;i++) {
+    float fi=float(i);
+    vec2 from = vec2(0.14+0.24*fi, 0.24+0.10*hash21(vec2(fi,2.0)));
+    vec2 pos = mix(from, c, on*smoothstep(0.15+fi*0.13,0.55+fi*0.13,t01));
+    small = max(small, disc(uv,pos,0.045));
+  }
+  col = mix(col, vec3(0.55,0.78,0.92), max(drop,small)*0.85);
+  col += vec3(0.9,0.9,0.9)*disc(uv,c+vec2(-0.07,0.09),0.045)*0.7;
+  fx = on*drop;
   gl_FragColor = vec4(col, 1.0);
 }

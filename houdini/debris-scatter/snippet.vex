@@ -1,0 +1,91 @@
+// デブリ飛散(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 壁の破片が放射状に飛んで落ち、粉塵が広がる様子を点の集まりで描く。
+// on = 0 が「その場で崩れ落ちる壁」、on = 1 が「吹き飛んで散らばる破片」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・blast_power・gravity_scale は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float blastPower; float gravityScale)
+{
+    vector2 p = uv;
+    vector col = lerp(set(0.16, 0.15, 0.14), set(0.38, 0.42, 0.50), smooth(0.2, 0.95, p.y));
+    col = lerp(col, set(0.24, 0.21, 0.18), 1.0 - smooth(0.17, 0.19, p.y));
+    float age = clamp((ph - 0.10) / 0.62, 0.0, 1.0);
+    float rewind = smooth(0.88, 1.0, ph);
+    age = lerp(age, 0.0, rewind);
+    // 粉塵
+    vector2 dustC = set(0.5, 0.34 + age * 0.10);
+    float dust = exp(-length((p - dustC) * set(1.5, 1.0)) * (3.2 - age * 1.6))
+      * age * (1.0 - age * 0.55) * on;
+    col = lerp(col, set(0.55, 0.50, 0.44), clamp(dust * (0.5 + 0.5 * fbm(p * 8.0)), 0.0, 0.75));
+    // 破片 26 個
+    float fi = 0.0;
+    for (int i = 0; i < 26; i++) {
+      fi += 1.0;
+      float h1 = hash21(set(fi * 3.7, 11.0));
+      float h2 = hash21(set(fi * 5.3, 23.0));
+      float h3 = hash21(set(fi * 7.9, 37.0));
+      vector2 start = set(0.36 + frc(fi * 0.37) * 0.28, 0.24 + frc(fi * 0.61) * 0.34);
+      vector2 dir = normalize(start - set(0.5, 0.38) + set(0.001, 0.02));
+      float speed = (0.25 + h1 * 0.75) * blastPower;
+      vector2 vel = dir * speed * on + set(0.0, 0.35 * h2 * on);
+      vector2 pos = start + vel * age * 0.85;
+      pos.y -= gravityScale * age * age * 0.55;
+      pos.y = max(pos.y, 0.19 + h3 * 0.02);
+      float size = 0.012 + h3 * 0.026;
+      float shard = circle(p, pos, size);
+      vector shardCol = lerp(set(0.45, 0.38, 0.32), set(0.68, 0.60, 0.50), h2);
+      col = lerp(col, shardCol, 1.0 - smooth(0.0, 0.005, shard));
+    }
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float blast_power = chf("blast_power");
+float gravity_scale = chf("gravity_scale");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, blast_power, gravity_scale);
+vector col_off = shade(uv, ph, 0.0, blast_power, gravity_scale);
+v@Cd = col;
+f@effect = length(col - col_off);

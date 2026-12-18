@@ -1,18 +1,18 @@
-/* CCD法(末端から順に回す) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* CCD IK(末端から関節を回す) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "ccd-ik-iteration",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2020,
-  title: "CCD法(末端から順に回す)",
+  order: 90,
+  title: "CCD IK(末端から関節を回す)",
   aka: ["Cyclic Coordinate Descent IK"],
-  summary: "関節が多い鎖でも、末端から順に回す繰り返しで先端が目標へ近づいていく。デモでは連なりの揺れを、目標へ少しずつ寄る反復の模式として見せる。",
+  summary: "関節の多い腕でも、末端側の関節から順に先端が目標を向くよう回す反復を繰り返すと、グリッパーが移動する目標へ届く。ロボットアームや触手のIKに使う。",
   loop: 5,
   uses: ["game", "film"],
   impressions: ["brisk", "explanatory"],
-  compare: { off: "一回の計算で解けない", on: "末端から順に回して反復" },
-  values: ["loop 5s", "count 19 · freq 4", "cycles 2 / loop · amp 0.23", "#0f766e → #5eead4 → #facc15"],
+  compare: { off: "反復1回では先端が届かない", on: "末端から順に回して届く" },
+  values: ["loop 5s", "関節 4 · 反復 14 回", "目標は円軌道"],
 };
 export default meta;

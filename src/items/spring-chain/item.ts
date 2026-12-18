@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "spring-chain",
-  cat: "physics",
+  cat: "motion-physics",
   kind: "motion",
-  order: 120,
+  order: 360,
   title: "ばねの連鎖(揺れが隣へ伝わる)",
   aka: ["Spring Chain", "連なったばね", "揺れの伝播"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "減衰 0.88^i",
     "変位 0.42·0.88^i·sin(2π(t/2 - i·0.22/2))",
   ],
-  related: ["spring-settle", "pendulum-wave", "follow-through"],
+  related: ["spring-settle", "pendulum-wave", "follow-through"]
 };
 export default meta;

@@ -1,14 +1,10 @@
-/* 接続関係を辿る出現(つながりの順序)(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+/* つながる順に組み上がる橋(Three.js)
+   芯の計算: 接続関係の順序で部品を現す。
+   デモ本体(demo.ts)とは別の最小再現。時間 t と比較の on だけで決め、ループの頭と尻で絵が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 5;
-export const COUNT = 24;
-export const FREQ = 11;
-export const CYCLES = 3;
-export const AMP = 0.42;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
@@ -17,33 +13,52 @@ export type TopologicalConnectionReveal = { group: THREE.Group; update(t: number
 
 export function createTopologicalConnectionReveal(): TopologicalConnectionReveal {
   const group = new THREE.Group();
-  const size = 0.34;
-  void size;
-  const mats = ["#ef476f", "#ffd166", "#118ab2"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.BoxGeometry(size, size, size);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
+  const parts: { mesh: THREE.Object3D; level: number; baseY: number }[] = [];
+  const addPart = (mesh: THREE.Object3D, level: number) => {
+    group.add(mesh);
+    parts.push({ mesh, level, baseY: mesh.position.y });
+  };
+  const concrete = new THREE.MeshStandardMaterial({ color: "#8d8a84", roughness: 0.9, transparent: true });
+  const steel = new THREE.MeshStandardMaterial({ color: "#b8563e", roughness: 0.5, transparent: true });
+  const deckMat = new THREE.MeshStandardMaterial({ color: "#4c5560", roughness: 0.7, transparent: true });
+  for (const x of [-2.0, 2.0]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.5, 0.5), concrete);
+    pier.position.set(x, 0.75, 0);
+    addPart(pier, 0);
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
-    }
-  } };
-
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.4, 0.4), steel);
+  tower.position.set(0, 2.2, 0);
+  addPart(tower, 1);
+  const cableMat = new THREE.LineBasicMaterial({ color: "#f0ead8", transparent: true });
+  for (const [x2, y1] of [[-3.2, 3.8], [3.2, 3.8], [-2.0, 3.1], [2.0, 3.1]] as const) {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, y1, 0),
+      new THREE.Vector3(x2, 1.62, 0),
+    ]);
+    addPart(new THREE.Line(geo, cableMat), 2);
+  }
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.22, 0.9), deckMat);
+  deck.position.set(0, 1.55, 0);
+  addPart(deck, 3);
+  for (const x of [-2.7, -1.35, 1.35, 2.7]) {
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 16, 12),
+      new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true }),
+    );
+    lamp.position.set(x, 1.95, 0);
+    addPart(lamp, 4);
+  }
+  return {
+    group,
+    update(t, on) {
+      const progress = pingpong(phase(t)) * (on ? 5.4 : 1.2);
+      for (const part of parts) {
+        const reveal = clamp(progress - (on ? part.level : 0));
+        part.mesh.visible = reveal > 0.01;
+        part.mesh.position.y = part.baseY - (1 - reveal) * 0.35;
+        const mat = (part.mesh as THREE.Mesh).material as THREE.Material & { opacity: number };
+        if (mat) mat.opacity = reveal;
+      }
+    },
+  };
 }

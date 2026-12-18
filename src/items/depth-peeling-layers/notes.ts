@@ -1,10 +1,10 @@
-/* 層を剥がして前後を見せる — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 半透明レイヤーの分解(深度ピーリング) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/depth-peeling-layers.glsl|.hlsl・houdini/depth-peeling-layers/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "5 枚の板が手前から順に奥へ引き離され、横にも少しずつずれて階段になる。重なっていたときは一枚の絵だったものが、剥がすことで前後の順序として読める。",
-  caution: "引き離しすぎると層同士の対応が分からなくなる。横ずれは小さく保ち、元の重なり位置へ戻れる動きにすると対応が追える。",
+  lookFor: "重ねたときは一枚の風景に見え、引き離すと空・山・木・鳥居が別々の層だと分かる様子を見る。",
+  caution: "デモは層を引き離す分解図で、深度ピーリングの描画(層ごとの深度比較)自体は行わない。引き離しすぎると層同士の対応が分からなくなる。",
   tips: [
     "剥がす量は層の番号に比例させると、等間隔の階段になる",
     "各層の色を変えると、重なったときの混色と剥がしたときの単色が比べられる",
@@ -13,28 +13,28 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "位置と色は時刻 t と比較の on だけで決まる式で書いてあるので、シーク・コマ送り・比較でも同じ姿になる。カメラの横揺れ ±0.35 が視差を足す。",
+      notes: "5 枚のガラス板と絵柄を奥行き方向へ間隔を広げて引き離す。開き具合は余弦の往復でループが一致する。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "デモでは使っていないので、検証は最小の舞台(ハーネス: boxes)で描き、uTime を進めると絵が変わることを確かめている。往復の位相 cyc を頂点から渡し、フラグメントで奥行きの割合 dt を求めて手がかりを付ける。",
+      notes: "前回抜いた深度より奥で最も手前の層を1枚ずつ剥がし、前から後ろへ透過率を更新しながら合成する深度ピーリングの芯。offは提出順のまま合成して前後が崩れる。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を HLSL で書いたもの。verify:hlsl と verify:houdini で確認した。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Line SOP で −Z 方向に 7 点を並べる(間隔 1.7、奥へ続く物の列)",
-        "Color SOP で珊瑚色を付ける",
-        "Attribute Wrangle(Run Over: Points)にこのコードを貼り、cue 属性と Cd の変化を見る",
-        "必要なら Copy to Points で球や箱を各点へ置く",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
+        "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "build.py は line → color → attribwrangle を組んで cook し、cue 属性の範囲と並びを確認する作り。verify:hlsl と verify:houdini で確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

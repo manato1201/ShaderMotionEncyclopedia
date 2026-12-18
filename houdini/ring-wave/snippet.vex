@@ -1,0 +1,51 @@
+// リングウェーブ(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(4 × 2.25)の各点に Cd と value を書く。GLSL 版と同じ式を uv に対して評価する。
+// on = 0 が比較の off「止まった1つの輪」、1 が on「広がって消える輪の連なり」。時間の係数は整数周期なので loop 秒で一致する。
+// パラメータ time・loop・amount・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(float x; float y){ float px=frac(x*123.34); float py=frac(y*345.45);
+  float d=px*(px+34.345)+py*(py+34.345); px+=d; py+=d; return frac(px*py); }
+float noise2(vector2 p){ float ix=floor(p.x); float iy=floor(p.y);
+  float fx=frac(p.x); float fy=frac(p.y);
+  float ux=fx*fx*(3.0-2.0*fx); float uy=fy*fy*(3.0-2.0*fy);
+  return lerp(lerp(hash21(ix,iy),hash21(ix+1.0,iy),ux),lerp(hash21(ix,iy+1.0),hash21(ix+1.0,iy+1.0),ux),uy); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v=0.0; float a=0.5;
+  for(int i=0;i<4;i++){ v+=a*noise2(p); p=p*2.03+set(17.3,9.1); a*=0.5; } return v; }
+float pnoise(vector2 p; vector2 shift; float cyc){ return lerp(fbm2(p-shift*cyc),fbm2(p-shift*(cyc-1.0)),cyc); }
+float voroEdge(vector2 p){ float ix=floor(p.x); float iy=floor(p.y);
+  float fx=frac(p.x); float fy=frac(p.y); float f1=8.0; float f2=8.0;
+  for(int j=-1;j<=1;j++){ for(int i=-1;i<=1;i++){
+    float ox=hash21(ix+i,iy+j); float oy=hash21(ix+i+19.19,iy+j+7.7);
+    float rx=i+ox-fx; float ry=j+oy-fy; float d=rx*rx+ry*ry;
+    if(d<f1){ f2=f1; f1=d; } else if(d<f2){ f2=d; } } }
+  return sqrt(f2)-sqrt(f1); }
+
+float time = chf("time"); float loop = chf("loop");
+float amt = chf("amount"); float onF = chf("on");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
+vector2 uvA = uv;
+float phase = time / loop * TAU;
+float cyc = frac(time / loop);
+vector colA = set(0.553, 0.576, 0.608);
+vector colB = set(0.247, 0.847, 0.78);
+vector colC = set(1.0, 0.69, 0.337);
+vector nrm = set(0.0, 0.0, 1.0);
+vector viewDir = set(0.0, 0.0, 1.0);
+vector lightDir = normalize(set(-0.4, 0.75, 0.5));
+vector P0 = @P;
+
+  float age = frac(cyc * 3.0);
+  float radius = 0.3 + age * 2.4;
+  P0.x += lerp(1.3, radius, onF);
+  P0.y += (1.0 - age) * 0.2 * onF;
+
+@P = P0;
+vector col = colA; float alpha = 1.0;
+
+  float ndl = max(dot(nrm, lightDir), 0.0);
+  col = lerp(colA, colB, onF) * (0.4 + 0.6 * ndl) + colC * uv.y * 0.25;
+
+v@Cd = col;
+f@value = (col.x + col.y + col.z) / 3.0 * alpha;
+f@alpha = alpha;

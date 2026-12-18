@@ -1,0 +1,35 @@
+// セカンダリアクション(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 12 点の点列(Line など)。@ptnum を部品番号として、頭・腰・両手・
+// ポニーテール 5 節・マフラー先端側の位置を置く。節ごとに位相を遅らせる。
+// effect_on = 0 では遅れが消え、髪とマフラーが固く付いて動く。
+// パラメータ time・loop・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float phase = (time % loop) / loop * TAU;
+float a = phase * 2.0;
+float jump = 0.42 * (0.5 - 0.5 * cos(a));
+float lag = effect_on;
+vector head = set(0.0, 1.62 + jump, 0.0);
+float raise = 0.5 - 0.5 * cos(a);
+vector pts[] = array(head, set(0.0, 0.92 + jump, 0.0),
+    set(0.25, 1.15 + jump + raise * 0.75, 0.34),
+    set(0.25, 1.15 + jump + raise * 0.75, -0.34),
+    head, head, head, head, head, head, head, head);
+vector p = head + set(-0.10, 0.10, 0.0);
+for (int i = 0; i < 5; i++) {
+    float swing = sin(a - 0.55 * float(i + 1) * lag) * (0.16 + 0.10 * float(i)) * lag;
+    float ang = -0.55 + swing - jump * 0.35 * lag;
+    p += set(-cos(ang) * 0.13, sin(ang) * 0.13 - 0.13 * 0.55, 0.0);
+    pts[4 + i] = p;
+}
+p = set(-0.06, 1.46 + jump, 0.10);
+for (int i = 0; i < 4; i++) {
+    float fi = float(i + 2);
+    float swing = sin(a - 0.75 * (fi + 1.0) * lag + 0.6) * (0.22 + 0.13 * fi) * lag;
+    p += set(-cos(swing) * 0.15, sin(swing) * 0.15 - 0.15 * 0.30, 0.012);
+    if (i >= 1) pts[8 + i] = p;
+}
+v@P = pts[min(@ptnum, 11)];
+f@value = jump;

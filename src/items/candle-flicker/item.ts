@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "candle-flicker",
-  cat: "lightmove",
-  kind: "motion",
-  order: 110,
+  cat: "shader-vfx",
+  kind: "shader",
+  order: 50,
   title: "ろうそくの揺れる明かり",
   aka: ["Candle Flicker", "明かりのちらつき", "炎の揺らぎ"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "傾き 最大約 0.10rad",
     "炎の伸び 1±0.12",
   ],
-  related: ["lighthouse-beam", "light-reveal", "sun-arc-shadow"],
+  related: ["lighthouse-beam", "light-reveal", "sun-arc-shadow"]
 };
 export default meta;

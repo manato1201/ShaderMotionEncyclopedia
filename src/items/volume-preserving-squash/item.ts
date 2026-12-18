@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "volume-preserving-squash",
-  cat: "deform",
-  kind: "shader",
-  order: 2120,
+  cat: "motion-basic",
+  kind: "motion",
+  order: 310,
   title: "体積保存の押し潰し",
   aka: ["Volume Preservation"],
   summary: "一方向へ潰した分だけ他方向へ広げ、変形のヤコビアンの行列式を1に保って体積を一定にする。デモでは上下に潰れるほど横へ広がり、全体の体積が変わらない様子として見せる。",

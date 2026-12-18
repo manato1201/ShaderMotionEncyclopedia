@@ -1,56 +1,89 @@
-// 周期ノイズ(タイル化できる格子)(GLSL)
-// 格子の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 継ぎ目のないタイル模様(周期ノイズ)(GLSL)
+// 芯の計算: 格子座標を周期で折り返してハッシュを引く周期ノイズで、継ぎ目のない繰り返しを作る。
+// 板の uv だけを使う最小再現で、デモの実景そのものではない。on = 1 が「並べても継ぎ目が見えず模様が流れる」、on = 0 が「周期をそろえないため境界に継ぎ目が出る」。
+// ph はループ内の位置(0..1)。時間の係数は整数周期か往復(tri)なので、ループの頭と尻で絵が一致する。
+// Three.js の ShaderMaterial 用。position・uv・modelMatrix・viewMatrix・projectionMatrix は Three.js が渡す。
+
 //== vertex ==
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
+varying float vDepth;
+
 void main() {
   vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vec4 view = viewMatrix * world;
+  vDepth = -view.z;
+  gl_Position = projectionMatrix * view;
 }
 
 //== fragment ==
-uniform float uTime; // @default 0
-uniform float uLoop; // @default 4
-uniform float uOn; // @default 1
-uniform float uFreq; // @default 16
-uniform float uCycles; // @default 2
-uniform float uAmp; // @default 0.2
-uniform vec3 uColorA; // @default 0.2627, 0.3804, 0.9333
-uniform vec3 uColorB; // @default 0.9686, 0.1451, 0.5216
-uniform vec3 uColorC; // @default 1.0000, 0.8392, 0.0392
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uTime;         // 秒
+uniform float uLoop;         // ループ秒数(4)
+uniform float uOn;           // 1 = 並べても継ぎ目が見えず模様が流れる / 0 = 周期をそろえないため境界に継ぎ目が出る
+uniform vec3 uLightDir;
+uniform vec3 uLightColor;
+uniform vec3 uSkyColor;
+uniform vec3 uGroundColor;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
+varying float vDepth;
+
 const float TAU = 6.28318530718;
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vec3 clamp3(vec3 c) {
+  return vec3(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vec2 mod2(vec2 a, float m) { return a - floor(a / m) * m; }
+float periodicNoise(vec2 q, float period) {
+  vec2 i = floor(q);
+  vec2 f = fract(q);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(mod2(i, period));
+  float b = hash21(mod2(i + vec2(1.0, 0.0), period));
+  float c = hash21(mod2(i + vec2(0.0, 1.0), period));
+  float d = hash21(mod2(i + vec2(1.0, 1.0), period));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+vec3 shade(vec2 uv, float ph, float on) {
+  vec2 p = (uv - 0.5) * vec2(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    vec2 tile = vec2(uv.x * 3.0, uv.y * 2.0);
+    vec2 q = tile * 4.0 + vec2(ph * 4.0, 0.0);
+    float v = mix(vnoise(q), periodicNoise(q, 4.0), on);
+    v = 0.65 * v + 0.35 * mix(vnoise(q * 2.0), periodicNoise(q * 2.0, 8.0), on);
+    vec3 col = mix(vec3(0.36, 0.34, 0.32), vec3(0.72, 0.69, 0.64), v);
+    vec2 f = abs(fract(tile) - 0.5);
+    col = mix(col, vec3(0.90, 0.75, 0.40), smoothstep(0.485, 0.5, max(f.x, f.y)) * 0.5);
+    return col;
+ 
+}
+
 void main() {
-  vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  vec2 g = abs(fract(uv * uFreq + ph * uCycles) - 0.5); float v = smoothstep(0.42, 0.5, max(g.x, g.y));
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  vec3 col = mix(base, pat3, uOn);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  vec3 col = shade(vUv, ph, uOn);
+  float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
+  col = mix(col, uFogColor, fog * 0.18);
   gl_FragColor = vec4(col, 1.0);
 }

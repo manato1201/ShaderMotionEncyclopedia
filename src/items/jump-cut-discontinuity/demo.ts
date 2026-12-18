@@ -1,43 +1,41 @@
-/* ジャンプカットで時間を跳ばす。比較の off は「時間が連続して流れる」。 */
+/* ジャンプカット（同じ構図で時間を跳ばす）。比較の off は「姿勢が滑らかに移る」、on は「同じ構図で姿勢が跳ぶ」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createJumpCutDiscontinuity } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "jump-cut-discontinuity",
-  still: 1.40,
+  still: 0.6,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createJumpCutDiscontinuity();
-    subject.group.scale.setScalar(1.12);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.05, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, {title: "ジャンプカット", kind: "timeline", off: "時間が連続して流れる", on: "姿勢が跳ぶ", note: "同一構図でΔt跳躍", seed: 249}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 38;
+    S.camera.position.set(0, 1.6, 4.35);
+    S.target.set(0.15, 1.1, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "同じ構図で姿勢が跳ぶ" : "時間が連続して流れる",
+          tag: on ? "同じ構図で姿勢が跳ぶ" : "姿勢が滑らかに移る",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 48 · freq 7 · cycles 4`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

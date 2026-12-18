@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "ink-spread",
-  cat: "reveal",
+  cat: "shader-sf",
   kind: "shader",
-  order: 130,
+  order: 160,
   title: "インクが広がって現れる",
   aka: ["Ink Spread", "にじみ出現"],
   summary: "種の点からの距離にノイズを足した値へしきい値を当て、インクがにじむように縁を乱しながら広がって形が現れる。距離だけの円形の広がりと比べると、にじみの不規則さがよく分かる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "fBm 4 オクターブ · scale 3.0",
     "wet edge 0.07",
   ],
-  related: ["dissolve", "burn-edge"],
+  related: ["dissolve", "burn-edge"]
 };
 export default meta;

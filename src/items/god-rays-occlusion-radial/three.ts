@@ -1,49 +1,35 @@
-/* ゴッドレイ(遮蔽マスクの放射集積)(Three.js)
-   放射の開閉を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+/* ゴッドレイ(木漏れ日の光の筋, Three.js)
+   太陽の光は木々の隙間を通った分だけが筋になって伸びる。
+   筋は光源から放射し、遮蔽物の影の方向では途切れる。 */
 import * as THREE from "three";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 8;
-export const COUNT = 90;
-export const FREQ = 15;
-export const CYCLES = 3;
-export const AMP = 0.24;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const GODRAYS_LOOP = 8;
 
-export type GodRaysOcclusionRadial = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createGodRaysOcclusionRadial(): GodRaysOcclusionRadial {
-  const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#606c38", "#dda15e", "#fefae0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 36, 26), mats[1]);
-  core.position.y = 1.3; core.castShadow = true; group.add(core);
-  const petals: THREE.Group[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.position.y = 1.3;
-    pivot.rotation.y = (i / COUNT) * TAU;
-    const petal = new THREE.Mesh(new THREE.ConeGeometry(size * 0.62, size * 1.5, 24), mats[i % 3]);
-    petal.scale.set(0.8, 2.4, 0.8);
-    petal.position.set(0, 0.62, 0);
-    petal.castShadow = true;
-    pivot.add(petal); group.add(pivot); petals.push(pivot);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const open = on ? 0.5 + pingpong(ph) * (0.45 + AMP) : 0.12;
-    for (let i = 0; i < COUNT; i++) {
-      petals[i]!.rotation.z = open;
-      petals[i]!.rotation.y = (i / COUNT) * TAU + (on ? ph * TAU : 0);
-    }
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.45 : 1);
-  } };
-
+/** 光の筋 1 本の素材。根元が明るく、先へ向けて消える加算合成 */
+export function shaftMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uOpacity: { value: 0.5 }, uTime: { value: 0 }, uSeed: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uOpacity;
+      uniform float uTime;
+      uniform float uSeed;
+      void main() {
+        float across = sin(vUv.x * 3.14159);          // 横方向は中心が明るい
+        float along = pow(vUv.y, 1.7);                 // 根元(上)が明るい
+        float flicker = 0.85 + 0.15 * sin(uTime * 0.785 + uSeed * 17.0);
+        vec3 col = vec3(1.0, 0.86, 0.58) * across * along * flicker * uOpacity;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
 }

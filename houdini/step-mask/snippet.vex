@@ -1,0 +1,30 @@
+// ステップ関数のマスク(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・steps・edge は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float h = clamp(0.55 + 0.45 * sin(x * 1.4 + 1.0) * cos(y * 1.8), 0.0, 1.0);
+        float steps = chf("steps");
+        float stepped = floor(h * steps) / max(steps - 1.0, 1.0);
+        float hh = lerp(h, clamp(stepped, 0.0, 1.0), on);
+        vector cd = lerp({0.88, 0.74, 0.42}, {0.30, 0.66, 0.28}, smooth(0.08, 0.3, hh));
+        cd = lerp(cd, {0.07, 0.34, 0.20}, smooth(0.38, 0.58, hh));
+        cd = lerp(cd, {0.97, 0.98, 1.0}, smooth(0.84, 0.95, hh));
+        float band = frac(h * steps);
+        float line = (1.0 - smooth(0.0, 0.14, min(band, 1.0 - band))) * chf("edge") * on;
+        cd = lerp(cd, {0.08, 0.10, 0.08}, clamp(line, 0.0, 1.0) * 0.85);
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

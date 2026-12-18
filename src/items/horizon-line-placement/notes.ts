@@ -3,7 +3,7 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "琥珀色の線が目の高さに合わせて上下し、柱を横切る位置が変わる。線より上に出た部分は目の高さより高い部分で、カメラが上がるほど線も柱の上へ登っていく。",
+  lookFor: "カメラが人物の目の高さに来たとき、遠くの人物の目線も線に揃うこと。カメラが上がるほど物の頭は線より下へ沈む。",
   caution: "線は画面の真ん中ではなく目の高さに置く。カメラを傾けると地平線は画面の中で上下するので、傾けた構図では線の位置も一緒にずらす必要がある。",
   tips: [
     "人物の目線の高さに線を合わせると、建物や柱の高さが人の背丈と比べられる",
@@ -13,28 +13,28 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "位置と色は時刻 t と比較の on だけで決まる式で書いてあるので、シーク・コマ送り・比較でも同じ姿になる。カメラの横揺れ ±0.35 が視差を足す。",
+      notes: "視線を水平に保ったままカメラ高さを往復させ、目の高さの線を地平線と重ねて引く。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "デモでは使っていないので、検証は最小の舞台(ハーネス: boxes)で描き、uTime を進めると絵が変わることを確かめている。往復の位相 cyc を頂点から渡し、フラグメントで奥行きの割合 dt を求めて手がかりを付ける。",
+      notes: "地平線(アイレベル)がカメラの目の高さに現れる投影の芯。カメラ高さが変わると人物の頭が線の上下どちらへ出るかで高さが読める。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を HLSL で書いたもの。verify:hlsl と verify:houdini で確認した。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Line SOP で −Z 方向に 7 点を並べる(間隔 1.7、奥へ続く物の列)",
-        "Color SOP で珊瑚色を付ける",
-        "Attribute Wrangle(Run Over: Points)にこのコードを貼り、cue 属性と Cd の変化を見る",
-        "必要なら Copy to Points で球や箱を各点へ置く",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
+        "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "build.py は line → color → attribwrangle を組んで cook し、cue 属性の範囲と Cd の変化を確認する作り。verify:hlsl と verify:houdini で確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

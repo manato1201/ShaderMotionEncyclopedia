@@ -1,6 +1,6 @@
-/* 表面に沿った距離による出現(測地距離)(Three.js)
-   球の表面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+/* 表面を伝う出現(測地距離ディゾルブ)(Three.js)
+   GLSL版(shaders/geodesic-surface-distance-reveal.glsl)の計算を板に貼る最小構成。
+   uniformはuTime・uLoop・uOnと技法のパラメータだけ。 */
 import * as THREE from "three";
 import source from "../../../shaders/geodesic-surface-distance-reveal.glsl?raw";
 import { splitStages } from "../../kit/glsl";
@@ -16,19 +16,7 @@ export function createGeodesicSurfaceDistanceRevealMaterial(): THREE.ShaderMater
       uTime: { value: 0 },
       uLoop: { value: 6 },
       uOn: { value: 1 },
-      uFreq: { value: 11 },
-      uCycles: { value: 1 },
-      uAmp: { value: 0.24 },
-      uColorA: { value: new THREE.Color("#606c38") },
-      uColorB: { value: new THREE.Color("#dda15e") },
-      uColorC: { value: new THREE.Color("#283618") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
+      uFrontWidth: { value: 0.035 }, // 前線の光る帯の幅
     },
   });
 }

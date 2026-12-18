@@ -1,0 +1,34 @@
+// 水しぶき(Houdini / Attribute Wrangle・Run Over: Points)
+// XZ 平面のグリッド(140 点)の各点を水滴として、着水時刻からの弾道で動かす。
+// P に水滴の中心、Cd に水の色、amount に水面からの高さを書く。
+// effect_on = 0 では水滴は水面下に沈む。loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・gravity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash1(float i; float seed)
+{
+    return frac(sin(i * 127.1 + seed * 311.7) * 43758.5453);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float gravity = chf("gravity");
+
+float i = float(@ptnum);
+float lt = frac(time / loop) * loop;
+float ang = hash1(i, 31.0) * TAU;
+float spread = 0.25 + hash1(i, 37.0) * 0.75;
+float speed = 1.2 + (1.0 - spread) * 1.4 + hash1(i, 41.0) * 0.4;
+float tilt = 0.35 + spread * 0.75;
+vector vel = set(cos(ang) * sin(tilt) * speed,
+                 cos(tilt) * speed * 1.35,
+                 sin(ang) * sin(tilt) * speed);
+float age = lt - 0.7 - hash1(i, 47.0) * 0.12;
+vector center = set(vel.x * age,
+                    0.35 + vel.y * age - 0.5 * gravity * age * age,
+                    vel.z * age);
+float alive = (age >= 0.0 && center.y >= 0.35) ? effect_on : 0.0;
+@P = lerp({0, -1, 0}, center, alive);
+v@Cd = {0.55, 0.82, 0.90};
+f@amount = alive * max(center.y - 0.35, 0.0);

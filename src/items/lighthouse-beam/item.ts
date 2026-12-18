@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "lighthouse-beam",
-  cat: "lightmove",
-  kind: "motion",
-  order: 120,
+  cat: "shader-light",
+  kind: "shader",
+  order: 380,
   title: "灯台の回る光",
   aka: ["Lighthouse Beam", "回転灯", "光の束"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "目印 pow(max(cosθ,0),18)",
     "束の長さ 5.2 · 半径 0.85",
   ],
-  related: ["candle-flicker", "spot-sweep"],
+  related: ["candle-flicker", "spot-sweep"]
 };
 export default meta;

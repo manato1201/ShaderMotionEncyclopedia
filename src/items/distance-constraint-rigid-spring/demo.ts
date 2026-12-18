@@ -1,35 +1,33 @@
-/* 距離拘束(剛体とばね)。比較の off は「距離が自由に変わる」。 */
+/* 伸びない鎖・ロープ。柱の間の鎖と重りが揺れ、輪の間隔が保たれるかどうかを見る。
+   比較の off は「間隔が伸び縮みする」、on は「間隔が一定に保たれる」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createDistanceConstraintRigidSpring } from "./three";
+import { LOOP, createDistanceConstraint } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "distance-constraint-rigid-spring",
-  still: 1.40,
+  still: 0.7,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createDistanceConstraintRigidSpring();
+    S.studio({ focus: new THREE.Vector3(0, 1.35, 0), shadowExtent: 5 });
+    const subject = createDistanceConstraint();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    addDiagram(S.scene, { title: "距離拘束(剛体とばね)", kind: "geometry", off: "距離が自由に変わる", on: "距離を一定に保つ", note: "|p1-p2|=d0へ射影", seed: 137 }, [-1.6, 2.2, 0.2], -0.45).scale.setScalar(0.78);
+
     S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
+    S.camera.position.set(0.5, 2.0, 5.6);
+    S.target.set(0, 1.35, 0);
+
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const { minGap, maxGap } = subject.state;
         return {
-          tag: on ? "距離が一定に保たれる" : "距離が自由に変わる",
+          tag: on ? "輪の間隔が一定に保たれる" : "間隔が伸び縮みする",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 82 · freq 13 · cycles 3`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · 輪 21 個`,
+            `間隔 ${fmt.num(minGap)}〜${fmt.num(maxGap)}m(ばらつき ${fmt.num(maxGap - minGap)}m)`,
           ],
         };
       },

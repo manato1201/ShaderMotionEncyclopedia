@@ -1,18 +1,18 @@
-/* 腕振りと体幹の反回旋 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 歩行の腕振りと体幹の反回旋 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "arm-swing-counter-rotation",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 2050,
-  title: "腕振りと体幹の反回旋",
+  order: 10,
+  title: "歩行の腕振りと体幹の反回旋",
   aka: ["Arm Swing and Counter-Rotation"],
-  summary: "腕を振るのは飾りではなく、脚の回転の反動を消すためである。デモでは関節の連なりの揺れを体幹の回旋の模式として見せ、対側同士の同期は考え方として示す。",
+  summary: "歩行では反対側の腕と脚が前に出て、肩と骨盤が逆に回ることで脚の回転の反動を消す。デモはベルト上をその場歩行するマネキンで、同側同時の歩きと比べる。",
   loop: 10,
   uses: ["film", "ui"],
   impressions: ["dreamy", "explanatory"],
-  compare: { off: "腕と同側の脚が前に出る", on: "反対側の腕と脚が前に出る" },
-  values: ["loop 10s", "count 40 · freq 11", "cycles 1 / loop · amp 0.42", "#b388ff → #651fff → #84ffff"],
+  compare: { off: "同側の腕と脚が同時に出る", on: "反対側の腕と脚が前に出る" },
+  values: ["loop 10s", "歩調 96 歩/分 · 16 歩 / loop", "肩と骨盤は逆回旋"],
 };
 export default meta;

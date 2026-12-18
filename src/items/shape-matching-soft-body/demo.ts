@@ -1,42 +1,50 @@
-/* 形状マッチングの軟体。比較の off は「形が崩れたまま戻らない」。 */
+/* 潰れて戻るソフトボディ(形状マッチング)。ゼリーの立方体をプレスで潰し、
+   on は元の形へ引き戻されてぷるぷる揺れながら立方体に戻る。
+   off は復元が弱く、潰れたままゆっくりしか戻らない。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createShapeMatchingSoftBody } from "./three";
+import { createJellyPress, jellyState } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "shape-matching-soft-body",
-  still: 1.40,
+  still: 1.75,   // プレスで最も潰れた瞬間(元の形のゴーストと対比)
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createShapeMatchingSoftBody();
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, {title: "形状マッチング軟体", kind: "geometry", off: "崩れたまま戻らない", on: "目標形状へ戻る", note: "最適回転Rで整列", seed: 438}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    S.studio({ focus: new THREE.Vector3(0, 1.3, 0), floor: "plain" });
+    const press = createJellyPress();
+    S.scene.add(press.group);
+    // 元の形(1.05 の立方体、台の天面 0.49)の半透明ゴースト。
+    // 潰れた実物と重ねて、復元の目標形状が見えるようにする
+    const ghost = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 1.05, 1.05),
+      new THREE.MeshPhysicalMaterial({ color: "#ffc4a8", transparent: true, opacity: 0.16,
+        roughness: 0.3, depthWrite: false }),
+    );
+    ghost.position.y = 0.49 + 1.05 / 2;
+    const ghostEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(ghost.geometry),
+      new THREE.LineBasicMaterial({ color: "#ffb08a", transparent: true, opacity: 0.55 }),
+    );
+    ghost.add(ghostEdges);
+    S.scene.add(ghost);
+    S.camera.fov = 38;
+    S.camera.position.set(2.0, 1.95, 4.1);
+    S.target.set(0, 1.15, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        press.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const s = jellyState(t, on);
         return {
-          tag: on ? "目標形状へ引き戻される" : "形が崩れたまま戻らない",
+          tag: on ? "元の形へ引き戻される" : "潰れたまま戻らない",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 24 · freq 3 · cycles 1`,
+            `高さ ${fmt.pct(s.height)} · 潰れ ${fmt.num(s.squashPct, 0)}%`,
+            `形状の復元率 ${fmt.pct(s.recovered)}`,
           ],
         };
       },
-      select: [subject.group],
+      select: [press.group],
     };
   },
 };

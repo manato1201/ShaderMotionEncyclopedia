@@ -1,50 +1,41 @@
-/* 流れの場の線(ベクトル場を短い線で描く)。比較の off は「まっすぐ平行な線」、on は「場の向きに沿う線」。 */
+/* 風の流れ（岩を回り込む風と草のなびき）。比較の off は「風が岩をすり抜けて直進」、on は「岩を回り込み後ろで渦を巻く」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { createFlowFieldLinesMaterial, createFlowFieldLinesMesh } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
-
-const COUNT = 900;
 
 const demo: Demo = {
   id: "flow-field-lines",
   still: 2.0,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.3, 0) });
-    const srcA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 32, 24), S.mat.ceramic("bone"));
-    srcA.position.set(-2.05, 1.35, 0);
-    const srcB = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 24), S.mat.matte("graphite"));
-    srcB.position.set(2.05, 1.35, 0);
-    srcA.castShadow = srcB.castShadow = true;
-    S.scene.add(srcA, srcB, S.props.mark(1.5, "teal"));
-    const mat = studio.bind(S.track(createFlowFieldLinesMaterial()));
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    const main = S.track(createFlowFieldLinesMesh(mat, COUNT));
-    S.scene.add(main);
-
-    S.camera.fov = 34;
-    S.camera.position.set(2.6, 2.4, 5.2);
-    S.target.set(0, 1.3, 0);
-
+    S.studio({ floor: "none", focus: new THREE.Vector3(0, 0.8, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 2.6, 6.6);
+    S.target.set(0, 0.8, 0);
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-
+        subject.update(t, on);
       },
-      hud(_t, on) {
+      hud(t, on) {
         return {
-          tag: on ? "場の向きに沿う線" : "まっすぐ平行な線",
+          tag: on ? "岩を回り込み後ろで渦を巻く" : "風が岩をすり抜けて直進",
           lines: [
-            `bend ${fmt.num(on ? u.uBend!.value : 0)}m · 線分 ${fmt.num(u.uSegLen!.value)}m · 900 本`,
-            on ? "dir = normalize(1, dy/dx, dz/dx)" : "dir = (1, 0, 0)",
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      uniforms: [
-        { key: "uBend", label: "流れのうねりの大きさ(m)", min: 0.0, max: 0.7, step: 0.01, value: 0.35, unit: "m", digits: 2, apply: (v) => (u.uBend!.value = v) },
-        { key: "uSegLen", label: "線分の長さ(m)", min: 0.06, max: 0.3, step: 0.01, value: 0.16, unit: "m", digits: 2, apply: (v) => (u.uSegLen!.value = v) },
-      ],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

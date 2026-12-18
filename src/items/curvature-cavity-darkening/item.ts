@@ -1,18 +1,18 @@
-/* 曲率による窪みの暗さ — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 窪みに汚れが溜まる質感(曲率マスク) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "curvature-cavity-darkening",
-  cat: "lighting",
+  cat: "shader-surface",
   kind: "shader",
-  order: 2540,
-  title: "曲率による窪みの暗さ",
+  order: 80,
+  title: "窪みに汚れが溜まる質感(曲率マスク)",
   aka: ["Curvature Cavity Darkening"],
-  summary: "凹んだ所は光が届きにくく汚れも溜まるため、曲率マップを暗さや質感の分布に使える。デモでは溝の底が暗く稜線が明るい模様として見せる。",
+  summary: "凹んだ所は光が届きにくく汚れも溜まり、稜線は擦れて明るくなる。曲率マップを汚れや摩耗の分布に使うと、石や金属の質感が一気に実物らしくなる。",
   loop: 10,
   uses: ["game", "film"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "曲率を無視した一様な面", on: "溝は暗く稜線は明るい" },
-  values: ["loop 10s", "count 24 · freq 11", "cycles 1 / loop · amp 0.26", "#f4a261 → #264653 → #e9c46a"],
+  compare: { off: "一様な石色", on: "溝は暗く汚れ、稜線は明るい" },
+  values: ["loop 10s", "溝14本の石柱", "岩の塊"],
 };
 export default meta;

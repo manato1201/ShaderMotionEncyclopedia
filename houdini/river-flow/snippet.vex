@@ -1,0 +1,27 @@
+// 川の流れ(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・foam は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float streak = 0.5 + 0.5 * sin(x * 4.0 - on * ph * 37.699 + sin(y * 9.0) * 1.5);
+        float shore = (1.0 - smooth(0.25, 0.85, abs(y * 0.9)));
+        float foam_zone = smooth(0.55, 0.9, abs(y * 0.9));
+        float foam = foam_zone * smooth(0.6, 0.85, streak) * chf("foam") * (0.25 + 0.75 * on);
+        vector cd = lerp({0.25, 0.65, 0.63}, {0.08, 0.35, 0.43}, shore);
+        cd += (streak - 0.5) * 0.15;
+        cd = lerp(cd, {0.92, 0.97, 0.97}, clamp(foam, 0.0, 1.0));
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

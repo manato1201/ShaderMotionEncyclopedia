@@ -1,39 +1,44 @@
-/* エイム拘束とアップベクター。比較の off は「向きを手で合わせ続ける」。 */
+/* 目標を向き続けるエイム拘束。台座の砲塔が、周回するドローンへ
+   ヨーとピッチだけで向き続け、背びれが常に真上を保つ(アップベクター固定)。
+   比較の off は「砲塔が正面で固定され、目標を見失う」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createAimConstraintUpVector } from "./three";
+import { aimState, createAimTurret } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
 const demo: Demo = {
   id: "aim-constraint-up-vector",
-  still: 2.80,
+  still: 1.6,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createAimConstraintUpVector();
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
+    S.studio({ focus: new THREE.Vector3(0, 1.1, 0), floor: "plain" });
+    const pedestal = S.props.pedestal(0.95, 0.42, "teal");
+    S.scene.add(pedestal);
+    const turret = createAimTurret();
+    turret.group.position.y = pedestal.userData.top as number;
+    S.scene.add(turret.group);
+    for (const x of [-3.1, 3.1]) {
+      const c = S.props.column(3.0, 0.2);
+      c.position.set(x, 0, -2.6);
+      S.scene.add(c);
+    }
     S.camera.fov = 36;
-    S.camera.position.set(-4.55, 3.97, 7.02);
-    S.target.set(-0.9, 1.2, 0);
-    addDiagram(S.scene, { title: "エイムとアップ", kind: "arrows", off: "向きを手で合わせ続ける", on: "目標へ向きが自動追従", note: "right = up x fwd", seed: 11 }, [-2.35, 2.0, -1.1], 0.38);
+    S.camera.position.set(3.4, 2.5, 5.6);
+    S.target.set(0, 1.25, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        turret.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const s = aimState(t, on);
         return {
-          tag: on ? "目標へ向きが自動追従" : "向きを手で合わせ続ける",
+          tag: on ? "目標へ自動で向き続ける" : "正面で固定・目標を見失う",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 68 · freq 11 · cycles 1`,
+            `ヨー ${fmt.deg(s.yawDeg)} · ピッチ ${fmt.deg(s.pitchDeg)} · ロール 0°`,
+            `目標まで ${fmt.num(s.dist)} m · 向きの誤差 ${fmt.deg(s.errDeg)}`,
           ],
         };
       },
-      select: [subject.group],
+      select: [turret.group],
     };
   },
 };

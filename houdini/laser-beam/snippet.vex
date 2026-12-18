@@ -1,0 +1,25 @@
+// レーザービーム(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float dist = abs(y - 0.0);
+        float core = (1.0 - smooth(0.0, 0.28, dist));
+        float flicker = 0.88 + 0.12 * sin(ph * 50.2655);
+        float hit = (1.0 - smooth(0.0, 0.5, length(set(x - 1.5, y, 0.0))));
+        vector cd = lerp({0.12, 0.12, 0.14}, lerp({1.0, 0.2, 0.33}, {1.0, 1.0, 1.0}, core) * chf("intensity") * flicker, on * clamp(core + hit, 0.0, 1.0));
+        float alpha = on * clamp(0.2 + core, 0.0, 1.0);
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

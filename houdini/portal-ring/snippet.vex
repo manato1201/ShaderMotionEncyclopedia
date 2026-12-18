@@ -1,0 +1,14 @@
+// ポータル(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを門の膜とみなし、極座標の渦の明るさを書く。
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+float r = length(set(@P.x, @P.y, 0.0));
+float ang = atan2(@P.y, @P.x);
+float spin = time / 6.0 * 12.5663706;
+float swirl = ang + (1.0 - r) * 4.2 * amount - spin;
+float bands = 0.5 + 0.5 * sin(swirl * 3.0 + noise(set(swirl, r * 3.0, 0.0)) * 7.0);
+float bright = (0.25 + 0.75 * bands) * fit(r, 0.0, 1.0, 0.4, 1.0) * on;
+bright *= fit(r, 0.965, 1.0, 1.0, 0.0);
+f@value = bright;
+v@Cd = set(0.25 * bright, 0.85 * bright, 0.95 * bright);

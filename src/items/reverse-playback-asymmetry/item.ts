@@ -1,18 +1,18 @@
-/* 逆再生(時間の向きを反転する) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 逆再生で滝が逆流する — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "reverse-playback-asymmetry",
-  cat: "interpolation",
+  cat: "motion-special",
   kind: "motion",
-  order: 2330,
-  title: "逆再生(時間の向きを反転する)",
+  order: 130,
+  title: "逆再生で滝が逆流する",
   aka: ["Reverse Playback"],
-  summary: "逆再生では落下が上昇に、拡散が収束に変わり、因果の向きが逆転して見える。デモでは円形の道を辿る要素として、軌跡を逆向きに読む考え方を見せる。",
+  summary: "逆再生では落下が上昇に、拡散が収束に変わり、因果の向きが逆転して見える。不可逆な動きほど逆再生の違和感が強く、演出として効く。",
   loop: 8,
   uses: ["ui", "diagram"],
   impressions: ["calm", "soft"],
-  compare: { off: "始まりから終わりへ進む", on: "終わりから始まりへ戻る" },
-  values: ["loop 8s", "count 37 · freq 12", "cycles 4 / loop · amp 0.33", "#2a9d8f → #e9c46a → #e76f51"],
+  compare: { off: "通常再生で水が落ちる", on: "逆再生で水が岩壁を登る" },
+  values: ["loop 8s", "時間倍率 ±1.0x", "滝と滝壺・水滴の軌跡"],
 };
 export default meta;

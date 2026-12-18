@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "newtons-cradle",
-  cat: "physics",
+  cat: "motion-physics",
   kind: "motion",
-  order: 100,
+  order: 180,
   title: "ニュートンのゆりかご(端の球だけが動く)",
   aka: ["Newton's Cradle", "衝突球", "運動量が端から端へ渡る玩具"],
   summary:
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "周期 2.0s(ループ内に3周期)",
     "衝突は1.0sごと · 中央3個は静止",
   ],
-  related: ["bounce-energy", "pendulum-wave", "domino-chain"],
+  related: ["pendulum-wave", "domino-chain"]
 };
 export default meta;

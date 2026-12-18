@@ -1,18 +1,18 @@
-/* ライトマーチングによる体積影 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 雲塊の体積影(ライトマーチング) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "light-marching-volumetric-shadow",
-  cat: "volumetrics",
+  cat: "shader-light",
   kind: "shader",
-  order: 2090,
-  title: "ライトマーチングによる体積影",
+  order: 360,
+  title: "雲塊の体積影(ライトマーチング)",
   aka: ["Light Marching"],
-  summary: "ライトマーチングは視線の各標本点から光源方向へもう一度レイマーチし、途中の密度で光がどれだけ弱まるかを求める。デモでは塊の内部に影の濃淡が入る様子として見せる。",
+  summary: "視線の各標本点から光源方向へもう一度レイマーチし、途中の密度で光がどれだけ弱まるかを求める。太陽に照らされた雲の底と奥が暗く沈み、地面の丘にも濃く柔らかい雲影が落ちる様子と、内部まで一様に明るい雲を比べる。",
   loop: 5,
   uses: ["film", "diagram"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "内部まで一様に光が届く", on: "密度の奥ほど光が弱まる" },
-  values: ["loop 5s", "count 93 · freq 8", "cycles 4 / loop · amp 0.27", "#0b3d5c → #1b9aaa → #f4f1de"],
+  compare: { off: "雲の内部まで一様に明るい", on: "雲の底と奥が暗く沈む" },
+  values: ["loop 5s", "雲の球 46", "最大光学的厚さ τ 2.7", "最奥の透過率 7%"],
 };
 export default meta;

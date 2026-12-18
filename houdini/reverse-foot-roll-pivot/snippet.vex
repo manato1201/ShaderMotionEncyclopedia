@@ -1,26 +1,56 @@
-// リバースフットの転がり支点(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に市松の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 歩行の足裏ローリング(踵から爪先へ)(VEX / Attribute Wrangle, Run Over: Points)
+// 接地した足の支点が踵→足裏→爪先へ移り、ベルト速度で足が運ばれる。
+// off は足首回転だけで爪先が滑る。
+// on = 1 が技法側、0 が比較側(足首だけで回して爪先が滑る)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float belt_speed = chf("belt_speed");  // ベルト速度 (既定 1.1)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = ((floor(uv.x * freq) + floor(uv.y * freq) + floor(ph * cycles * 2.0)) % 2.0);
-v += 0.15 * sin(ph * M_TWO_PI);
-vector colorA = set(0.059, 0.463, 0.431);
-vector colorB = set(0.369, 0.918, 0.831);
-vector colorC = set(0.980, 0.800, 0.082);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float gait = frac(ph * 2.0);
+float stanceK = gait < 0.6 ? gait / 0.6 : 0.0;
+float swingK = gait >= 0.6 ? (gait - 0.6) / 0.4 : 0.0;
+float footX = 0.0;
+float pitch = 0.0;
+float lift = 0.0;
+if (gait < 0.6) {
+  footX = lerp(0.55, -0.55, stanceK);
+  pitch = on > 0.5 ? lerp(0.42, -0.63, stanceK) : sin(stanceK * 3.14159265) * 0.35;
+} else {
+  footX = lerp(-0.55, 0.55, swingK);
+  lift = sin(swingK * 3.14159265) * 0.30;
+  pitch = lerp(-0.63, 0.42, swingK) * (on > 0.5 ? 1.0 : 0.4);
+}
+float beltShift = frac(ph * belt_speed * 0.5);
+vector pos = set(0.0, 0.0, 0.0);
+float isBelt = 0.0;
+float isPivot = 0.0;
+if (u > 0.80) {
+  float s = (u - 0.80) / 0.20;
+  float bx = frac(s + beltShift) * 3.4 - 1.7;
+  pos = set(bx, 0.16, 0.38);
+  isBelt = 1.0;
+} else if (u > 0.74) {
+  pos = set(footX + (stanceK - 0.5) * 0.72, 0.20, 0.0);
+  isPivot = 1.0;
+} else if (u < 0.42) {
+  float s = u / 0.42;
+  vector2 local = set((s - 0.5) * 0.72, 0.06);
+  pos = set(footX + local.x * cos(pitch) - local.y * sin(pitch),
+             0.18 + lift + local.x * sin(pitch) + local.y * cos(pitch), 0.0);
+} else {
+  float s = (u - 0.42) / 0.32;
+  vector2 ankle = set(footX - 0.18 * cos(pitch), 0.30 + lift);
+  pos = set(ankle.x + sin(s * 0.45) * 0.35, ankle.y + s * 1.0, 0.0);
+}
+vector center = pos;
+float shade = u;
+float pscale = isPivot > 0.5 ? 1.7 : 1.0;
+vector col = isPivot > 0.5 ? set(0.95, 0.76, 0.30) : (isBelt > 0.5 ? set(0.30, 0.32, 0.38) : (u < 0.42 ? set(0.70, 0.23, 0.18) : set(0.25, 0.45, 0.70)));
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

@@ -9,28 +9,28 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "波打つ面を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "路面の先に空色の鏡像面を置き、かすめ角で不透明度を上げる下位蜃気楼の最小実装。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 7・cycles 2・amp 0.4 がデモとそろう。",
+      notes: "地表近くの屈折率勾配で光線が上へ曲がり、空が路面に映る下位蜃気楼の芯。地平線より下で空色を鏡像サンプルし、かすめ角で強める。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。hython での確認は未実施。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

@@ -1,0 +1,61 @@
+// 汚れ(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(4 × 3)の各点に、汚れた塗装の色を Cd、汚れマスクを amount に書く。
+// まだら(fbm)・垂れ筋・下部の黒ずみ・錆の重なりは GLSL 版と同じ考え方。
+// effect_on = 0 では塗りたての色。汚れは静止しているので loop で頭と尻が一致する。
+// パラメータ time・loop・effect_on・grime は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+
+float vnoise(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1, iy), ux),
+                lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux), uy);
+}
+
+float fbm(float xIn; float yIn) { float x = xIn; float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 3; i++)
+    {
+        v += a * vnoise(x, y);
+        x *= 2.13;
+        y *= 2.13;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float effect_on = chf("effect_on");
+float grime_amt = chf("grime");
+
+float ux = @P.x / 4.0 + 0.5;
+float uy = @P.y / 3.0 + 0.5;
+
+float blotch = smooth(0.42, 0.78, fbm(ux * 9.0, uy * 5.0));
+float streak = smooth(0.62, 0.9, vnoise(ux * 90.0, uy * 2.0)) * smooth(0.15, 0.95, uy);
+float bottom = (1.0 - smooth(0.0, 0.30, uy));
+float edge = (1.0 - smooth(0.0, 0.06, min(uy, 1.0 - uy)));
+float grime = clamp(blotch * 0.75 + streak * 0.65 + bottom * 0.8 + edge * 0.5, 0.0, 1.0);
+grime *= grime_amt * effect_on;
+float rust = smooth(0.55, 0.8, fbm(ux * 22.0 + 7.3, uy * 14.0 + 7.3))
+           * (1.0 - smooth(0.1, 0.65, uy)) * effect_on * grime_amt;
+
+vector col = {0.028, 0.160, 0.270};                 // 塗装 #2e6f8e の線形値
+col = lerp(col, {0.16, 0.14, 0.11}, grime * 0.85);
+col = lerp(col, {0.42, 0.20, 0.09}, clamp(rust, 0.0, 1.0) * 0.9);
+v@Cd = col;
+f@amount = grime;

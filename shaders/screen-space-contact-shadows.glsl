@@ -1,63 +1,54 @@
-// スクリーンスペース接触影(GLSL)
-// 勾配の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
-//== vertex ==
-varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
-void main() {
-  vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
+// 接触影(スクリーンスペース・コンタクトシャドウ)(GLSL)
+// 接点から短い距離(range0.35m)だけ辿る接触影を、ボールと木箱の接地部へ解析的に置く近似。
+// 板の uv に対する最小再現で、デモの場面そのものではない。uOn = 0 が比較の off。
+// 時間は位相 ph = fract(uTime / uLoop) で進み、ループの頭と尻で絵が一致する。
+//== common ==
 
-//== fragment ==
-uniform float uTime; // @default 0
+const float TAU = 6.28318530718;
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float noise2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y); }
+float fbm2(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vec2 p) { vec2 ip = floor(p); vec2 fp = fract(p); float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j));
+    vec2 o = vec2(hash21(ip + g), hash21(ip + g + vec2(19.19, 7.7))); vec2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, vec2(0.0, 0.0))) + min(max(d.x, d.y), 0.0); }
+
+//== vertex ==
+uniform float uTime; // @default 1.0
 uniform float uLoop; // @default 6
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 10
-uniform float uCycles; // @default 2
-uniform float uAmp; // @default 0.57
-uniform vec3 uColorA; // @default 0.0627, 0.0000, 0.1686
-uniform vec3 uColorB; // @default 0.6157, 0.3059, 0.8667
-uniform vec3 uColorC; // @default 0.8784, 0.6667, 1.0000
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
-const float TAU = 6.28318530718;
 void main() {
-  vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+//== fragment ==
+uniform float uTime; // @default 1.0
+uniform float uLoop; // @default 6
+uniform float uOn; // @default 1
+varying vec2 vUv;
+vec3 shade(vec2 uv, float ph, float on) {
+  vec2 p = (uv - vec2(0.5, 0.30)) * vec2(1.6, 1.0);
+  vec3 bg = mix(vec3(0.55, 0.60, 0.66), vec3(0.78, 0.82, 0.86), uv.y);
+  float ground = smoothstep(0.01, -0.01, p.y + 0.02);
+  vec3 col = mix(bg, vec3(0.72, 0.68, 0.60), ground);
+  float bounce = abs(sin(ph * TAU * 2.0));
+  vec2 ball = vec2(-0.34, 0.16 + bounce * 0.42);
+  float contactBall = exp(-pow((p.x - ball.x + 0.06) / (0.16 + bounce * 0.14), 2.0)) * smoothstep(0.10, 0.0, abs(p.y + 0.02));
+  float contactCrate = exp(-pow((p.x - 0.38) / 0.30, 2.0)) * smoothstep(0.08, 0.0, abs(p.y + 0.02));
+  float contact = max(contactBall * (1.0 - bounce * 0.55), contactCrate);
+  col *= 1.0 - contact * 0.55 * on;
+  float crate = sdBox2(p - vec2(0.38, 0.20), vec2(0.24, 0.20)) - 0.02;
+  col = mix(col, vec3(0.62, 0.45, 0.28), smoothstep(0.008, -0.008, crate));
+  col = mix(col, vec3(0.85, 0.35, 0.28), smoothstep(0.008, -0.008, length(p - ball) - 0.16));
+  return col;
+}
+void main() {
   float ph = fract(uTime / uLoop);
-  float v = clamp(uv.y + sin((uv.x * 2.0 + ph * uCycles) * TAU) * uAmp * 0.5, 0.0, 1.0);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(shade(vUv, ph, uOn), 1.0);
 }

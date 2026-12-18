@@ -1,25 +1,25 @@
-/* 予告による予測可能性 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 次のカードが覗くUI（横スクロールの予告） — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/predictive-preview-affordance.glsl|.hlsl・houdini/predictive-preview-affordance/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "操作前に行き先が予測できる条件を思い浮かべて見る。予告が本体と混同されるほど大きくないかも確認する。",
-  caution: "予告を見せすぎると現在の内容への集中を妨げる。予測と実際の結果がずれると信頼を損なう。",
-  tips: ["予告は方向と存在だけを伝える", "予告と結果の方向を一致させる"],
+  lookFor: "画面の右端に次の写真カードが少し見えているかを見る。送る動きの途中でも先が読める。",
+  caution: "覗きが大きすぎると主役のカードが小さくなる。8-15% 程度が目安。",
+  tips: ["端に次を見せるだけで横スクロールが伝わる", "影や段差で重なりを伝えると更に読める"],
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "スマートフォンの画面を canvas に描き、カード 5 枚を 1.2 秒ごとに送る。on は次のカードがカード幅の約 13% 覗き、off は画面内に収まって次が見えない。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "格子の計算を位相で進める。freq 3・cycles 1・amp 0.38 がデモとそろう。",
+      notes: "カード5枚を覗き幅13%のレイアウトで並べ、1.2秒ごとに1枚送る。off は全幅表示で次のカードが見えない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・peek を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと結果が見える",
       ],
-      notes: "グリッドの各点に格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点でGLSL版と同じ計算をし、value と Cd を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

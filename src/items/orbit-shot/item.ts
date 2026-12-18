@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "orbit-shot",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 110,
+  order: 200,
   title: "周回ショット(対象のまわりを回る)",
   aka: ["Orbit Shot", "360°ショット", "回り込み"],
   summary:
@@ -15,6 +15,6 @@ const meta: ItemMeta = {
   impressions: ["immersive", "explanatory"],
   compare: { off: "正面のまま", on: "対象のまわりを回る" },
   values: ["半径 6", "高さ 2.2", "1周 360° / 6s", "角速度 60°/s", "FOV 40°"],
-  related: ["dolly-zoom"],
+  related: ["dolly-zoom"]
 };
 export default meta;

@@ -1,6 +1,0 @@
-// コントラスト(S字カーブ)(Houdini / Attribute Wrangle・Run Over: Points)
-// 表示色の Cd の各成分を smoothstep の S 字へ strength ぶん寄せる。パラメータはスペアパラメータで出す。
-float strength = chf("strength");
-vector s = v@Cd;
-vector curved = s * s * (set(3, 3, 3) - 2.0 * s);
-v@Cd = clamp(lerp(s, curved, strength), set(0, 0, 0), set(1, 1, 1));

@@ -1,0 +1,23 @@
+// 溶ける蝋(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(固いままの蝋)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float seg = floor(ux * 14.0);
+ float seed = noise(set(seg, 7.0, 0.0)) * 0.5 + 0.5;
+ float dripLen = (0.15 + 0.55 * seed) * amount * on;
+ float inDrip = (1.0 - smooth(0.05, 0.24, abs(ux * 14.0 - seg - 0.5))) * smooth(1.0 - dripLen - 0.05, 1.0 - dripLen + 0.05, uy);
+ float melt = smooth(0.72 - amount * 0.25, 0.98, uy) * on;
+ vector wax = lerp({0.92,0.85,0.72}, {0.98,0.80,0.55}, melt);
+ v@Cd = lerp(wax, {0.82,0.52,0.22}, inDrip * 0.8);
+ f@effect = inDrip;

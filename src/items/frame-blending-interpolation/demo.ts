@@ -1,53 +1,96 @@
-/* フレームブレンド(平均による中間生成)。比較の off は「段差のあるコマ送り」。 */
+/* フレームブレンド。速く跳ねるボールが 8fps のコマ送りで進み、
+   on では前後のコマが重なって二重像のまま滑らかに見える。
+   比較の off は「段差のあるコマ送り」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createFrameBlendingInterpolationMaterial } from "./three";
+import { phase } from "../../kit/math";
+import { BLEND_LOOP, SOURCE_FPS, frameBlend, frameTime } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
+/** ボールの軌道。左右へ往復しながら跳ねる */
+function ballPos(t: number, out: THREE.Vector3): THREE.Vector3 {
+  const u = phase(t, BLEND_LOOP);
+  const x = Math.sin(u * Math.PI * 2) * 2.5;
+  const y = 0.42 + Math.abs(Math.sin(u * Math.PI * 6)) * 1.5;
+  return out.set(x, y, 0);
+}
+
 const demo: Demo = {
   id: "frame-blending-interpolation",
-  still: 1.75,
+  still: 2.62,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    addDiagram(S.scene, { title: "フレームブレンド", kind: "timeline", off: "段差コマ送り", on: "二重像で滑らか", note: "中間=(A+B)/2 平均合成", seed: 179 }, [-1.72, 2.52, 0.3], 0.3).scale.setScalar(0.54);
-    const mat = studio.bind(createFrameBlendingInterpolationMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ focus: new THREE.Vector3(0, 1.2, 0), shadowExtent: 6 });
+    // 床の目盛りと背後の壁(コマの段差が読みやすい)
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 3.6), S.mat.matte("graphite"));
+    wall.position.set(0, 1.8, -1.6);
+    wall.receiveShadow = true;
+    S.scene.add(wall);
+    for (let i = -4; i <= 4; i++) {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 3.6), S.mat.matte("stone"));
+      stripe.position.set(i, 1.8, -1.58);
+      S.scene.add(stripe);
+    }
+    const ballGeo = new THREE.SphereGeometry(0.42, 44, 30);
+    const mkBall = (opacity: number) => {
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: "#ff6f61", roughness: 0.35, clearcoat: 0.5,
+        transparent: true, opacity, depthWrite: opacity >= 1,
+      });
+      const m = new THREE.Mesh(ballGeo, mat);
+      m.castShadow = opacity >= 1;
+      S.scene.add(m);
+      return m;
+    };
+    // 本体と、前後のコマの残像 2 つ
+    const main = mkBall(1);
+    const ghostPrev = mkBall(0.45);
+    const ghostNext = mkBall(0.45);
+    // 白い帯(回転と位置が読みやすい)
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 12, 48), S.mat.ceramic("bone"));
+    main.add(band);
+
+    S.camera.fov = 40;
+    S.camera.position.set(0, 1.9, 6.4);
+    S.target.set(0, 1.25, 0);
+
+    const tmp = new THREE.Vector3();
+    let blend = 0;
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        const lt = phase(t, BLEND_LOOP) * BLEND_LOOP;
+        blend = frameBlend(lt);
+        const ft = frameTime(lt);
+        if (!on) {
+          // コマ送り: コマ境界の位置で止まり、次コマで跳ぶ
+          ballPos(ft, tmp);
+          main.position.copy(tmp);
+          ghostPrev.visible = ghostNext.visible = false;
+          (main.material as THREE.MeshPhysicalMaterial).opacity = 1;
+        } else {
+          // 前後のコマを重みで重ねる。本体は平均位置で薄く、二重像が残る
+          ballPos(ft, tmp);
+          ghostPrev.position.copy(tmp);
+          ballPos(ft + 1 / SOURCE_FPS, tmp);
+          ghostNext.position.copy(tmp);
+          main.position.lerpVectors(ghostPrev.position, ghostNext.position, blend);
+          ghostPrev.visible = ghostNext.visible = true;
+          (ghostPrev.material as THREE.MeshPhysicalMaterial).opacity = 0.5 * (1 - blend) + 0.12;
+          (ghostNext.material as THREE.MeshPhysicalMaterial).opacity = 0.5 * blend + 0.12;
+          (main.material as THREE.MeshPhysicalMaterial).opacity = 0.55;
+        }
+        main.rotation.z = -main.position.x * 1.4;
       },
       hud(t, on) {
+        const lt = phase(t, BLEND_LOOP) * BLEND_LOOP;
         return {
           tag: on ? "二重像で滑らかに見える" : "段差のあるコマ送り",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `t ${fmt.sec(lt)} / ${BLEND_LOOP}s`,
+            `source ${SOURCE_FPS}fps · blend ${on ? fmt.num(blend, 2) : "0.00"}`,
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 10, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.35, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: [main],
     };
   },
 };

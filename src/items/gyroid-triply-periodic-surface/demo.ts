@@ -1,35 +1,33 @@
-/* ジャイロイド(周期曲面・極小曲面の近似)。比較の off は「平坦な面」。 */
+/* ジャイロイド格子。周期構造のブロックが台座の上で回る。
+   比較の off は「中身の詰まった塊」、on は「穴の続く格子」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createGyroidTriplyPeriodicSurface } from "./three";
+import { LOOP, createGyroid } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "gyroid-triply-periodic-surface",
-  still: 3.50,
+  still: 1.8,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    addDiagram(S.scene, { title: "ジャイロイド", kind: "wave", off: "平坦な面", on: "絡む周期曲面", note: "sinx·cosy+…=0 三方向周期", seed: 207 }, [-1.55, 2.26, 0.3], 0.3).scale.setScalar(0.58);
-    const subject = createGyroidTriplyPeriodicSurface();
+    S.studio({ focus: new THREE.Vector3(0, 1.25, 0), shadowExtent: 5 });
+    const subject = createGyroid();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
+
+    S.camera.fov = 35;
+    S.camera.position.set(1.6, 2.3, 4.9);
+    S.target.set(0, 1.22, 0);
+
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const ph = (((t / LOOP) % 1) + 1) % 1;
         return {
-          tag: on ? "絡み合う周期的な曲面" : "平坦な面",
+          tag: on ? "穴の続く格子ブロック" : "中身の詰まった塊",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 47 · freq 10 · cycles 2`,
+            `t ${fmt.sec(ph * LOOP)} / ${LOOP}s · 回転 ${fmt.deg(ph * 360)}`,
+            on ? `1 辺 3 周期 · ${subject.state.triangles.toLocaleString()} 三角形` : "同じ外形で中身だけ違う",
           ],
         };
       },

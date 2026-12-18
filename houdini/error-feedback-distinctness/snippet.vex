@@ -1,25 +1,51 @@
-// 誤りフィードバックの区別(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// エラー時の横揺れ(入力フォーム)(VEX / Attribute Wrangle, Run Over: Points)
+// 失敗時に振幅が exp(-3.2t) で減衰する約 9Hz の横揺れを与え、off では成功と同じ弾みに替える最小形。
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ value を書く。
+// on = 0 が比較の off。時間の係数は整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p)
+{
+    vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+                lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float segd(vector2 p; vector2 a; vector2 b)
+{
+    vector2 pa = p - a; vector2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(vector2 p; vector2 c; float r) { return (1.0 - smooth(r * 0.85, r, length(p - c))); }
+float rbox(vector2 p; vector2 c; vector2 s)
+{
+    vector2 d = abs(p - c) - s;
+    return (1.0 - smooth(-0.01, 0.01, max(d.x, d.y)));
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
-float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.145, 0.388, 0.922);
-vector colorB = set(0.576, 0.773, 0.992);
-vector colorC = set(0.961, 0.620, 0.043);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float t01 = frac(time / loop);
+float phase = t01 * TAU;
+float fx = 0.0;
+
+  vector col = lerp(set(0.82,0.85,0.88), set(0.94,0.95,0.96), uv.y);
+  float local=frac(t01*2.0)*5.0;
+  float dt=max(local-2.3,0.0);
+  float act=((local) >= (2.3) ? 1.0 : 0.0)*((4.3) >= (local) ? 1.0 : 0.0);
+  float shake=act*on*0.045*exp(-dt*3.2)*sin(dt*56.55);
+  float pop=act*(1.0-on)*0.05*sin(clamp(dt/0.9,0.0,1.0)*3.14159);
+  vector2 o=set(shake,pop);
+  col=lerp(col,set(1.0,1.0,1.0),rbox(uv,set(0.5,0.55)+o,set(0.34,0.36)));
+  float field=rbox(uv,set(0.5,0.62)+o,set(0.26,0.055));
+  vector fieldCol=lerp(set(0.75,0.78,0.82),set(0.85,0.25,0.22),act*on);
+  fieldCol=lerp(fieldCol,set(0.20,0.65,0.40),act*(1.0-on));
+  col=lerp(col,fieldCol,field);
+  col=lerp(col,set(0.16,0.42,0.85),rbox(uv,set(0.5,0.36)+o,set(0.26,0.06)));
+  fx=on*act*(0.4+0.6*exp(-dt*3.2));
+v@Cd = col;
+f@value = fx;

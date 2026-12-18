@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "節点が増える場所と、反発で隙間が保たれる様子を見る。自己交差を避ける仕組みも確認する。",
+  lookFor: "輪が折れ畳み形へ移るにつれて密集していく所を見る。デモでは近傍反発や自己交差回避は計算していない。",
   caution: "反発の範囲設定を誤ると、線が絡んで自己交差する。",
   tips: ["分割の条件で成長の速さが決まる", "反発の半径が皺の細かさを決める"],
   methods: {
     three: {
       lang: "ts",
-      notes: "曲線の粒を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "ポリプ260個を折れ畳まれる輪の上に弧長等間隔で置く近似。成長で折れ畳みが深くなり輪の長さが伸びる。近傍反発は解かない。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 6・cycles 2・amp 0.6 がデモとそろう。",
+      notes: "成長量に応じて輪の折れ畳み(高調波)を深くし、点を弧長で再配分して間隔を保つ近似。近傍反発を解く完全な微分成長シミュレーションではない。off は単純な輪。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・folds を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

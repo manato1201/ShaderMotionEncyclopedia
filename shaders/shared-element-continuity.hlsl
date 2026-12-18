@@ -1,6 +1,7 @@
-// 共通要素の連続性(同じ物として運ぶ)(HLSL / Shader Model 6.0)
-// GLSL 版と同じ縞の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 共通要素遷移(写真カードがそのまま拡大)(HLSL / Shader Model 6.0)
+// FLIP遷移:要素の矩形(位置・大きさ)を補間し、中身も一緒に拡大する。
+// off はフェードアウトして別の場所にフェードインする。
+// On = 1 が技法側、0 が比較側(消えて別の場所に現れる)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,15 +12,7 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float Duration;  // 遷移にかかる秒数 (既定 1.2)
 };
 static const float TAU = 6.28318530718;
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
@@ -33,13 +26,32 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
+    float2 uv = In.uv;
     float ph = frac(Time / Loop);
-    float v = 0.5 + 0.5 * sin((In.uv.x * Freq + ph * Cycles) * TAU);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+  float tSec = ph * 4.0;
+  float lt = tSec < 2.0 ? tSec : 4.0 - tSec;
+  float k = clamp(lt / Duration, 0.0, 1.0);
+  k = k * k * (3.0 - 2.0 * k);
+  float2 fromC = float2(0.24, 0.34);
+  float2 toC = float2(0.54, 0.58);
+  float fromW = 0.30;
+  float toW = 0.78;
+  float2 center = lerp(fromC, toC, k);
+  float w = lerp(fromW, toW, k);
+  float alpha = 1.0;
+  if (On < 0.5) {
+    if (k < 0.5) { center = fromC; w = fromW; alpha = 1.0 - k * 2.0; }
+    else { center = toC; w = toW; alpha = k * 2.0 - 1.0; }
+  }
+  float2 local = (uv - center) / float2(w, w * 0.72);
+  float inRect = (1.0 - smoothstep(0.50, 0.52, abs(local.x))) * (1.0 - smoothstep(0.50, 0.52, abs(local.y)));
+  float3 photo = lerp(float3(0.25, 0.55, 0.80), float3(0.65, 0.85, 0.95), local.y + 0.5);
+  photo = lerp(photo, float3(0.30, 0.55, 0.35), (1.0 - smoothstep(-0.20, -0.05, local.y)));
+  photo += float3(0.95, 0.75, 0.30) * (1.0 - smoothstep(0.12, 0.16, length(local - float2(0.28, 0.24))));
+  float3 col = float3(0.12, 0.13, 0.18);
+  float listCard = (1.0 - smoothstep(0.0, 0.02, abs(uv.x - 0.24) - 0.15)) * (1.0 - smoothstep(0.0, 0.02, abs(uv.y - 0.34) - 0.11));
+  col = lerp(col, float3(0.22, 0.24, 0.30), listCard * 0.8);
+  col = lerp(col, photo, inRect * alpha);
+  float value = inRect * alpha;
+    return float4(col, 1.0);
 }

@@ -1,6 +1,7 @@
-// シャッター角と動きのぼけ(HLSL / Shader Model 6.0)
-// GLSL 版と同じ波の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// シャッター角とモーションブラー(HLSL / Shader Model 6.0)
+// 露光時間=シャッター角/360×フレーム間隔の間に進んだ位置を標本化して
+// 重ねる。像は進行方向の後方へ伸びる。
+// On = 1 が技法側、0 が比較側(瞬間露光で像が止まる)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,35 +12,37 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float ShutterDeg;  // シャッター角(度) (既定 270)
+    float Fps;  // フレームレート (既定 24)
+    float Count;  // 既定 60
 };
 static const float TAU = 6.28318530718;
-struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
-struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
+struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; uint inst : SV_InstanceID; };
+struct VSOut { float4 pos : SV_Position; float3 col : COLOR0; };
 VSOut VSMain(VSIn In)
 {
+    float i = float(In.inst);
+    float u = i / max(Count - 1.0, 1.0);
+    float ph = frac(Time / Loop);
+  float exposure = ShutterDeg / 360.0 / Fps;
+  float ghost = floor(u * 6.0);
+  float along = frac(u * 6.0);
+  float tNow = ph * 4.0;
+  float speed = 2.6;
+  float carX = -2.0 + frac(tNow * 0.42) * 4.0;
+  float back = On > 0.5 ? ghost / 5.0 * exposure * speed * 3.2 : 0.0;
+  float2 body = float2(carX - back + (along - 0.5) * 0.95, 0.72 + sin(along * 3.14159265) * 0.30);
+  if (along > 0.82) body.y = 0.48;
+  float3 center = float3(body.x, body.y, 0.0);
+  float shade = 1.0 - ghost / 6.0;
+  float pscale = ghost < 0.5 ? 1.25 : 1.05;
+  float3 col = lerp(float3(0.85, 0.30, 0.25), float3(0.95, 0.60, 0.40), ghost / 5.0);
     VSOut Out;
-    Out.pos = mul(ViewProj, mul(World, float4(In.pos, 1.0)));
-    Out.uv = In.uv;
+    Out.pos = mul(ViewProj, mul(World, float4(center + In.pos * pscale * 1.35, 1.0)));
+    Out.col = col * (0.55 + 0.45 * shade);
     return Out;
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
-    float ph = frac(Time / Loop);
-    float v = 0.5 + 0.5 * sin((In.uv.y * Freq + sin((In.uv.x * 2.0 + ph * Cycles) * TAU) * Amp) * TAU);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    return float4(In.col, 1.0);
 }

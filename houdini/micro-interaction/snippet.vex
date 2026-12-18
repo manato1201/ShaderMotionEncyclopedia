@@ -1,0 +1,26 @@
+// マイクロインタラクション(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(18 点)を粒子として、いいねボタンの位置から弾けさせる。
+// タップ時刻(0.6s と 2.2s)からの経過だけで位置が決まる。
+// P に粒子の中心、Cd に粒子の色、amount に弾けの進み具合を書く。
+// effect_on = 0 では粒子は出ない。loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・burst_speed は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float burst_speed = chf("burst_speed");
+
+float i = float(@ptnum);
+float lt = frac(time / loop) * loop;
+float age = -1.0;
+if (lt >= 0.6) age = lt - 0.6;
+if (lt >= 2.2) age = lt - 2.2;
+float ang = i / 18.0 * TAU + float(int(i) % 2) * 0.17;
+float speed = (0.85 + float(int(i) % 3) * 0.22) * burst_speed;
+float d = speed * age * (1.0 - age * 0.55);
+vector center = set(cos(ang) * d, 1.0 + sin(ang) * d - 0.35 * age * age, 0.0);
+float alive = (age >= 0.0 && age <= 0.7) ? effect_on : 0.0;
+@P = lerp({0, -1, 0}, center, alive);
+v@Cd = {0.95, 0.30, 0.42};
+f@amount = alive * clamp(age / 0.7, 0.0, 1.0);

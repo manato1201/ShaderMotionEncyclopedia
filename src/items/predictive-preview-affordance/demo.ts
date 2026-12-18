@@ -1,56 +1,41 @@
-/* 予告による予測可能性。比較の off は「操作するまで次が見えない」。 */
+/* 次のカードが覗くUI（横スクロールの予告）。比較の off は「次が見えず送れるか分からない」、on は「次のカードが端に覗いている」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createPredictivePreviewAffordanceMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "predictive-preview-affordance",
-  still: 2.10,
+  still: 0.8,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createPredictivePreviewAffordanceMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    addDiagram(S.scene, {title: "予告の予測可能性", kind: "timeline", off: "操作まで次が見えぬ", on: "次が先に見える", note: "preview=次の断片", seed: 368}, [-3.75, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.85;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 2.0, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 38;
+    S.camera.position.set(0, 2.05, 6.9);
+    S.target.set(0, 2.0, 0);
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
-          tag: on ? "次の一部が先に見える" : "操作するまで次が見えない",
+          tag: on ? "次のカードが端に覗いている" : "次が見えず送れるか分からない",
           lines: [
             `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 3, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.38, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

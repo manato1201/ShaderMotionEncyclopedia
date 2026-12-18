@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "shot-reverse-shot",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 2080,
+  order: 320,
   title: "切り返しで会話を組み立てる",
-  aka: ["Shot / Reverse Shot"],
-  summary: "話す側と聞く側を交互に見せると、視線の向きが互いを指し合う。デモでは棒の列の強調の交代として、切り返しの往復の模式を見せる。",
+  aka: ["ショット・リバースショット"],
+  summary: "話す側と聞く側を肩越しに交互に映すと、視線の向きが互いを指し合い、会話の主導権や反応が読める。映画・ドラマの会話シーンの基本文法。",
   loop: 6,
-  uses: ["ui", "diagram"],
+  uses: ["film", "game"],
   impressions: ["dreamy", "explanatory"],
-  compare: { off: "一人だけが映り続ける", on: "二人が交互に映り視線が合う" },
-  values: ["loop 6s", "count 28 · freq 4", "cycles 4 / loop · amp 0.18", "#a5d6a7 → #2e7d32 → #fff59d"],
+  compare: { off: "引きの固定画", on: "肩越しに切り返す会話" },
+  values: ["loop 6s", "4 ショット", "1.5 秒ごとに切り返し"],
 };
 export default meta;

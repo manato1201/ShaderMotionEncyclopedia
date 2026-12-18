@@ -1,42 +1,41 @@
-/* ドメインの曲げ。比較の off は「頂点を曲げて内側が潰れる」。 */
+/* 形を弧に沿って曲げる（ドメインベンド）。比較の off は「まっすぐな橋」、on は「弧に沿って曲がる橋」。 */
 import * as THREE from "three";
-import { addDiagram } from "../../kit/diagram";
 import { fmt } from "../../kit/hud";
-import { createSdfBendDomain } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "sdf-bend-domain",
-  still: 2.10,
+  still: 2.2,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createSdfBendDomain();
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.9, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "ドメインの曲げ", kind: "path", off: "頂点が潰れる曲げ", on: "座標を曲げて沿わせる", note: "評価座標を回して曲げる", seed: 3146 }, [-3.25, 2.2, -1.3], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 3.0, 7.0);
+    S.target.set(0, 0.9, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "座標を曲げて形を沿わせる" : "頂点を曲げて内側が潰れる",
+          tag: on ? "弧に沿って曲がる橋" : "まっすぐな橋",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 70 · freq 13 · cycles 3`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

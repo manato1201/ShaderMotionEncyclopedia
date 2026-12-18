@@ -1,36 +1,36 @@
-/* 形状マッチングの軟体 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 潰れて戻るソフトボディ(形状マッチング) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/shape-matching-soft-body.glsl|.hlsl・houdini/shape-matching-soft-body/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "粒子群が元の形を保とうとするかを見る。引く強さで軟らかさが変わることを追う。",
+  lookFor: "プレスで潰れたゼリーと、元の立方体の半透明ゴーストの差を見る。プレスが上がったあと、ぷるぷる揺れながらゴーストの形へ戻る様子。潰れた分だけ横へ膨らむ近似も見る。デモは形状マッチングの当てはめ計算自体は行わず、減衰振動で復元を表す。",
   caution: "大きな変形では当てはめが不安定になることがある。",
   tips: ["粒子群を分けて局所的に当てはめる", "回転の抽出が要になる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "群れを時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "潰れ量に応じて頂点を膨らませ、復元は減衰振動の解析解で元の高さへ引き戻す。off は復元が弱い。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 3・cycles 1・amp 0.2 がデモとそろう。",
+      notes: "変形から最適な剛体回転(極分解)を求め、元の形をその回転で置いた目標位置へ引き戻す形状マッチングの芯。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

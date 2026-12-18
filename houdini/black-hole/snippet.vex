@@ -1,0 +1,107 @@
+// ブラックホール(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 星空を中心へ引き込む歪み、回転する筋を持つ降着円盤(向こう側は上下の弧)、黒い円と縁の光の輪を重ねる。
+// on = 0 が「ただの星空」、on = 1 が「円盤をまとったブラックホール」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・disk_glow・hole_radius は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float diskGlow; float holeRadius)
+{
+    vector2 p = (uv - 0.5) * set(1.78, 1.0);
+    float ang = ph * TAU;
+    float r = length(p);
+    // 星空(中心へ引き込む歪みを掛けた座標で引く)
+    vector2 sp = p * (1.0 + on * 0.55 * exp(-r * 3.2));
+    vector2 g = sp * 34.0;
+    vector2 cell = floor(g);
+    vector2 f = frac(g) - set(0.5, 0.5);
+    float rnd = hash21(cell);
+    vector2 offs = set(hash21(cell + set(13.13, 13.13)), hash21(cell + set(41.41, 41.41))) - set(0.5, 0.5);
+    float sd = length(f - offs * 0.6);
+    float star = exp(-sd * 9.0) * (rnd >= 0.90 ? 1.0 : 0.0) * (0.4 + 0.6 * frac(rnd * 5.7));
+    vector col = set(0.008, 0.010, 0.022) + set(0.05, 0.04, 0.10) * fbm(p * 2.2 + 4.0);
+    col += set(0.85, 0.90, 1.0) * star * 0.8;
+    // 円盤: 楕円座標で半径を測る。向こう側は上下の弧として別に描く
+    float tilt = 0.30;
+    vector2 q = set(p.x, p.y / tilt);
+    float qr = length(q);
+    float qa = atan2(q.y, q.x);
+    float streak = 0.55 + 0.45 * sin(qa * 3.0 + log(max(qr, 0.05)) * 14.0 - ang * 2.0
+      + 2.2 * vnoise(set(qa * 2.0, qr * 9.0 - ph * 4.0)));
+    float diskBand = smooth(holeRadius * 1.25, holeRadius * 2.1, qr)
+      * (1.0 - smooth(0.62, 0.95, qr));
+    float doppler = 0.55 + 0.75 * clamp(-p.x * 1.6, -0.6, 1.0);
+    vector diskCol = lerp(set(1.0, 0.45, 0.12), set(1.0, 0.82, 0.55),
+      clamp(1.4 - qr * 1.5, 0.0, 1.0));
+    float disk = diskBand * streak * doppler;
+    // 向こう側の弧: 黒い円の上下に回り込む
+    vector2 q2 = set(p.x, (abs(p.y) - holeRadius * 0.92) / 0.55);
+    float qr2 = length(q2);
+    float arcBand = smooth(holeRadius * 1.05, holeRadius * 1.7, qr2)
+      * (1.0 - smooth(0.55, 0.85, qr2));
+    float arcStreak = 0.6 + 0.4 * sin(atan2(q2.y, q2.x) * 3.0 + log(max(qr2, 0.05)) * 12.0 - ang * 2.0);
+    float arc = arcBand * arcStreak * (0.5 + 0.5 * doppler);
+    col += diskCol * (disk + arc * 0.85) * diskGlow * on;
+    // ジェット: 上下へ細く伸びる淡い光
+    float jet = exp(-abs(p.x) * 26.0) * exp(-abs(p.y) * 2.6) * (0.7 + 0.3 * sin(ang * 3.0));
+    col += set(0.35, 0.55, 1.0) * jet * 0.35 * on;
+    // 黒い円と縁の光の輪(最後に上書き)
+    float hole = 1.0 - smooth(holeRadius * 0.98, holeRadius * 1.02, r);
+    col = lerp(col, set(0.0, 0.0, 0.0), hole * on);
+    float ring = exp(-abs(r - holeRadius * 1.08) * 90.0);
+    col += set(1.0, 0.75, 0.45) * ring * 0.9 * on;
+    // 手前側の円盤は黒い円を横切る(下半分をもう一度重ねる)
+    float front = disk * (p.y <= 0.0 ? 1.0 : 0.0) * smooth(holeRadius * 0.7, holeRadius * 1.1, abs(p.x) + abs(p.y) * 2.0);
+    col += diskCol * front * diskGlow * on * 0.9;
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float disk_glow = chf("disk_glow");
+float hole_radius = chf("hole_radius");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, disk_glow, hole_radius);
+vector col_off = shade(uv, ph, 0.0, disk_glow, hole_radius);
+v@Cd = col;
+f@effect = length(col - col_off);

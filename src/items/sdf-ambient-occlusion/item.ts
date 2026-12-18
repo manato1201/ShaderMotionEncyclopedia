@@ -1,18 +1,18 @@
-/* 距離場の環境遮蔽 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 隅や窪みが暗くなる環境遮蔽(AO) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "sdf-ambient-occlusion",
-  cat: "sdf",
+  cat: "shader-light",
   kind: "shader",
-  order: 2170,
-  title: "距離場の環境遮蔽",
+  order: 550,
+  title: "隅や窪みが暗くなる環境遮蔽(AO)",
   aka: ["SDF Ambient Occlusion"],
-  summary: "隅や窪みでは距離が伸びず、開けた面では距離がそのまま伸びる。デモでは球の表面の模様として、窪みの暗さが深さで変わる考え方をなぞらえる。",
+  summary: "隅や窪みでは周りの物に遮られて環境光が届きにくい。距離場で遮蔽を近似して暗くすると、接地部や隙間が締まって物の存在感が出る。",
   loop: 6,
   uses: ["game", "ui"],
   impressions: ["soft", "dreamy"],
-  compare: { off: "窪みも開けた面も同じ明るさ", on: "窪みほど暗くなる" },
-  values: ["loop 6s", "count 35 · freq 12", "cycles 2 / loop · amp 0.54", "#264653 → #2a9d8f → #e9c46a"],
+  compare: { off: "隅まで一様に明るい", on: "窪みや接地部が暗く締まる" },
+  values: ["loop 6s", "遮蔽物8個", "最暗部の明るさ表示"],
 };
 export default meta;

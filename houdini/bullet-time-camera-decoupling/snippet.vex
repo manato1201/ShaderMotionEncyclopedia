@@ -1,25 +1,41 @@
-// バレットタイム(被写体とカメラの時間分離)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// バレットタイム(止まった瞬間をカメラが巡る)(Houdini / Attribute Wrangle・Run Over: Points)
+// 被写体の時刻とカメラの時刻を分離するバレットタイムの芯。onは被写体時刻を凍結し、カメラ角度だけが巡る。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.024, 0.839, 0.627);
-vector colorB = set(0.067, 0.541, 0.698);
-vector colorC = set(1.000, 0.820, 0.400);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float subjectPh = lerp(ph, 0.35, on);                       // 被写体だけ止める
+float camAngle = TAU * ph;                                 // カメラは巡り続ける
+vector2 subject = set(lerp(-0.34, 0.34, subjectPh), -0.05 + 0.42 * sin(subjectPh * 3.14159)); // 跳躍の頂点で凍結
+float disc = (1.0 - smooth(0.12, 0.14, length(p - subject)));
+float parallax = frac(uv.x + cos(camAngle) * 0.22);       // 背景だけ視差で流れる
+float pillars = (1.0 - smooth(0.06, 0.10, abs(parallax - 0.5)));
+float debris = (1.0 - smooth(0.03, 0.05, length(p - subject - set(0.22, 0.16))));
+col = lerp(colA, colB, uv.y);
+col = lerp(col, colB * 0.55, pillars * 0.7);
+col = lerp(col, colC, max(disc, debris));
+value = disc + 0.5 + 0.5 * cos(camAngle);
+disp = set(sin(camAngle) * 0.18 * amt, 0.0, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

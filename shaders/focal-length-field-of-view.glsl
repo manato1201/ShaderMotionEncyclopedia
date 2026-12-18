@@ -1,56 +1,60 @@
-// 焦点距離と画角の関係(GLSL)
-// 放射の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 焦点距離と画角(24〜85mm)(GLSL)
+// 撮影位置を固定し、焦点距離 24〜85mm に対応する倍率で街並みを拡大する最小形。off は 35mm 固定。
+// 時間は位相 phase = uTime / uLoop * 2π で使い、係数は整数周期なのでループの頭と尻が一致する。
+// uOn = 0 が比較の off。Three.js の ShaderMaterial 用(position・uv と行列は Three.js が渡す)。
+// @harness geometry=boxes
+
 //== vertex ==
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 10
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 15
-uniform float uCycles; // @default 4
-uniform float uAmp; // @default 0.48
-uniform vec3 uColorA; // @default 0.9569, 0.6353, 0.3804
-uniform vec3 uColorB; // @default 0.1490, 0.2745, 0.3255
-uniform vec3 uColorC; // @default 0.9137, 0.7686, 0.4157
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
+
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a; vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+float disc(vec2 p, vec2 c, float r) { return smoothstep(r, r * 0.85, length(p - c)); }
+float rbox(vec2 p, vec2 c, vec2 s) {
+  vec2 d = abs(p - c) - s;
+  return smoothstep(0.01, -0.01, max(d.x, d.y));
+}
+
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
-  float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin(ang * uFreq + ph * uCycles * TAU); v *= (1.0 - smoothstep(0.25, 1.15, r));
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  vec3 col = mix(base, pat3, uOn);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float t01 = fract(uTime / uLoop);
+  float phase = t01 * TAU;
+  float on = uOn;
+  float fx = 0.0;
+
+  float k=0.5-0.5*cos(phase);
+  float focal=mix(35.0,mix(24.0,85.0,k),on);
+  float zoom=focal/35.0;
+  vec2 p=(uv-vec2(0.5,0.45))*vec2(1.6,1.0)/zoom+vec2(0.5,0.45);
+  vec3 col=mix(vec3(0.55,0.68,0.82),vec3(0.85,0.88,0.90),p.y);
+  for (int i=0;i<6;i++) {
+    float x=0.08+float(i)*0.17;
+    float h=0.28+0.22*hash21(vec2(float(i),4.0));
+    col=mix(col,vec3(0.62,0.55,0.48),rbox(p,vec2(x,h*0.5+0.12),vec2(0.065,h*0.5)));
+  }
+  col=mix(col,vec3(0.70,0.38,0.28),rbox(p,vec2(0.5,0.55),vec2(0.045,0.43)));
+  col=mix(col,vec3(0.35,0.48,0.42),smoothstep(0.10,0.02,length((p-vec2(0.5,1.02))*vec2(1.0,1.8))));
+  col=mix(col,vec3(0.42,0.44,0.46),rbox(p,vec2(0.5,0.06),vec2(0.6,0.06)));
+  fx=on*clamp((focal-24.0)/61.0,0.15,1.0);
   gl_FragColor = vec4(col, 1.0);
 }

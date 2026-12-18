@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "morph-transition",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1080,
+  order: 260,
   title: "モーフ(形が溶けて別の形になる)",
   aka: ["Morph Transition", "モーフィング"],
   summary: "主役の形そのものが溶けて別の形へ変わり、背景も一緒に次の場面へ移るつなぎ方。同じ物が姿を変えたように見えるので、変身や成長、製品の世代交代の表現に向く。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "頂点 49 × 33 の格子で補間",
     "色も青緑→琥珀へ補間、ease inOutCubic",
   ],
-  related: ["cross-dissolve-scenes", "blur-transition", "squash-stretch"],
+  related: ["cross-dissolve-scenes", "blur-transition", "squash-stretch"]
 };
 export default meta;

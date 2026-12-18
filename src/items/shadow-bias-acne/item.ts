@@ -1,19 +1,19 @@
-/* 影のバイアスとアクネ(縞の除去) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 影の縞(アクネ)を消すバイアス — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "shadow-bias-acne",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 1120,
-  title: "影のバイアスとアクネ(縞の除去)",
+  order: 560,
+  title: "影の縞(アクネ)を消すバイアス",
   aka: ["Shadow Bias", "シャドウアクネ", "ピーターパン現象"],
-  summary: "影マップの深度比較に小さな下駄を履かせ、自分自身を影と誤判定する縞(アクネ)を消す。デモは床を左右に分け、右半分だけバイアスを入れて縞の有無を並べる。このデモは影マップではなくテクセル中心の深度を式で再現し、バイアスは固定値で面の傾きには応じない。",
+  summary: "影マップの深度比較に小さな下駄を履かせ、自分自身を影と誤判定する縞(シャドウアクネ)を消す。上げ過ぎると影が物から離れて浮く。",
   loop: 8,
   uses: ["game", "diagram", "film"],
   impressions: ["explanatory", "tense"],
-  compare: { off: "バイアスなし(全面に縞)", on: "右半分だけバイアス 0.18" },
-  values: ["bias 0.18(右半分だけ)", "テクセル 0.10(ワールド単位)", "光 仰角 18°(浅い角度)", "球 x=-0.95±0.45 / 8s"],
-  related: ["shadow-pcf-soft", "contact-shadow-cue", "sun-arc-shadow"],
+  compare: { off: "屋根全体にバイアスなしで縞が出る", on: "左の縞と右の消えた面を1枚の屋根で比べる" },
+  values: ["loop 8s", "バイアス0.18", "屋根の斜面と球"],
+  related: ["shadow-pcf-soft", "contact-shadow-cue", "sun-arc-shadow"]
 };
 export default meta;

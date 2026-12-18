@@ -3,34 +3,34 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "発生場所が波頭や衝突部に限られるかを見る。粒の寿命で泡が消えることも確認する。",
-  caution: "閾値と発生率の調整が難しく、出し過ぎると画面が白く埋まる。二次粒子は流体へ影響を返さない近似が普通である。",
+  lookFor: "泡が波頭の砕ける所に限られるかを見る。デモは波頭のクレスト量で水面の頂点色を白くし、飛沫スプライトを添える近似で、二次粒子の生成自体は行わない。",
+  caution: "実制作では閾値と発生率の調整が難しく、出し過ぎると画面が白く埋まる。二次粒子は流体へ影響を返さない近似が普通である。",
   tips: ["発生条件を可視化して調整する", "寿命と減衰で量を制御する"],
   methods: {
     three: {
       lang: "ts",
-      notes: "放射の開閉を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "波面頂点を動かし、クレストの砕け具合が大きい場所へ泡の点を出す最小実装。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "同心円の計算を位相で進める。freq 8・cycles 2・amp 0.495 がデモとそろう。",
+      notes: "波面の砕け具合(クレストの高さと急峻さ)から泡生成ポテンシャルを作り、流れで運ばれて残る泡にする芯。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に同心円の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

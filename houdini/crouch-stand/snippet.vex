@@ -1,0 +1,55 @@
+// しゃがみと起き上がり(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 15 点の点列(Line など)。@ptnum を関節番号として、腰・胸・頭・膝・足首・肩・肘・手首を置く。
+// 膝は 2 ボーン IK で解き、足は床に固定される。Copy to Points で球を置くと関節が見える。
+// effect_on = 0 では膝を曲げず、体全体を縦に縮めるだけの動きになる。
+// パラメータ time・loop・effect_on は「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float x = time % loop;
+float c = 0.0;
+if (x < 1.0) c = 0.0;
+else if (x < 2.2) { float u = (x - 1.0) / 1.2; c = u * u * (3.0 - 2.0 * u); }
+else if (x < 3.4) c = 1.0;
+else if (x < 4.6) { float u = (x - 3.4) / 1.2; c = 1.0 - u * u * (3.0 - 2.0 * u); }
+vector hip = set(lerp(0.0, -0.18, c), lerp(0.92, 0.52, c), 0.0);
+float lean = lerp(0.05, 0.58, c);
+vector chest = hip + set(sin(lean), cos(lean), 0.0) * 0.55;
+vector head = chest + set(sin(lean * 0.7), cos(lean * 0.7), 0.0) * 0.34;
+vector ankleL = set(0.02, 0.09, 0.15);
+vector ankleR = set(0.02, 0.09, -0.15);
+// 膝の IK(太もも・すね各 0.46)
+vector kneeL = ankleL;
+vector kneeR = ankleR;
+for (int side = 0; side < 2; side++) {
+    vector h = hip + set(0.0, 0.0, (side == 0) ? 0.13 : -0.13);
+    vector a = (side == 0) ? ankleL : ankleR;
+    float dx = h.x - a.x;
+    float dy = h.y - a.y;
+    float len = max(sqrt(dx * dx + dy * dy), 1e-4);
+    float d = clamp(len, 0.1, 0.92 - 1e-4);
+    float a1 = d * 0.5;
+    float hh = sqrt(max(0.46 * 0.46 - a1 * a1, 0.0));
+    float ux = dx / len;
+    float uy = dy / len;
+    vector knee = set(a.x + ux * a1 + uy * hh, a.y + uy * a1 - ux * hh, h.z);
+    if (side == 0) kneeL = knee; else kneeR = knee;
+}
+vector shL = chest + set(0.0, 0.0, 0.24);
+vector shR = chest + set(0.0, 0.0, -0.24);
+vector wrL = shL + set(lerp(0.04, 0.46, c), lerp(-0.62, -0.52, c), 0.05);
+vector wrR = shR + set(lerp(0.04, 0.46, c), lerp(-0.62, -0.52, c), -0.05);
+vector joints[] = array(hip, chest, head,
+    hip + set(0.0, 0.0, 0.13), kneeL, ankleL,
+    hip + set(0.0, 0.0, -0.13), kneeR, ankleR,
+    shL, lerp(shL, wrL, 0.5) + set(-0.06, -0.05, 0.07), wrL,
+    shR, lerp(shR, wrR, 0.5) + set(-0.06, -0.05, -0.07), wrR);
+vector p = joints[min(@ptnum, 14)];
+if (effect_on < 0.5) {
+    // 膝を曲げずに縦へ縮めるだけ(off の比較)
+    vector base = joints[min(@ptnum, 14)];
+    p = set(base.x, base.y, base.z);
+    if (@ptnum != 5 && @ptnum != 8) p.y *= 1.0 - 0.38 * c;
+}
+v@P = p;
+f@value = c;

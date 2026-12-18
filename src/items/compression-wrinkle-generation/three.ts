@@ -1,44 +1,41 @@
-/* 圧縮方向からの皺生成(Three.js)
-   波打つ面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+/* 関節の皺(圧縮で寄る布・皮膚)(Three.js)
+   曲げで内側に生じる圧縮ひずみに比例して、圧縮方向と直交する皺の振幅を出す芯。曲げ角が大きいほど深く寄る。
+   update(t, on) の t は秒、on=false が比較の off。ループ 4s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 4;
-export const COUNT = 41;
-export const FREQ = 4;
-export const CYCLES = 4;
-export const AMP = 0.53;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type CompressionWrinkleGeneration = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createCompressionWrinkleGeneration(): CompressionWrinkleGeneration {
   const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#606c38", "#dda15e", "#fefae0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const side = Math.ceil(Math.sqrt(COUNT));
-  const cells: THREE.Mesh[] = [];
-  const geo = new THREE.SphereGeometry(size * 0.62, 24, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); cells.push(m);
+  const cloth = new THREE.MeshStandardMaterial({ color: "#7fb069", roughness: 0.75 });
+  const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.8, 8, 18), cloth);
+  upper.position.y = 1.55;
+  const elbow = new THREE.Group();
+  elbow.position.y = 1.05;
+  const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.75, 8, 18), cloth);
+  fore.position.y = -0.5;
+  elbow.add(fore);
+  const wrinkles: THREE.Mesh[] = [];
+  for (let k = 0; k < 4; k++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 28), cloth);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.02 - k * 0.11;
+    wrinkles.push(ring); group.add(ring);
   }
+  group.add(upper, elbow);
   return { group, update(t, on) {
     const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % side, cz = Math.floor(i / side);
-      const u = cx / Math.max(side - 1, 1), v = cz / Math.max(side - 1, 1);
-      const y = on ? 0.75 + Math.sin((u * FREQ * 0.5 + v * FREQ * 0.35 + ph * CYCLES) * TAU) * AMP * 1.3 : 0.75;
-      cells[i]!.position.set((u - 0.5) * 4.2, y, (v - 0.5) * 2.6);
-      cells[i]!.rotation.set(on ? Math.cos((u * FREQ + ph * CYCLES) * TAU) * 0.35 : 0, 0, 0);
-    }
+    const bend = (0.5 + 0.5 * Math.sin(ph * TAU)) * 1.9; // 肘の曲げ角
+    elbow.rotation.z = bend;
+    // 内側の圧縮ひずみに比例して皺を深く(太く)する
+    wrinkles.forEach((ring, k) => {
+      const depth = on ? bend * 0.55 * (1 - k * 0.18) : 0;
+      ring.scale.set(1 + depth * 0.25, 1 + depth * 0.25, 1 + depth);
+    });
   } };
-
 }

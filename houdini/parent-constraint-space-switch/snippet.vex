@@ -1,25 +1,43 @@
-// 親子拘束と空間切替(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に干渉模様の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 持ち物の追従先切替(手から机へ)(VEX / Attribute Wrangle, Run Over: Points)
+// 親子拘束の切替:切替時点のワールド位置から新しい親へのオフセットを
+// 求め直すので跳ばない。off は固定オフセットのまま親を替えて跳ぶ。
+// on = 1 が技法側、0 が比較側(切替の瞬間にカップが跳ぶ)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float switch_count = chf("switch_count");  // 1ループの切替回数 (既定 4)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + sin(uv.y * freq * 1.7 + ph * cycles * M_TWO_PI) * 1.6) * M_TWO_PI) * sin((uv.y * freq * 0.8 - ph * cycles) * M_TWO_PI); v = clamp(v, 0.0, 1.0);
-vector colorA = set(0.059, 0.463, 0.431);
-vector colorB = set(0.369, 0.918, 0.831);
-vector colorC = set(0.980, 0.800, 0.082);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float tt = frac(u * 0.92 + ph);
+vector cup = set(0.0, 0.0, 0.0);
+for (int passI = 0; passI < 2; passI++) {
+  float tUse = passI == 0 ? tt : ph;
+  float cyc = frac(tUse * 2.0);
+  float handX = lerp(-1.55, 1.55, smooth(0.08, 0.42, cyc) - smooth(0.58, 0.92, cyc));
+  vector hand = set(handX, 1.25 + sin(cyc * TAU * 2.0) * 0.08, 0.0);
+  vector deskL = set(-1.55, 0.78, 0.0);
+  vector deskR = set(1.55, 0.78, 0.0);
+  float holding = (cyc > 0.08 && cyc < 0.42) || (cyc > 0.58 && cyc < 0.92) ? 1.0 : 0.0;
+  vector desk = cyc < 0.5 ? deskR : deskL;
+  vector parentPos = holding > 0.5 ? hand : desk;
+  vector fixedOff = set(0.0, 0.22, 0.0);
+  vector cupOff = parentPos + fixedOff;
+  vector cupOn = cupOff;
+  if (holding < 0.5) cupOn = desk + set(0.0, 0.14, 0.0);
+  if (holding > 0.5) cupOn = hand + set(0.0, -0.10, 0.0);
+  float blend = smooth(0.0, 0.05, min(abs(cyc - 0.08), min(abs(cyc - 0.42), min(abs(cyc - 0.58), abs(cyc - 0.92)))));
+  cupOn = lerp(cupOff, cupOn, blend);
+  vector cupPos = lerp(cupOff, cupOn, on);
+  if (passI == 0) cup = cupPos;
+  if (passI == 1 && u > 0.96) cup = cupPos + set(0.0, 0.55, 0.0);
+}
+vector center = cup;
+float shade = u;
+float pscale = u > 0.96 ? 1.6 : 0.75;
+vector col = u > 0.96 ? set(0.95, 0.60, 0.20) : lerp(set(0.25, 0.55, 0.85), set(0.85, 0.40, 0.35), u);
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

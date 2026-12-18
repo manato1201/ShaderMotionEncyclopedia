@@ -1,0 +1,13 @@
+// アディティブアニメーション(Houdini / Attribute Wrangle・Run Over: Points)
+// 加算の重み value を書き、主役の点を重みに応じて持ち上げる。
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float tt = ph * loop;
+float rise = smooth(0.8, 1.6, tt);
+float fall = 1.0 - smooth(2.8, 3.6, tt);
+float value = rise * fall;
+f@value = value;
+if (@ptnum == 0) v@P = set(0, 0.35 + value * 0.9, 0);
+else v@P = set(0.9, 1.25, 0);

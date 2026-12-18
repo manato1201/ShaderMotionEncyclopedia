@@ -1,0 +1,15 @@
+// プラスチック(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを部品の表面とみなし、ハイライトの強さを書く。
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+vector n = normalize(set(@P.x, @P.y, 0.65));
+vector l = normalize(set(-0.4, 0.75, 0.5));
+vector v = set(0.0, 0.0, 1.0);
+vector h = normalize(l + v);
+float ndh = clamp(dot(n, h), 0.0, 1.0);
+float gloss = fit(on, 0.0, 1.0, 6.0, 90.0);
+float spec = pow(ndh, gloss) * fit(on, 0.0, 1.0, 0.05, 0.85) * amount;
+float wrap = clamp((dot(n, l) + 0.35) / 1.35, 0.0, 1.0);
+f@value = spec;
+v@Cd = set(0.85 * wrap + spec, 0.22 * wrap + spec, 0.22 * wrap + spec);

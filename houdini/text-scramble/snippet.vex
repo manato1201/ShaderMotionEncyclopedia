@@ -1,0 +1,101 @@
+// テキストスクランブル(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 看板の文字セルが記号の棒の組み合わせとして化け、左から順に確定していく様子を描く。
+// on = 0 が「ただ浮かび上がる文字」、on = 1 が「化けながら確定する文字」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・scramble_rate・resolve_amt は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float scrambleRate; float resolveAmt)
+{
+    vector2 p = uv;
+    vector col = lerp(set(0.05, 0.07, 0.10), set(0.10, 0.14, 0.20), p.y);
+    // 看板
+    float board = smooth(0.06, 0.07, p.x) * (1.0 - smooth(0.93, 0.94, p.x))
+      * smooth(0.30, 0.31, p.y) * (1.0 - smooth(0.70, 0.71, p.y));
+    col = lerp(col, set(0.07, 0.09, 0.12), board);
+    float frameLine = board * (1.0 - smooth(0.085, 0.095, p.x) * (1.0 - smooth(0.905, 0.915, p.x))
+      * smooth(0.325, 0.335, p.y) * (1.0 - smooth(0.665, 0.675, p.y)));
+    col += set(0.15, 0.55, 0.55) * frameLine * 0.8;
+    // 文字セル 12 個: 確定前は記号の棒、確定後は整った棒の組み合わせ
+    float progress = clamp((ph - 0.06) / (0.52 / resolveAmt), 0.0, 1.0);
+    float frame = floor(ph * scrambleRate * 6.0);
+    float fi = 0.0;
+    for (int i = 0; i < 12; i++) {
+      fi += 1.0;
+      float cx = 0.115 + (fi - 1.0) * 0.066;
+      float resolved = (progress * 12.0 >= fi) ? 1.0 : 0.0;
+      resolved = lerp(1.0, resolved, on);
+      float cellX = (p.x - cx) / 0.052;
+      float cellY = (p.y - 0.40) / 0.20;
+      float inCell = smooth(0.0, 0.06, cellX) * (1.0 - smooth(0.94, 1.0, cellX))
+        * smooth(0.0, 0.04, cellY) * (1.0 - smooth(0.96, 1.0, cellY));
+      float rnd = hash21(set(fi * 13.0, frame));
+      float bars = 0.0;
+      float fj = 0.0;
+      for (int j = 0; j < 4; j++) {
+        fj += 1.0;
+        float barOn = hash21(set(fi * 7.0 + fj * 31.0, frame + fj)) > 0.45 ? 1.0 : 0.0;
+        float settled = hash21(set(fi * 7.0 + fj * 31.0, 5.0)) > 0.35 ? 1.0 : 0.0;
+        float useBar = lerp(barOn, settled, resolved);
+        float barY = 0.14 + fj * 0.20;
+        bars += useBar * exp(-abs(cellY - barY) * 22.0)
+          * smooth(0.08, 0.16, cellX) * (1.0 - smooth(0.84, 0.92, cellX));
+      }
+      float stem = exp(-abs(cellX - 0.5) * 18.0) * resolved;
+      float glyph = clamp(bars + stem * 0.7, 0.0, 1.0) * inCell;
+      vector glyphCol = lerp(set(0.35, 0.85, 0.85), set(0.95, 0.98, 1.0), resolved);
+      float fade = smooth(0.0, 0.06, ph) * (1.0 - smooth(0.90, 1.0, ph));
+      col += glyphCol * glyph * fade * 1.25;
+    }
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float scramble_rate = chf("scramble_rate");
+float resolve_amt = chf("resolve_amt");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, scramble_rate, resolve_amt);
+vector col_off = shade(uv, ph, 0.0, scramble_rate, resolve_amt);
+v@Cd = col;
+f@effect = length(col - col_off);

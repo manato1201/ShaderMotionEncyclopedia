@@ -1,55 +1,60 @@
-/* レンズの色収差。比較の off は「色のにじまない輪郭」。 */
+/* レンズの色収差。柱と発光球の実景を描画先へ描き、板で赤と青を放射状にずらす。
+   比較の off は「色のにじまない輪郭」、on は「周辺の輪郭に色の縁」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createChromaticAberrationLensMaterial } from "./three";
+import { LOOP, createChromaticMaterial, createChromaticScene } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "chromatic-aberration-lens",
-  still: 1.75,
+  still: 1.25,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createChromaticAberrationLensMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.1, 0) });
+    const inner = createChromaticScene();
+    const rt = S.track(new THREE.WebGLRenderTarget(1024, 640));
+    const mat = S.track(createChromaticMaterial(rt.texture));
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "レンズの色収差", kind: "spectrum", off: "色にじみなし", on: "輪郭に色の帯", note: "n(λ): R/G/B焦点差", seed: 71 }, [-1.95, 2.6, 0.4], 0.3).scale.setScalar(0.72);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 0.7;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.15));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.125), mat);
+    plate.position.y = 1.12;
+    S.scene.add(plate);
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(3.56, 2.28, 0.06),
+      S.mat.matte("graphite"),
+    );
+    frame.position.set(0, 1.12, -0.05);
+    S.scene.add(frame);
+
+    S.camera.fov = 34;
+    S.camera.position.set(0, 1.3, 4.7);
+    S.target.set(0, 1.1, 0);
+    let labAmount: number | null = null;
+    // ラボ側の色収差と二重にならないよう初期値は 0
     return {
+      lab: { ca: 0 },
       update(t, on) {
-        u.uTime!.value = t;
+        inner.update(t);
+        const ph = ((t / LOOP) % 1 + 1) % 1;
+        u.uAmount!.value = labAmount ?? 0.009 + 0.005 * (0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
         u.uOn!.value = on ? 1 : 0;
+        const prev = S.renderer.getRenderTarget();
+        S.renderer.setRenderTarget(rt);
+        S.renderer.render(inner.scene, inner.camera);
+        S.renderer.setRenderTarget(prev);
       },
       hud(t, on) {
+        const px = u.uAmount!.value * 1024;
         return {
-          tag: on ? "輪郭の色の帯" : "色のにじまない輪郭",
+          tag: on ? "周辺の輪郭に色の縁" : "色のにじまない輪郭",
           lines: [
             `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            on ? `周辺のずれ ±${fmt.num(px, 1)}px · 中心は 0px` : "ずれ 0px",
           ],
         };
       },
       select: [plate],
+      dispose: () => inner.dispose(),
       uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 5, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.45, digits: 2, apply: (v) => (u.uAmp!.value = v) },
+        { key: "uAmount", label: "色ずれの強さ", min: 0, max: 0.03, step: 0.001, value: 0.012, digits: 3, apply: (v) => (labAmount = v) },
       ],
     };
   },

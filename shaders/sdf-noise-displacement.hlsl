@@ -1,6 +1,6 @@
-// 距離場へのノイズ変位(HLSL / Shader Model 6.0)
-// GLSL 版と同じ干渉模様の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 岩肌の凹凸(ノイズ変位)(HLSL / Shader Model 6.0)
+// 球の輪郭と表面を 4 オクターブ相当のノイズで押し引きし、上向きの面へ苔を付ける最小形。デモ側は頂点変位で岩を作る。
+// GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,17 +11,30 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
     float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
 };
 static const float TAU = 6.28318530718;
+
+float hash21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float vnoise(float2 p)
+{
+    float2 i = floor(p); float2 f = frac(p); float2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + float2(1.0, 0.0)), u.x),
+                lerp(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), u.x), u.y);
+}
+float segd(float2 p, float2 a, float2 b)
+{
+    float2 pa = p - a; float2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(float2 p, float2 c, float r) { return smoothstep(r, r * 0.85, length(p - c)); }
+float rbox(float2 p, float2 c, float2 s)
+{
+    float2 d = abs(p - c) - s;
+    return smoothstep(0.01, -0.01, max(d.x, d.y));
+}
+
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 VSOut VSMain(VSIn In)
@@ -33,13 +46,24 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
-    float ph = frac(Time / Loop);
-    float v = 0.5 + 0.5 * sin((In.uv.x * Freq + sin(In.uv.y * Freq * 1.7 + ph * Cycles * TAU) * 1.6) * TAU) * sin((In.uv.y * Freq * 0.8 - ph * Cycles) * TAU); v = clamp(v, 0.0, 1.0);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    float2 uv = In.uv;
+    float t01 = frac(Time / Loop);
+    float phase = t01 * TAU;
+    float on = On;
+    float fx = 0.0;
+
+  float3 col=lerp(float3(0.72,0.80,0.88),float3(0.92,0.93,0.90),uv.y);
+  float2 c=float2(0.5,0.52);
+  float2 q=(uv-c)*float2(1.35,1.0);
+  float ang=atan2(q.y,q.x);
+  float n=vnoise(float2(ang*2.2+7.0,sin(phase)*0.3))*0.6+vnoise(float2(ang*5.5,3.0))*0.4;
+  float radius=lerp(0.30,0.24+n*0.13,on);
+  float rock=smoothstep(radius,radius-0.015,length(q));
+  float shade=0.45+0.55*vnoise(uv*float2(18.0,14.0));
+  float3 rockCol=float3(0.42,0.40,0.38)*shade;
+  rockCol=lerp(rockCol,float3(0.30,0.52,0.28),smoothstep(0.62,0.78,uv.y)*on*0.7);
+  col=lerp(col,rockCol,rock);
+  col=lerp(col,float3(0.55,0.58,0.55),rbox(uv,float2(0.5,0.12),float2(0.5,0.12)));
+  fx=on*rock;
+    return float4(col, 1.0);
 }

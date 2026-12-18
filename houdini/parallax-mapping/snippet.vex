@@ -1,0 +1,54 @@
+// パララックスマッピング(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ fx を書く。
+// レンガ壁の前をカメラが横に移動し、目地の奥行きが見える。off は平らな柄。
+// on = 0 では比較の off。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d; py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x); float iy = floor(y);
+    float fx = frac(x); float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+float vfbm(float x; float y)
+{
+    float v = 0.0; float a = 0.5; float px = x; float py = y;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(px, py); px = px * 2.03 + 11.7; py = py * 2.03 + 11.7; a *= 0.5; }
+    return v;
+}
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float intensity = chf("intensity");
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float gx = ux * 6.0;
+float gy = uy * 4.0;
+float row = floor(gy);
+gx += (row - (2.0) * floor((row) / (2.0))) * 0.5;
+float fxr = frac(gx);
+float fyr = frac(gy);
+float edge = min(min(fxr, 1.0 - fxr) * 1.4, min(fyr, 1.0 - fyr) * 2.2);
+float h = smooth(0.0, 0.14, edge);
+float viewx = sin(phase);
+float fx = on * abs(viewx) * 0.06 * (1.0 - h) * intensity * 10.0;
+vector brick = {0.42, 0.07, 0.03} * (0.72 + 0.5 * hash21(floor(gx) * 7.31, row * 7.31));
+vector col = lerp({0.45, 0.42, 0.38}, brick, smooth(0.08, 0.55, h));
+col *= 0.45 + 0.75 * h;
+
+v@Cd = col;
+f@fx = fx;

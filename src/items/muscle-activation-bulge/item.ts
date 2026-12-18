@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "muscle-activation-bulge",
-  cat: "deform",
-  kind: "shader",
-  order: 2190,
+  cat: "motion-character",
+  kind: "motion",
+  order: 210,
   title: "筋肉の収縮と断面積(体積保存モデル)",
   aka: ["Muscle Volume Preservation"],
   summary: "筋肉の長さが縮む割合に対して断面積を逆比例で増やし、体積を保ちながら力こぶを作る。デモでは肘を曲げて上腕の筋肉が短くなるほど、断面が太くなっていく様子として見せる。",

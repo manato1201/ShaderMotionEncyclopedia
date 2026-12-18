@@ -1,63 +1,94 @@
-// 距離場の環境遮蔽(GLSL)
-// 干渉模様の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 隅や窪みが暗くなる環境遮蔽(AO)(GLSL)
+// 芯の計算: 距離場を法線方向に数点標本し、近くの遮蔽物ほど環境光を弱めるAO近似。
+// 板の uv だけを使う最小再現で、デモの実景そのものではない。on = 1 が「隅や接地部が暗くなり存在感が出る」、on = 0 が「遮蔽なしで接地部が浮いて見える」。
+// ph はループ内の位置(0..1)。時間の係数は整数周期か往復(tri)なので、ループの頭と尻で絵が一致する。
+// Three.js の ShaderMaterial 用。position・uv・modelMatrix・viewMatrix・projectionMatrix は Three.js が渡す。
+
 //== vertex ==
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
+varying float vDepth;
+
 void main() {
   vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vec4 view = viewMatrix * world;
+  vDepth = -view.z;
+  gl_Position = projectionMatrix * view;
 }
 
 //== fragment ==
-uniform float uTime; // @default 0
-uniform float uLoop; // @default 6
-uniform float uOn; // @default 1
-uniform float uFreq; // @default 12
-uniform float uCycles; // @default 2
-uniform float uAmp; // @default 0.54
-uniform vec3 uColorA; // @default 0.1490, 0.2745, 0.3255
-uniform vec3 uColorB; // @default 0.1647, 0.6157, 0.5608
-uniform vec3 uColorC; // @default 0.9137, 0.7686, 0.4157
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uTime;         // 秒
+uniform float uLoop;         // ループ秒数(6)
+uniform float uOn;           // 1 = 隅や接地部が暗くなり存在感が出る / 0 = 遮蔽なしで接地部が浮いて見える
+uniform vec3 uLightDir;
+uniform vec3 uLightColor;
+uniform vec3 uSkyColor;
+uniform vec3 uGroundColor;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
+varying float vDepth;
+
 const float TAU = 6.28318530718;
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vec3 clamp3(vec3 c) {
+  return vec3(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+float sceneSdf(vec2 q) {
+  float d = length(q - vec2(-0.28, -0.08)) - 0.20;
+  d = min(d, length(q - vec2(0.30, -0.16)) - 0.12);
+  vec2 b = abs(q - vec2(0.58, -0.12)) - vec2(0.14, 0.16);
+  d = min(d, max(b.x, b.y));
+  return d;
+}
+vec3 shade(vec2 uv, float ph, float on) {
+  vec2 p = (uv - 0.5) * vec2(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float d = sceneSdf(p);
+    float ao = 1.0;
+    vec2 n = vec2(0.0, 1.0);
+    for (int i = 1; i <= 5; i++) {
+      float fi = float(i);
+      float dist = fi * 0.055;
+      float sd = sceneSdf(p + n * dist);
+      ao -= clamp((dist - sd) / dist, 0.0, 1.0) * 0.16;
+    }
+    ao = clamp(ao, 0.15, 1.0);
+    vec3 col = mix(vec3(0.55, 0.62, 0.72), vec3(0.82, 0.88, 0.94), uv.y);
+    float ground = step(p.y, -0.28);
+    vec3 surf = mix(vec3(0.66, 0.62, 0.56), vec3(0.78, 0.74, 0.68), uv.x);
+    col = mix(col, surf * mix(1.0, ao, on), ground);
+    float obj = smoothstep(0.008, -0.008, d);
+    col = mix(col, vec3(0.72, 0.42, 0.30) * (0.7 + 0.3 * uv.y), obj * step(-0.28, p.y));
+    return col;
+ 
+}
+
 void main() {
-  vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin((uv.x * uFreq + sin(uv.y * uFreq * 1.7 + ph * uCycles * TAU) * 1.6) * TAU) * sin((uv.y * uFreq * 0.8 - ph * uCycles) * TAU); v = clamp(v, 0.0, 1.0);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  vec3 col = shade(vUv, ph, uOn);
+  float fog = clamp((vDepth - uFogNear) / max(uFogFar - uFogNear, 0.001), 0.0, 1.0);
+  col = mix(col, uFogColor, fog * 0.18);
   gl_FragColor = vec4(col, 1.0);
 }

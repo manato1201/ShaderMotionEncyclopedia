@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "接地中の足が地面に対して静止する条件を思い浮かべて見る。離地と接地の切替が滑らかかも確認する。",
+  lookFor: "接地した珊瑚色の足と、ベルト上の青緑の発光バーが重なったまま一緒に後ろへ流れるかを見る。offではバーだけベルト速度で先へ行き、足が置いていかれて滑って見える。橙の輪は接地中の足の印。",
   caution: "固定が強すぎると膝の動きが不自然になる。接地判定の誤りは足の跳びとして目立つ。",
   tips: ["接地判定は高さと速度の両方で見る", "固定の強さは徐々に切り替える"],
   methods: {
     three: {
       lang: "ts",
-      notes: "道の移動を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "ベルト0.73m/s・歩幅0.85mで接地足を後退させる芯(footState)。デモの人物とトレッドミルはdemo.tsが組む。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "縞の計算を位相で進める。freq 11・cycles 1・amp 0.38 がデモとそろう。",
+      notes: "板のuv上で接地中の足をベルト速度0.73m/s・歩幅0.85mで後退させ、滑る場合と比べる最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に縞の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で接地中の足をベルト速度0.73m/s・歩幅0.85mで後退させ、滑る場合と比べるCdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

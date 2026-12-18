@@ -1,18 +1,18 @@
-/* 複屈折と二重像 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 方解石の複屈折（二重に見える文字） — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "birefringence-double-refraction",
-  cat: "optics",
+  cat: "shader-surface",
   kind: "shader",
-  order: 2050,
-  title: "複屈折と二重像",
+  order: 40,
+  title: "方解石の複屈折（二重に見える文字）",
   aka: ["Birefringence"],
-  summary: "方解石のような結晶では光が常光と異常光に分かれ、下の文字が二重に見える。デモでは板の模様が二重にずれる様子として見せる。",
+  summary: "方解石の結晶を文字の上に置くと、光が常光と異常光に分かれて文字が二重に見える。結晶を回すと片方の像だけが回ってずれる。",
   loop: 4,
-  uses: ["diagram", "product"],
+  uses: ["film", "product"],
   impressions: ["dreamy", "explanatory"],
-  compare: { off: "一つの像", on: "二重に分かれた像" },
-  values: ["loop 4s", "count 64 · freq 4", "cycles 4 / loop · amp 0.5", "#e2e8f0 → #94a3b8 → #0f172a"],
+  compare: { off: "ただの透明な板で像は一つ", on: "文字が二重に分かれて見える" },
+  values: ["結晶 1.9×0.55×1.3m", "像のずれ 最大 0.34m", "回転 ±28°"],
 };
 export default meta;

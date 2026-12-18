@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "wave-bars",
-  cat: "array",
+  cat: "motion-ui",
   kind: "motion",
-  order: 110,
+  order: 510,
   title: "波打つバーの列",
   aka: ["Wave Bars", "位相をずらしたバーの波"],
   summary: "一列に並んだバーが、隣と少しずつ位相をずらして伸び縮みする。位相差を位置に比例させるだけで、個々は上下するだけなのに、山が列に沿って進んで見える。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "高さ 1.1 ± 0.75",
     "周期 4s · 山は 2.5 本/s で進む",
   ],
-  related: ["radial-stagger", "cascade-fall"],
+  
 };
 export default meta;

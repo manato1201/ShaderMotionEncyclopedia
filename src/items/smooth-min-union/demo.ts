@@ -1,43 +1,39 @@
-/* 滑らかな和(smin)。比較の off は「触れた所に鋭い稜が残る」。 */
+/* 溶け合うメタボール(滑らかな和 smin)。液体金属の玉が近づくと、
+   on は触れる前から橋が架かって溶け合う。
+   off は通常の和で、触れた所に鋭い稜が残る。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSmoothMinUnion } from "./three";
+import { createMetaballs, blobState } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "smooth-min-union",
-  still: 2.10,
+  still: 2.2,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createSmoothMinUnion();
-    subject.group.scale.setScalar(1.12);
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, {title: "滑らかな和 smin", kind: "curve", off: "鋭い稜が残る", on: "橋が架かり溶け合う", note: "smin(a,b,k)", seed: 452}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    S.studio({ focus: new THREE.Vector3(0, 1.35, 0), floor: "plain" });
+    const pedestal = S.props.pedestal(1.7, 0.4, "teal");
+    pedestal.position.z = -0.4;
+    S.scene.add(pedestal);
+    const blobs = createMetaballs();
+    S.scene.add(blobs.group);
+    S.camera.fov = 38;
+    S.camera.position.set(1.6, 2.1, 5.6);
+    S.target.set(0, 1.4, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        blobs.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const s = blobState(t, on);
         return {
           tag: on ? "橋が架かって溶け合う" : "触れた所に鋭い稜が残る",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 61 · freq 10 · cycles 4`,
+            `中心間距離 ${fmt.num(s.dist)} m · smin の k ${fmt.num(s.k)}`,
+            s.bridged ? "橋が架かっている" : "まだ離れている",
           ],
         };
       },
-      select: [subject.group],
+      select: [blobs.group],
     };
   },
 };

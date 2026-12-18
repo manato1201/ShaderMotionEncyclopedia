@@ -1,42 +1,132 @@
-/* 慣性とスナップの収束。比較の off は「離した場所でそのまま止まる」。 */
+/* 慣性スクロールとスナップ。写真カードのカルーセルを弾くと勢いで滑り、
+   最後はカードの中心に吸着して止まる。
+   比較の off は「離れた場所で中途半端に止まる」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createMomentumSnapSettling } from "./three";
+import { clamp, smoothstep } from "../../kit/math";
+import { PITCH, SNAP_LOOP, scrollAt } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
+const LABELS: [string, string][] = [
+  ["海", "#2e6f8e"], ["山", "#3d6b4f"], ["街", "#8a6db8"], ["森", "#2e5d43"],
+  ["空", "#7fa3b8"], ["砂漠", "#c98f4e"], ["雪", "#b8c9d4"], ["花", "#c96a8a"],
+];
+
+function photoTexture(title: string, color: string): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 384;
+  c.height = 480;
+  const g = c.getContext("2d");
+  if (!g) throw new Error("2D canvas が使えない");
+  const grad = g.createLinearGradient(0, 0, 0, 480);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, "#1c1f24");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.roundRect(0, 0, 384, 480, 30);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,0.85)";
+  g.beginPath();
+  g.arc(292, 104, 42, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(0,0,0,0.28)";
+  g.beginPath();
+  g.moveTo(0, 480);
+  g.lineTo(150, 250);
+  g.lineTo(280, 480);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.font = "bold 64px sans-serif";
+  g.fillText(title, 36, 430);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 const demo: Demo = {
   id: "momentum-snap-settling",
-  still: 2.80,
+  still: 2.2,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createMomentumSnapSettling();
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "慣性とスナップ収束", kind: "path", off: "離した所で停止", on: "滑って刻みに吸着", note: "慣性→最近傍刻みへ", seed: 102 }, [-2.6, 2.0, -1.2], 0.38).scale.setScalar(0.9);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 0.9;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.18));
+    S.studio({ floor: "plain", keyIntensity: 1.3, env: 0.18, focus: new THREE.Vector3(0, 1.7, 0) });
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(11, 5), S.mat.matte("#22262e"));
+    backdrop.position.set(0, 2.1, -1.4);
+    S.scene.add(backdrop);
+    // 中央の選択枠
+    const frame = new THREE.Mesh(
+      new THREE.RingGeometry(0.98, 1.03, 4),
+      new THREE.MeshBasicMaterial({ color: "#ffb056", transparent: true, opacity: 0.9 }),
+    );
+    frame.rotation.z = Math.PI / 4;
+    frame.scale.set(0.78, 1.02, 1);
+    frame.position.set(0, 1.78, 0.38);
+    S.scene.add(frame);
+
+    const cards: THREE.Mesh[] = [];
+    LABELS.forEach(([title, color], i) => {
+      const card = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.42, 1.78),
+        new THREE.MeshBasicMaterial({ map: S.track(photoTexture(title, color)) }),
+      );
+      card.position.set(i * PITCH, 1.78, 0);
+      cards.push(card);
+      S.scene.add(card);
+    });
+    // 指の印(弾く瞬間に現れる)
+    const finger = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), S.mat.ceramic("bone"));
+    finger.scale.set(1, 1.25, 0.7);
+    S.scene.add(finger);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0, 1.95, 5.6);
+    S.target.set(0, 1.72, 0);
+
+    let state = scrollAt(0, true);
+    let index = 0;
     return {
       update(t, on) {
-        subject.update(t, on);
+        const lt = ((t % SNAP_LOOP) + SNAP_LOOP) % SNAP_LOOP;
+        // 2 回弾く。2 回目は逆向きに戻す
+        let offset = 0;
+        if (lt < 3.4) {
+          state = scrollAt(lt - 0.5, on);
+          offset = state.offset;
+        } else if (lt < 6.8) {
+          const back = scrollAt(lt - 3.9, on);
+          state = back;
+          offset = scrollAt(99, on).offset - back.offset;
+        } else {
+          state = scrollAt(0, on);
+          offset = scrollAt(99, on).offset * (1 - smoothstep(6.8, 7.7, lt));
+        }
+        index = Math.round(offset / PITCH);
+        cards.forEach((card, i) => {
+          card.position.x = i * PITCH - offset;
+          const center = 1 - clamp(Math.abs(card.position.x) / 3.2);
+          card.scale.setScalar(0.88 + center * 0.16);
+          card.position.z = center * 0.18;
+        });
+        // 指は弾く直前にカードへ触れて離れる
+        let fingerK = -1;
+        for (const at of [0.5, 3.9]) {
+          const u = lt - at;
+          if (u > -0.45 && u < 0.25) fingerK = u;
+        }
+        finger.visible = fingerK > -1;
+        if (finger.visible) finger.position.set(0.55 - (fingerK + 0.45) * 1.7, 1.55, 0.35);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const lt = ((t % SNAP_LOOP) + SNAP_LOOP) % SNAP_LOOP;
         return {
-          tag: on ? "滑って刻みに吸着" : "離した場所でそのまま止まる",
+          tag: on ? "滑ってカードの中心に吸着" : "中途半端な位置で止まる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 66 · freq 9 · cycles 3`,
+            `t ${fmt.sec(lt)} / ${SNAP_LOOP}s`,
+            `velocity ${fmt.num(Math.abs(state.velocity), 2)} · card ${index + 1}/${LABELS.length}${on && state.snapped ? " snapped" : ""}`,
           ],
         };
       },
-      select: [subject.group],
+      select: cards.slice(0, 3),
     };
   },
 };

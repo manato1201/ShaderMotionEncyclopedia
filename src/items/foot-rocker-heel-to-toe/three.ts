@@ -1,46 +1,64 @@
 /* かかとからつま先への転がり(Three.js)
-   曲線の粒を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+   接地点がかかとからつま先へ移り、足は接地点を支点に転がる最小構成。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 8;
-export const COUNT = 32;
-export const FREQ = 9;
-export const CYCLES = 4;
-export const AMP = 0.36;
+export const STRIDE = 1.5;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+
+/** 接地相の進み具合から足の傾き(度)と接地点の足内位置を返す */
+export function rockerAt(k: number, on: boolean): { pitchDeg: number; contact: number } {
+  if (!on) return { pitchDeg: 0, contact: 0.5 };
+  const pitchDeg = 24 + (-36 - 24) * k;
+  const contact = k; // 0=かかと, 1=つま先
+  return { pitchDeg, contact };
+}
 
 export type FootRockerHeelToToe = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createFootRockerHeelToToe(): FootRockerHeelToToe {
   const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#f4a261", "#264653", "#e9c46a"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 0.08, 1.2),
+    new THREE.MeshStandardMaterial({ color: "#5a5148", roughness: 0.95 }),
   );
-
-  const beads: THREE.Mesh[] = [];
-  const geo = new THREE.BoxGeometry(size, size, size);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; group.add(m); beads.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const x = (u - 0.5) * 4.6;
-      const y = on ? 1.15 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 1.5 * Math.sin(u * Math.PI) : 1.15;
-      const z = on ? Math.cos((u * FREQ * 0.5 + ph * CYCLES) * TAU) * AMP * 0.9 : 0;
-      beads[i]!.position.set(x, y, z);
-      beads[i]!.rotation.set(0, on ? ph * CYCLES * TAU + u * TAU : 0, 0);
-      const sc = 0.75 + 0.5 * Math.sin(u * Math.PI);
-      beads[i]!.scale.setScalar(sc);
-    }
-  } };
-
+  ground.position.y = -0.04;
+  group.add(ground);
+  const footPivot = new THREE.Group();
+  const foot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.78, 0.13, 0.30),
+    new THREE.MeshStandardMaterial({ color: "#b03a2e", roughness: 0.6 }),
+  );
+  foot.position.set(0, 0.065, 0);
+  footPivot.add(foot);
+  const shin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.11, 1.05, 12),
+    new THREE.MeshStandardMaterial({ color: "#3a6ea5", roughness: 0.65 }),
+  );
+  shin.position.set(-0.22, 0.62, 0);
+  footPivot.add(shin);
+  group.add(footPivot);
+  const contactMark = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 12, 8),
+    new THREE.MeshBasicMaterial({ color: "#f2c14e" }),
+  );
+  group.add(contactMark);
+  return {
+    group,
+    update(t, on) {
+      const ph = phase(t);
+      const k = ph < 0.62 ? ph / 0.62 : 0; // 接地相
+      const swing = ph >= 0.62 ? (ph - 0.62) / 0.38 : 0;
+      const { pitchDeg, contact } = rockerAt(k, on);
+      const rootX = -STRIDE / 2 + STRIDE * (ph < 0.62 ? k * 0.62 : 0.62 + swing * 0.38);
+      const lift = Math.sin(swing * Math.PI) * 0.34;
+      footPivot.position.set(rootX, lift, 0);
+      footPivot.rotation.z = (-pitchDeg * Math.PI) / 180 + Math.sin(swing * Math.PI) * 0.25;
+      contactMark.position.set(rootX + (contact - 0.5) * 0.78, 0.02, 0.22);
+      contactMark.visible = ph < 0.62;
+    },
+  };
 }

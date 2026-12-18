@@ -1,25 +1,63 @@
-// 滑らかな和(smin)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 溶け合うメタボール(滑らかな和 smin)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 距離場の和を多項式sminで滑らかにし、接続部に橋の膨らみを作る。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「触れる前から橋が架かり溶け合う」、on = 0 が「鋭い継ぎ目で合体する」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float sep = lerp(0.52, 0.30, tri);
+    float d1 = length(p - set(-sep, 0.05 * sin(ph * TAU))) - 0.24;
+    float d2 = length(p - set(sep, -0.05 * sin(ph * TAU))) - 0.20;
+    float k = 0.35;
+    float h = clamp(0.5 + 0.5 * (d2 - d1) / k, 0.0, 1.0);
+    float sminD = lerp(d2, d1, h) - k * h * (1.0 - h);
+    float d = lerp(min(d1, d2), sminD, on);
+    vector col = lerp(set(0.08, 0.09, 0.13), set(0.16, 0.18, 0.24), uv.y);
+    float iso = smooth(0.46, 0.5, abs(frac(d * 14.0) - 0.5));
+    col += set(0.25, 0.35, 0.50) * iso * ((d) >= (0.0) ? 1.0 : 0.0) * 0.5;
+    float body = (1.0 - smooth(-0.008, 0.008, d));
+    float shade = clamp(0.55 - d * 1.6, 0.15, 1.1);
+    col = lerp(col, set(0.72, 0.76, 0.82) * shade, body);
+    col = lerp(col, set(0.95, 0.85, 0.55), (1.0 - smooth(0.002, 0.006, abs(d))));
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.078, 0.129, 0.239);
-vector colorB = set(0.988, 0.639, 0.067);
-vector colorC = set(0.898, 0.898, 0.898);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

@@ -1,53 +1,24 @@
-/* クロマキーとスピル除去。比較の off は「背景色がそのまま残る」。 */
+/* クロマキー合成と緑の色被り除去。比較の off は「緑の縁取りと色被りが残る」、on は「輪郭がきれいに抜けて合成される」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createChromaKeySpillSuppressionMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
 const demo: Demo = {
   id: "chroma-key-spill-suppression",
-  still: 2.80,
+  still: 3.2,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createChromaKeySpillSuppressionMaterial());
-    const plate = new THREE.Mesh(new THREE.SphereGeometry(1.48, 64, 44), mat);
-    plate.position.set(0.5, 1.75, -0.2);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0.5, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "クロマキーとスピル除去", kind: "split", off: "背景色が残る", on: "前景だけ切り抜く", note: "α=背景色との距離", seed: 15 }, [-1.68, 2.72, 1.15], 0.18).scale.setScalar(0.46);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.3, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0, 1.75, 5.7);
+    S.target.set(0, 1.35, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-      },
-      hud(t, on) {
-        return {
-          tag: on ? "前景だけが切り抜かれて合成される" : "背景色がそのまま残る",
-          lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
-          ],
-        };
-      },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 14, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.19, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      update(t, on) { subject.update(t, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

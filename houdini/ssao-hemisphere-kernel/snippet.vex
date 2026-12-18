@@ -1,25 +1,57 @@
-// SSAO(半球カーネル)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 窪みに陰が集まる(SSAO)(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、深度場へ半球カーネル32サンプルを散らし、遮蔽の割合で窪みと接地面を暗くする。デモ本体は陰ブロブによる近似。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+float sceneDepth(vector2 q) {
+  float bowl = (1.0 - smooth(0.10, 0.30, length((q - set(0.62, 0.55)) * set(1.4, 1.0))));
+  float bust = (1.0 - smooth(0.12, 0.34, length((q - set(0.34, 0.52)) * set(1.5, 0.9))));
+  float table = (1.0 - smooth(0.30, 0.34, q.y));
+  return max(max(bowl * 0.8, bust), table * 0.45);
+}
+vector shade(vector2 uv; float ph; float on) {
+  float sway = sin(ph * TAU) * 0.01;
+  vector2 q = uv + set(sway, 0.0);
+  float depth = sceneDepth(q);
+  vector base = lerp(set(0.62, 0.64, 0.68), set(0.86, 0.84, 0.80), depth);
+  base = lerp(base, set(0.55, 0.42, 0.30), (1.0 - smooth(0.30, 0.34, q.y)));
+  float occlusion = 0.0;
+  for (int i = 0; i < 32; i++) {
+    float fi = float(i);
+    float ang = hash21(set(fi, 7.0)) * TAU;
+    float rad = (0.25 + 0.75 * hash21(set(fi, 13.0))) * 0.09;
+    vector2 off = set(cos(ang), abs(sin(ang)) * 0.7) * rad;
+    float sampleDepth = sceneDepth(q + off);
+    float rangeCheck = (1.0 - smooth(0.0, 0.35, abs(depth - sampleDepth)));
+    occlusion += (sampleDepth > depth + 0.03 ? 1.0 : 0.0) * rangeCheck;
+  }
+  occlusion = occlusion / 32.0;
+  float ao = lerp(1.0, clamp(1.0 - occlusion * 1.15, 0.22, 1.0), on);
+  return base * ao;
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.655, 0.788, 0.341);
-vector colorB = set(0.220, 0.400, 0.255);
-vector colorC = set(0.949, 0.910, 0.812);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

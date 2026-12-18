@@ -1,0 +1,46 @@
+// スミアフレーム(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(32 点)をスミアの扇の上へ移す。剣の角度カーブと
+// 角速度から決まる扇の範囲・濃さは Three.js 版と同じ計算。
+// P に扇の上の点、Cd に扇の色、amount にスミアの濃さを書く。
+// effect_on = 0 では扇は消える。loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・smear_amount は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define DEG 0.01745329252
+
+float swing_angle(float lt2)
+{
+    if (lt2 < 0.7) return 150.0 + 12.0 * smooth(0.0, 0.7, lt2);
+    if (lt2 < 0.88)
+    {
+        float u = (lt2 - 0.7) / 0.18;
+        return 162.0 + (-202.0) * (u * u * (3.0 - 2.0 * u));
+    }
+    if (lt2 < 1.3) return -40.0 + 6.0 * smooth(0.88, 1.3, lt2);
+    float u = (lt2 - 1.3) / 0.7;
+    return -34.0 + 184.0 * smooth(0.0, 1.0, u);
+}
+
+float blade_angle(float t; float loop)
+{
+    float lt = frac(t / loop) * loop;
+    return swing_angle(lt - floor(lt / 2.0) * 2.0);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float smear_amount = chf("smear_amount");
+
+float i = float(@ptnum);
+float eps = 0.008;
+float ang_vel = (blade_angle(time + eps, loop) - blade_angle(time - eps, loop)) / (2.0 * eps);
+float angle = blade_angle(time, loop);
+float back = blade_angle(time - 0.09, loop);
+float from_deg = max(angle, back);
+float to_deg = min(angle, back);
+float ai = float(int(i) % 8) / 7.0;
+float ri = floor(i / 8.0) / 3.0;
+float a = lerp(from_deg, to_deg, ai) * DEG;
+float r = lerp(0.25, 1.42, ri);
+@P = set(-0.35 + cos(a) * r, 1.62 + sin(a) * r, -0.3);
+v@Cd = {0.65, 0.85, 1.0};
+f@amount = effect_on * smear_amount * clamp(abs(ang_vel) / 1600.0, 0.0, 1.0) * 0.55;

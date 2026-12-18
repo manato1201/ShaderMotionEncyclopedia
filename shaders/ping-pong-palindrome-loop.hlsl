@@ -1,6 +1,7 @@
-// 往復ループ(位相を折り返す)(HLSL / Shader Model 6.0)
-// GLSL 版と同じ同心円の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 折り返す往復ループ(ピンポン)(HLSL / Shader Model 6.0)
+// 素材の時刻を三角波で折り返すピンポン再生。往路と復路で同じ並びを
+// 辿る。off は鋸波で端から端へ跳ぶ。
+// On = 1 が技法側、0 が比較側(頂上で麓へ跳ぶ)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,35 +12,34 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float Trips;  // 1ループの往復数 (既定 2)
+    float Count;  // 既定 64
 };
 static const float TAU = 6.28318530718;
-struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
-struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
+struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; uint inst : SV_InstanceID; };
+struct VSOut { float4 pos : SV_Position; float3 col : COLOR0; };
 VSOut VSMain(VSIn In)
 {
+    float i = float(In.inst);
+    float u = i / max(Count - 1.0, 1.0);
+    float ph = frac(Time / Loop);
+  float localPh = frac(u * 0.85 + ph);
+  float tri = 1.0 - abs(1.0 - 2.0 * frac(localPh * Trips));
+  float saw = frac(localPh * Trips);
+  float s = On > 0.5 ? tri : saw;
+  float x = lerp(-1.9, 1.9, s);
+  float y = 0.45 + sin(s * 3.14159265) * 1.25;
+  float3 center = float3(x, y, 0.0);
+  float shade = u;
+  float pulse = exp(-pow((frac(u * 0.85 + ph) - 0.5) * 5.0, 2.0));
+  float pscale = (u > 0.97 ? 2.2 : 1.30) * (0.80 + pulse * 0.8);
+  float3 col = u > 0.97 ? float3(0.92, 0.45, 0.25) : lerp(float3(0.30, 0.55, 0.90), float3(0.95, 0.75, 0.35), pulse);
     VSOut Out;
-    Out.pos = mul(ViewProj, mul(World, float4(In.pos, 1.0)));
-    Out.uv = In.uv;
+    Out.pos = mul(ViewProj, mul(World, float4(center + In.pos * pscale * 1.35, 1.0)));
+    Out.col = col * (0.55 + 0.45 * shade);
     return Out;
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
-    float ph = frac(Time / Loop);
-    float v = 0.5 + 0.5 * sin((r * Freq - ph * Cycles) * TAU);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    return float4(In.col, 1.0);
 }

@@ -1,34 +1,19 @@
-/* 補正シェイプとポーズ空間変形(Three.js)
-   球の表面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
-import source from "../../../shaders/corrective-pose-space.glsl?raw";
-import { splitStages } from "../../kit/glsl";
+/* 曲げても潰れない腕(補正シェイプ)(Three.js)
+   肘の角度に応じた補正量の芯。デモの人物とダンベルは demo.ts が組む。 */
 
-export const CORRECTIVEPOSESPACE_LOOP = 10;
+export const LOOP = 10;
+export const ELBOW_MIN_DEG = 14;
+export const ELBOW_MAX_DEG = 128;
+/** 補正ありで二頭筋が最大で何倍に盛り上がるか */
+export const BICEP_MAX_SCALE = 1.55;
 
-export function createCorrectivePoseSpaceMaterial(): THREE.ShaderMaterial {
-  const { vertex, fragment } = splitStages(source);
-  return new THREE.ShaderMaterial({
-    vertexShader: vertex,
-    fragmentShader: fragment,
-    uniforms: {
-      uTime: { value: 0 },
-      uLoop: { value: 10 },
-      uOn: { value: 1 },
-      uFreq: { value: 5 },
-      uCycles: { value: 3 },
-      uAmp: { value: 0.48 },
-      uColorA: { value: new THREE.Color("#166534") },
-      uColorB: { value: new THREE.Color("#86efac") },
-      uColorC: { value: new THREE.Color("#f97316") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
-    },
-  });
+export type CorrectiveState = { elbowDeg: number; pinch: number; bicepScale: number };
+
+/** 位相 ph(0..1)から肘の角度と二頭筋の倍率を決める。2往復でループが閉じる */
+export function correctiveState(ph: number, on: boolean): CorrectiveState {
+  const curl = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2 * 2);
+  const elbowDeg = ELBOW_MIN_DEG + (ELBOW_MAX_DEG - ELBOW_MIN_DEG) * curl;
+  const pinch = Math.sin(Math.min(elbowDeg / ELBOW_MAX_DEG, 1) * Math.PI * 0.5);
+  const bicepScale = on ? 1 + (BICEP_MAX_SCALE - 1) * pinch : 1 - 0.52 * pinch;
+  return { elbowDeg, pinch, bicepScale };
 }

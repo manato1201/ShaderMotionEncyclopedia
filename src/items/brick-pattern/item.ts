@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "brick-pattern",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 1070,
+  order: 20,
   title: "レンガ模様(段ごとにずらす)",
   aka: ["Brick Pattern", "煉瓦"],
   summary: "横長のマスを段ごとに半分ずらして積み、目地の線を引くとレンガ壁になる。ずらしと目地の 2 つで、ただの格子が建材らしく見える。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["calm", "explanatory"],
   compare: { off: "ずらしなしの格子", on: "段ごとに半分ずらす" },
   values: ["レンガ比 2:1", "ずらし 0.5 / 段", "目地半幅 0.06", "scale 2.4"],
-  related: ["checker-pattern", "grid-lines-pattern", "maze-pattern"],
+  related: ["checker-pattern", "grid-lines-pattern", "maze-pattern"]
 };
 export default meta;

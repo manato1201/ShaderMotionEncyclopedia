@@ -1,18 +1,18 @@
-/* アルファ切り抜きの影深度 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 葉影の切り抜き(アルファテスト影) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "alpha-cutout-shadow-depth",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 2480,
-  title: "アルファ切り抜きの影深度",
+  order: 10,
+  title: "葉影の切り抜き(アルファテスト影)",
   aka: ["Alpha-Tested Shadow Depth"],
-  summary: "板ポリゴンの葉は影地図でも切り抜かないと四角い影になるため、深度描画時にテクスチャのアルファで捨てる。デモでは穴の開いた影の模様として見せる。",
+  summary: "板ポリゴンの葉は、影深度でもテクスチャのアルファで切り抜かないと四角い板の影になる。木陰の地面に落ちる影で、葉形に切り抜いた影と板のままの影を比べる。",
   loop: 8,
   uses: ["game", "film"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "四角い板の影", on: "穴の開いた葉の影" },
-  values: ["loop 8s", "count 62 · freq 9", "cycles 3 / loop · amp 0.24", "#ef476f → #118ab2 → #ffd166"],
+  compare: { off: "四角い板のままの影", on: "葉の形に切り抜いた影" },
+  values: ["loop 8s", "葉カード 72 枚", "alphaTest 0.50(影深度)", "梢の揺れ ±2°"],
 };
 export default meta;

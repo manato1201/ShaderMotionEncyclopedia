@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "まず「流れのない三角形の網」の状態を確認し、次に「変形方向に沿う四角形の流れ」へ変わる境目を見る。乱れた三角形の上へ、関節の曲がる方向に沿った四角形の帯が流れていく様子に注目すると、原理の働きが読み取れる。",
+  lookFor: "張り替えの境目が頭を横切ること。三角形は向きがばらばらで、四角形は起伏に沿って整列する。",
   caution: "流れを優先しすぎると元の形への追従が甘くなる。",
   tips: ["関節まわりは同心円状の流れにすると潰れにくい", "価数3や5の異常頂点の置き場所が品質を左右する"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 10 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "三角形の網と四角形ループを線分で用意し、x座標順に描画範囲を切り替えて境目を進める。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "干渉模様の計算を位相で進める。freq 12・cycles 2・amp 0.23 がデモとそろう。",
+      notes: "板のuv上で頭の輪郭の中で、流れのない三角形の網と起伏に沿う四角形ループの境目を進める最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に干渉模様の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で頭の輪郭の中で、流れのない三角形の網と起伏に沿う四角形ループの境目を進めるCdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

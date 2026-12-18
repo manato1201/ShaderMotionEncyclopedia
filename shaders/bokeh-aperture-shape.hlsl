@@ -1,6 +1,7 @@
 // ボケの絞り形状(HLSL / Shader Model 6.0)
-// GLSL 版と同じ点の格子の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// ぼけた光点の形は絞りの開口形状そのもの。六角形の距離場で光点を
+// 描き、絞りを開くほど大きく丸に近づける。
+// On = 1 が技法側、0 が比較側(円形のボケ)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,15 +12,7 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float Blades;  // 絞り羽根の枚数 (既定 6)
 };
 static const float TAU = 6.28318530718;
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
@@ -33,13 +26,27 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
+    float2 uv = In.uv;
     float ph = frac(Time / Loop);
-    float2 cell = frac(In.uv * Freq) - 0.5; float v = 1.0 - smoothstep(0.12, 0.34, length(cell) - 0.08 * sin((ph * Cycles + In.uv.x) * TAU));
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+  float3 col = lerp(float3(0.04, 0.05, 0.12), float3(0.10, 0.13, 0.28), uv.y);
+  float openK = 0.5 + 0.5 * sin(ph * TAU);
+  float radius = lerp(0.045, 0.105, openK);
+  float value = 0.0;
+  for (int k = 0; k < 42; k++) {
+    float h1 = frac(sin(float(k) * 127.1) * 43758.5453);
+    float h2 = frac(sin(float(k) * 311.7) * 12543.123);
+    float2 center = float2(0.06 + h1 * 0.88, 0.12 + h2 * 0.72);
+    float2 dp = float2((uv.x - center.x) * 1.55, uv.y - center.y);
+    float dist = length(dp);
+    float ang = atan2(dp.y, dp.x);
+    float sector = TAU / Blades;
+    float polyR = radius * cos(sector * 0.5) / max(cos(ang - floor(ang / sector) * sector - sector * 0.5), 0.35);
+    float shapeR = On > 0.5 ? lerp(polyR, radius, openK * 0.55) : radius;
+    float mask = smoothstep(shapeR, shapeR - 0.012, dist);
+    float3 lightCol = lerp(float3(1.0, 0.75, 0.40), float3(0.55, 0.80, 1.0), h2);
+    col += lightCol * mask * 0.55;
+    value = max(value, mask);
+  }
+  col = col / (1.0 + col * 0.35);
+    return float4(col, 1.0);
 }

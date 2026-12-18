@@ -1,35 +1,53 @@
-/* 腱の弾性エネルギーと反跳。比較の off は「沈み込みのエネルギーが失われる」。 */
+/* 腱の反跳ジャンプ。沈み込みの深さと跳ぶ高さの関係を見る。
+   比較の off は「浅い沈み込みで低く跳ぶ」、on は「深く沈んで高く跳ねる」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createTendonElasticRecoil } from "./three";
+import { LOOP, createTendonRecoil } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "tendon-elastic-recoil",
-  still: 1.40,
+  still: 1.15,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    addDiagram(S.scene, { title: "腱の弾性反跳", kind: "curve", off: "沈込みエネルギー消失", on: "蓄えた分が戻る", note: "弾性E=½kx² 着地で蓄え反跳", seed: 494 }, [-1.55, 2.26, 0.3], 0.3).scale.setScalar(0.58);
-    const subject = createTendonElasticRecoil();
+    S.studio({ focus: new THREE.Vector3(0.25, 1.25, 0), shadowExtent: 5 });
+    const subject = createTendonRecoil();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
+    // 残像の選手: 左が少し前(構え)、右が少し後(跳躍)。沈み込み→反跳の流れが1枚で読める
+    const ghostCols = ["#3fd8c7", "#ffb056"];
+    const ghosts = ghostCols.map((color, i) => {
+      const g = createTendonRecoil();
+      const mat = S.track(new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: i === 0 ? 0.3 : 0.38, depthWrite: false,
+      }));
+      g.group.traverse((o) => {
+        o.castShadow = false;
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.material = mat;
+          if (mesh.name === "prop") mesh.visible = false;
+        }
+      });
+      g.group.position.set(i === 0 ? -1.05 : 1.05, 0, -0.35);
+      S.scene.add(g.group);
+      return g;
+    });
+
+    S.camera.fov = 37;
+    S.camera.position.set(0.75, 2.05, 5.5);
+    S.target.set(0.3, 1.32, 0);
+
     return {
       update(t, on) {
         subject.update(t, on);
+        ghosts[0]!.update(t - 0.85, on);
+        ghosts[1]!.update(t + 0.95, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "蓄えたエネルギーが戻る" : "沈み込みのエネルギーが失われる",
+          tag: on ? "深く沈んで高く跳ねる" : "浅い沈み込みで低く跳ぶ",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 48 · freq 14 · cycles 2`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · ${subject.state.phaseLabel}`,
+            `腰の高さ ${fmt.num(subject.state.hipY)}m`,
           ],
         };
       },

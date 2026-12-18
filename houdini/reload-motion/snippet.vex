@@ -1,0 +1,50 @@
+// リロード(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 8 点の点列(Line など)。@ptnum を部品番号として、銃口・銃身・グリップ・マガジン・
+// 左手・右手・ポーチ・落下マガジンの位置を置く。区間の時刻割りはデモと同じ。
+// effect_on = 0 ではマガジンが装着位置に固定され、手も構えのままになる。
+// パラメータ time・loop・effect_on は「スペアパラメータを作る」ボタンで出す。
+float seg(float t; float a; float b)
+{
+    float u = clamp((t - a) / (b - a), 0.0, 1.0);
+    return u * u * (3.0 - 2.0 * u);
+}
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float x = time % loop;
+float tilt = -0.38 * (seg(x, 1.2, 1.6) - seg(x, 3.4, 3.9)) * effect_on;
+vector gun = set(0.38, 1.38, 0.0);
+vector mag_well = set(0.34, 1.20, 0.0);
+vector pouch = set(0.02, 0.98, 0.30);
+vector hand_l = set(0.68, 1.32, 0.03);
+vector mag = mag_well;
+vector dropped = set(0.34, -1.0, 0.12);
+if (effect_on > 0.5) {
+    if (x >= 1.2 && x < 1.7) {
+        mag = lerp(mag_well, mag_well + set(-0.02, -0.16, 0.02), seg(x, 1.55, 1.7));
+        hand_l = mag + set(0.0, 0.05, 0.03);
+    } else if (x >= 1.7 && x < 2.3) {
+        float u = (x - 1.7) / 0.6;
+        dropped = set(0.32 + u * 0.06, max(1.04 - 2.94 * u * u, 0.12), 0.04 + u * 0.08);
+        mag = set(0.0, -1.0, 0.0);
+        hand_l = lerp(mag_well + set(0.0, -0.1, 0.05), pouch, seg(x, 1.8, 2.3));
+    } else if (x >= 2.3 && x < 2.9) {
+        dropped = set(0.38, 0.12, 0.12);
+        hand_l = lerp(pouch, pouch + set(0.10, 0.10, -0.08), seg(x, 2.3, 2.9));
+        mag = hand_l + set(0.02, -0.08, -0.02);
+    } else if (x >= 2.9 && x < 3.6) {
+        dropped = set(0.38, 0.12, 0.12);
+        mag = lerp(pouch + set(0.12, 0.02, -0.10), mag_well, seg(x, 2.9, 3.45));
+        hand_l = mag + set(-0.02, -0.10, 0.04);
+    } else if (x >= 3.6 && x < 4.3) {
+        dropped = set(0.38, 0.12, 0.12);
+        float pull = seg(x, 3.6, 3.95) - seg(x, 3.95, 4.2);
+        hand_l = lerp(set(0.30, 1.44, 0.10), set(0.10, 1.44, 0.10), pull);
+    } else if (x >= 4.3) {
+        dropped = set(0.38, 0.12, 0.12);
+    }
+}
+vector pts[] = array(gun + set(cos(tilt), sin(tilt), 0.0) * 0.67, gun,
+    set(0.16, 1.28, -0.04), mag, hand_l, set(0.16, 1.28, -0.04), pouch, dropped);
+v@P = pts[min(@ptnum, 7)];
+f@value = (x >= 1.2 && x < 4.3 && effect_on > 0.5) ? 1.0 : 0.0;   // リロード中かどうか

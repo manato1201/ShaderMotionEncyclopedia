@@ -1,18 +1,18 @@
-/* 圧縮方向からの皺生成 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 関節の皺(圧縮で寄る布・皮膚) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "compression-wrinkle-generation",
-  cat: "deform",
+  cat: "shader-surface",
   kind: "shader",
-  order: 2130,
-  title: "圧縮方向からの皺生成",
+  order: 70,
+  title: "関節の皺(圧縮で寄る布・皮膚)",
   aka: ["Compression Wrinkles"],
-  summary: "表面の圧縮が強い方向を求め、それと直交する向きに皺の隆起を生成して法線や変位へ反映する。デモでは関節の内側で圧縮が強まるほど、圧縮方向に直交する皺が浮かぶ様子として見せる。",
+  summary: "肘を曲げると内側の布や皮膚が圧縮され、圧縮方向と直交する皺が寄る。曲げ角に応じて皺の深さが増す様子と、曲げても滑らかなままの表面を比べる。",
   loop: 4,
   uses: ["ui", "diagram"],
   impressions: ["soft", "explanatory"],
-  compare: { off: "皺のない表面", on: "圧縮と直交して生じる皺" },
-  values: ["loop 4s", "count 41 · freq 4", "cycles 4 / loop · amp 0.53", "#606c38 → #dda15e → #fefae0"],
+  compare: { off: "曲げても内側は滑らか", on: "肘の内側に皺が寄る" },
+  values: ["loop 4s", "肘の曲げ 14〜123°", "皺 5 本", "皺の深さ 最大 7.5mm相当"],
 };
 export default meta;

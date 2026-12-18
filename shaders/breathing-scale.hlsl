@@ -1,5 +1,6 @@
 // 呼吸の拡縮(HLSL / Shader Model 6.0)
-// GLSL 版と同じ計算(霧を含む)。deform 関数が変形の芯で、法線は有限差分で求め直す。
+// GLSL 版と同じ計算(霧を含む)。Amount は呼吸の進み具合 0..1(GLSL 版は uTime から作る)。
+// on は横 +10%・縦 +3%、off は全身 +6.5% まで膨らむ。deform 関数が変形の芯で、法線は有限差分で求め直す。
 // エンジンに依存しない形(定数バッファ+頂点/ピクセルシェーダー)。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
@@ -45,8 +46,9 @@ struct VSOut
 
 float3 deform(float3 p)
 {
-    float sx = On > 0.5 ? 1.0 + Strength * Amount : 1.0 + 0.065 * Amount;
-  float sy = On > 0.5 ? 1.0 + 0.03 * Amount : 1.0 + 0.065 * Amount;
+    float amount = Amount * Strength;
+    float sx = On > 0.5 ? 1.0 + 0.10 * amount : 1.0 + 0.065 * amount;
+    float sy = On > 0.5 ? 1.0 + 0.03 * amount : 1.0 + 0.065 * amount;
   p.x *= sx;
   p.z *= sx;
   p.y *= sy;

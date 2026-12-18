@@ -1,26 +1,32 @@
-// 余白と欠けで先に形を読ませる出現(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に市松の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 空白のシルエットで先に見せる出現(VEX / Attribute Wrangle, Run Over: Points)
+// 人物形の穴(シルエットSDF)から光が漏れて輪郭を先に示し、1.2秒後に
+// 実体が重なって現れる。off は穴なしで実体だけが現れる。
+// on = 1 が技法側、0 が比較側(実体が直接現れる)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float lead_sec = chf("lead_sec");  // 輪郭が先行する秒数 (既定 1.2)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = ((floor(uv.x * freq) + floor(uv.y * freq) + floor(ph * cycles * 2.0)) % 2.0);
-v += 0.15 * sin(ph * M_TWO_PI);
-vector colorA = set(0.376, 0.424, 0.220);
-vector colorB = set(0.867, 0.631, 0.369);
-vector colorC = set(0.157, 0.212, 0.094);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 p = set((uv.x - 0.5) * 1.8, uv.y * 1.5 - 0.12);
+float tSec = ph * 4.0;
+float dHead = length(p - set(0.0, 1.08)) - 0.17;
+vector2 pa = p - set(0.0, 0.88);
+vector2 ba = set(0.0, -0.78);
+float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+float dBody = length(pa - ba * h) - 0.24;
+float dSil = min(dHead, dBody);
+float hole = (1.0 - smooth(-0.015, 0.015, dSil));
+float glow = exp(-max(dSil, 0.0) * 9.0);
+float holeOn = on > 0.5 ? smooth(0.0, 0.35, tSec) * (1.0 - smooth(2.6, 3.4, tSec)) : 0.0;
+float bodyOn = on > 0.5 ? smooth(lead_sec, lead_sec + 0.5, tSec) : smooth(0.3, 0.8, tSec);
+bodyOn *= 1.0 - smooth(3.5, 3.95, tSec);
+vector col = lerp(set(0.16, 0.15, 0.20), set(0.30, 0.28, 0.36), uv.y);
+col += set(1.0, 0.82, 0.50) * glow * holeOn * 0.75;
+col = lerp(col, set(1.0, 0.90, 0.66), hole * holeOn * (1.0 - bodyOn));
+vector figure = lerp(set(0.18, 0.30, 0.52), set(0.85, 0.45, 0.30), smooth(0.75, 0.95, p.y));
+col = lerp(col, figure, hole * bodyOn);
+float value = holeOn * (1.0 - bodyOn) + bodyOn * 0.5;
+@Cd = col;
+f@value = value;

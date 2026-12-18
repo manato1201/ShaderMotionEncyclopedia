@@ -1,25 +1,25 @@
-/* バイラテラルフィルタ(エッジ保持平滑化) — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* エッジを残すぼかし(バイラテラルフィルタ) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/bilateral-edge-preserving-filter.glsl|.hlsl・houdini/bilateral-edge-preserving-filter/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "面の内側のむらが消えても境目が締まったままな想定で見る。色差の閾値で効きが変わる点も確認する。",
+  lookFor: "左右分割の左(処理前、粗い粒)と右(処理後)は、太陽・家・木の位置も粒の並びも完全に同じ構図。onでは右の空・湖・壁など平坦部の粒だけが消えて滑らかになり、屋根や壁や樹冠の輪郭だけが鋭く残る。offでは右の輪郭まで滲む。",
   caution: "細かい模様は輪郭と誤認されて残る。近傍が広いと計算量が増える。",
   tips: ["距離と色の二つの重み", "輪郭を越えて混ぜない"],
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 10 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "粒の粗い風景画(太陽・湖畔の家・山・木)を板のシェーダーで描き、左右とも同じ半分の座標で同じ構図・同じ粒を描く。左半分は処理前、右半分に9x9近傍の空間重みと色差重みの平均を掛ける。ぼかし半径は3.0〜5.2pxを往復する。offは色差重みを切った通常のぼかし。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "格子の計算を位相で進める。freq 7・cycles 4・amp 0.31 がデモとそろう。",
+      notes: "板のuv上で粒の粗い風景を9x9近傍で平均し、空間重みに色差重み(許容0.16)を掛けるかどうかで輪郭の滲みを比べる最小再現。uOn=0が比較のoffで、デモの左右分割の場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で粒の粗い風景を9x9近傍で平均し、空間重みに色差重み(許容0.16)を掛けるかどうかで輪郭の滲みを比べるCdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

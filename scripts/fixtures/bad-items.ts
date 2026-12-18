@@ -3,7 +3,7 @@
 import type { Item } from "../../src/data/types";
 
 const ok = (over: Partial<Item> & { id: string }): Item => ({
-  cat: "reveal",
+  cat: "shader-sf",
   kind: "shader",
   order: 100,
   title: "見本",

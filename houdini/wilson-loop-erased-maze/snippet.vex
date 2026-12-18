@@ -1,25 +1,71 @@
-// ウィルソン法の迷路生成(ループ消去)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 迷路生成(ウィルソン法)(VEX / Attribute Wrangle, Run Over: Points)
+// ウィルソン法そのもの:ランダムウォークの次方向を上書き記録し
+// (ループ消去)、訪問済み木へつないで一様な全域木を作る。
+// on = 1 が技法側、0 が比較側(壁だけの格子)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float seed = chf("seed");  // 乱数の種 (既定 7)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.616, 0.306, 0.867);
-vector colorB = set(0.298, 0.788, 0.941);
-vector colorC = set(0.973, 0.976, 0.980);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float W = 16.0;
+float H = 11.0;
+float visited[] = {}; resize(visited, 176);
+float nextDir[] = {}; resize(nextDir, 176);
+float order[] = {}; resize(order, 176);
+for (int k = 0; k < 176; k++) { visited[k] = 0.0; nextDir[k] = -1.0; order[k] = 999.0; }
+int startCell = 5 * 16 + 8;
+visited[startCell] = 1.0;
+order[startCell] = 0.0;
+float orderCount = 1.0;
+float rngState = seed * 12345.0 + 6789.0;
+for (int cellI = 0; cellI < 176; cellI++) {
+  if (visited[cellI] > 0.5) continue;
+  int cur = cellI;
+  for (int stepI = 0; stepI < 400; stepI++) {
+    if (visited[cur] > 0.5) break;
+    rngState = frac(rngState * 0.1031 + 0.12345) * 9973.0;
+    float r = frac(rngState * 0.0713);
+    int dir = int(r * 4.0);
+    int cx = cur - (cur / 16) * 16;
+    int cy = cur / 16;
+    int nx = cx;
+    int ny = cy;
+    if (dir == 0) nx = cx + 1;
+    if (dir == 1) nx = cx - 1;
+    if (dir == 2) ny = cy + 1;
+    if (dir == 3) ny = cy - 1;
+    if (nx < 0 || nx > 15 || ny < 0 || ny > 10) continue;
+    nextDir[cur] = float(dir);
+    cur = ny * 16 + nx;
+  }
+  cur = cellI;
+  for (int stepI = 0; stepI < 400; stepI++) {
+    if (visited[cur] > 0.5) break;
+    visited[cur] = 1.0;
+    order[cur] = orderCount;
+    orderCount += 1.0;
+    int dir = int(nextDir[cur]);
+    int cx = cur - (cur / 16) * 16;
+    int cy = cur / 16;
+    if (dir == 0) cx += 1;
+    if (dir == 1) cx -= 1;
+    if (dir == 2) cy += 1;
+    if (dir == 3) cy -= 1;
+    cur = cy * 16 + cx;
+  }
+}
+vector2 cellF = floor(uv * set(W, H));
+int myCell = int(cellF.y) * 16 + int(cellF.x);
+float front = ph * 176.0;
+float grown = on > 0.5 ? (order[myCell] < front ? 1.0 : 0.0) : 0.0;
+vector2 local = frac(uv * set(W, H));
+float wall = (1.0 - smooth(0.02, 0.06, min(min(local.x, 1.0 - local.x), min(local.y, 1.0 - local.y))));
+vector col = set(0.10, 0.11, 0.16);
+vector pathCol = lerp(set(0.25, 0.55, 0.85), set(0.95, 0.70, 0.30), order[myCell] / 176.0);
+col = lerp(col, pathCol, grown * 0.9);
+col = lerp(col, set(0.55, 0.50, 0.44), wall * 0.85);
+float value = grown;
+@Cd = col;
+f@value = value;

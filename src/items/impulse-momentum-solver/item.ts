@@ -1,18 +1,18 @@
-/* インパルス法(運動量の直接修正) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 衝突の跳ね返り(インパルス) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "impulse-momentum-solver",
-  cat: "physics",
+  cat: "motion-physics",
   kind: "motion",
-  order: 2140,
-  title: "インパルス法(運動量の直接修正)",
+  order: 170,
+  title: "衝突の跳ね返り(インパルス)",
   aka: ["Impulse-Based Solver"],
-  summary: "接触の瞬間に速度だけを書き換えるため、剛い衝突でも大きな力を積分せずに済む。デモでは衝突の前後で速度の矢印が跳ね替わる様子として見せる。",
+  summary: "接触の瞬間に速度だけを書き換えると、剛い衝突でも大きな力を積分せずに済む。ビリヤードの球同士が当たった瞬間に速度が入れ替わる様子を、接近と反発の残像付きで見せ、めり込みながら押し合う解き方と比べる。",
   loop: 4,
   uses: ["ui", "product"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "力で押し合って解く", on: "速度を直接修正する" },
-  values: ["loop 4s", "count 24 · freq 3", "cycles 1 / loop · amp 0.2", "#4361ee → #f72585 → #ffd60a"],
+  compare: { off: "めり込みながらゆっくり押し合う", on: "当たった瞬間に速度が入れ替わる" },
+  values: ["loop 4s", "反発係数 1.00", "めり込み 0cm / 最大 18cm", "等質量で速度交換", "残像 5つずつ"],
 };
 export default meta;

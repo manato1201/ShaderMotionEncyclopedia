@@ -1,34 +1,35 @@
-/* SSAO(半球カーネル)(Three.js)
-   板の模様を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
-import source from "../../../shaders/ssao-hemisphere-kernel.glsl?raw";
-import { splitStages } from "../../kit/glsl";
+/* 窪みに陰が集まる(SSAO)(Three.js)
+   法線方向の半球へ偏らせた32サンプルのカーネルと、遮蔽率から明るさ比を求める芯。
+   デモ本体の陰はブロブによる近似で、ここでは本来のサンプル生成を示す。 */
 
-export const SSAOHEMISPHEREKERNEL_LOOP = 10;
+export const LOOP = 10;
+export const SAMPLE_COUNT = 32;
+export const RADIUS = 0.5; // m
+export const MIN_BRIGHTNESS = 0.22;
 
-export function createSsaoHemisphereKernelMaterial(): THREE.ShaderMaterial {
-  const { vertex, fragment } = splitStages(source);
-  return new THREE.ShaderMaterial({
-    vertexShader: vertex,
-    fragmentShader: fragment,
-    uniforms: {
-      uTime: { value: 0 },
-      uLoop: { value: 10 },
-      uOn: { value: 1 },
-      uFreq: { value: 14 },
-      uCycles: { value: 4 },
-      uAmp: { value: 0.31 },
-      uColorA: { value: new THREE.Color("#a7c957") },
-      uColorB: { value: new THREE.Color("#386641") },
-      uColorC: { value: new THREE.Color("#f2e8cf") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
-    },
-  });
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** 半球カーネル: 接線空間で z>=0、中心へ寄る分布(scale の二乗) */
+export function hemisphereKernel(count = SAMPLE_COUNT, seed = 4242): [number, number, number][] {
+  const rand = rng(seed);
+  const kernel: [number, number, number][] = [];
+  for (let i = 0; i < count; i++) {
+    const theta = rand() * Math.PI * 2;
+    const z = rand();
+    const r = Math.sqrt(Math.max(0, 1 - z * z));
+    const scale = 0.1 + 0.9 * (i / count) ** 2;
+    kernel.push([Math.cos(theta) * r * scale, Math.sin(theta) * r * scale, z * scale]);
+  }
+  return kernel;
+}
+
+/** 遮蔽率 occlusion(0..1)から窪みの明るさ比。最小で0.22まで沈む */
+export function aoBrightness(occlusion: number, on: boolean): number {
+  return on ? Math.min(1, Math.max(MIN_BRIGHTNESS, 1 - occlusion * 1.15)) : 1;
 }

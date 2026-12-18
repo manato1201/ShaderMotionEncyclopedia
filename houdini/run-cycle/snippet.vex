@@ -1,0 +1,10 @@
+// ランニングサイクル(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 基準)。@Time だけで決まる。
+float loop = chf("loop");
+float on = chf("on");
+float a = 2 * PI * 2.5 * (@Time % loop);
+float bob = (0.11 * abs(cos(a)) - 0.04) * on;
+f@value = bob;
+f@leg = 52 * sin(a) * on;
+if (@ptnum == 0) v@P = set(0.20 * on, 0.86 + bob, 0);
+else v@P = set(0, 0.86, 0);

@@ -1,6 +1,7 @@
-// 弧長パラメータ化(形はそのまま等速に)(HLSL / Shader Model 6.0)
-// GLSL 版と同じ点の格子の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 曲線を等速で進む(弧長パラメータ化)(HLSL / Shader Model 6.0)
+// 曲線を64分割して累積弧長表を作り、目標弧長から媒介変数を逆引きする。
+// マーカーは等時間間隔の位置で、on では等間隔、off では詰まりと開きが出る。
+// On = 1 が技法側、0 が比較側(媒介変数のまま進み速度が波打つ)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,35 +12,54 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float Segments;  // 弧長表の分割数 (既定 64)
+    float Count;  // 既定 27
 };
 static const float TAU = 6.28318530718;
-struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
-struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
+struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; uint inst : SV_InstanceID; };
+struct VSOut { float4 pos : SV_Position; float3 col : COLOR0; };
 VSOut VSMain(VSIn In)
 {
+    float i = float(In.inst);
+    float u = i / max(Count - 1.0, 1.0);
+    float ph = frac(Time / Loop);
+  float uu = frac(u + ph);
+  float3 p0 = float3(-2.2, 0.95, 0.75);
+  float total = 0.0;
+  float3 prev = p0;
+  for (int k = 1; k <= 64; k++) {
+    float ss = float(k) / 64.0;
+    float3 pp = float3((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+    total += distance(pp, prev);
+    prev = pp;
+  }
+  float target = uu * total;
+  float cum = 0.0;
+  float found = 0.0;
+  float3 centerArc = p0;
+  prev = p0;
+  for (int kLp = 1; kLp <= 64; kLp++) {
+    float ss = float(kLp) / 64.0;
+    float3 pp = float3((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+    float seg = distance(pp, prev);
+    if (found < 0.5 && cum + seg >= target) {
+      centerArc = lerp(prev, pp, (target - cum) / max(seg, 0.00001));
+      found = 1.0;
+    }
+    cum += seg;
+    prev = pp;
+  }
+  float3 centerRaw = float3((uu - 0.5) * 4.4, 0.95 + sin(uu * TAU * 2.0) * 0.42 * (0.35 + 0.65 * uu), cos(uu * TAU) * 0.75);
+  float3 center = lerp(centerRaw, centerArc, On);
+  float shade = u;
+  float pscale = 1.0 + (u < 0.01 ? 1.3 : 0.0);
+  float3 col = lerp(float3(0.16, 0.45, 0.85), float3(0.95, 0.55, 0.18), u);
     VSOut Out;
-    Out.pos = mul(ViewProj, mul(World, float4(In.pos, 1.0)));
-    Out.uv = In.uv;
+    Out.pos = mul(ViewProj, mul(World, float4(center + In.pos * pscale * 1.35, 1.0)));
+    Out.col = col * (0.55 + 0.45 * shade);
     return Out;
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
-    float ph = frac(Time / Loop);
-    float2 cell = frac(In.uv * Freq) - 0.5; float v = 1.0 - smoothstep(0.12, 0.34, length(cell) - 0.08 * sin((ph * Cycles + In.uv.x) * TAU));
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    return float4(In.col, 1.0);
 }

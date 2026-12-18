@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "sandpile-avalanche-criticality",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2510,
+  order: 440,
   title: "砂山模型(雪崩の臨界)",
   aka: ["Abelian Sandpile"],
   summary: "一粒の追加が時に大きな雪崩を引き起こし、模様にフラクタルな構造が現れる。デモでは雪崩で形作られる模様として見せ、積もっただけの砂との対比で原理が読めるようにする。",

@@ -1,36 +1,65 @@
-// 弧長パラメータ化(形はそのまま等速に)(GLSL / インスタンス描画)
-// 道の移動の芯になる位相の計算を頂点シェーダーで再現する。
-// gl_InstanceID から何個目かを知り、時間だけで位置を決める。係数は整数周期なのでループが一致する。
+// 曲線を等速で進む(弧長パラメータ化)(GLSL)
+// 曲線を64分割して累積弧長表を作り、目標弧長から媒介変数を逆引きする。
+// マーカーは等時間間隔の位置で、on では等間隔、off では詰まりと開きが出る。
+// uOn = 1 が技法側、0 が比較側(媒介変数のまま進み速度が波打つ)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 // @harness geometry=sphere radius=0.09 instances=27
-
 //== vertex ==
-uniform float uTime;    // 秒
-uniform float uLoop;    // @default 6
-uniform float uCount;   // @default 27
-uniform float uFreq;    // @default 13
-uniform float uCycles;  // @default 1
-uniform float uAmp;     // @default 0.4
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 6
+uniform float uOn; // @default 1
+uniform float uSegments; // @default 64  弧長表の分割数
+uniform float uCount; // @default 27
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 const float TAU = 6.28318530718;
 void main() {
   float i = float(gl_InstanceID);
   float u = i / max(uCount - 1.0, 1.0);
   float ph = fract(uTime / uLoop);
-  float wave = sin((u * uFreq + ph * uCycles) * TAU);
-  vec3 center = vec3((u - 0.5) * 4.2, 1.0 + wave * uAmp, cos((u * uFreq * 0.5 + ph * uCycles) * TAU) * 0.45);
+  float uu = fract(u + ph);
+  vec3 p0 = vec3(-2.2, 0.95, 0.75);
+  float total = 0.0;
+  vec3 prev = p0;
+  for (int k = 1; k <= 64; k++) {
+    float ss = float(k) / 64.0;
+    vec3 pp = vec3((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+    total += distance(pp, prev);
+    prev = pp;
+  }
+  float target = uu * total;
+  float cum = 0.0;
+  float found = 0.0;
+  vec3 centerArc = p0;
+  prev = p0;
+  for (int k = 1; k <= 64; k++) {
+    float ss = float(k) / 64.0;
+    vec3 pp = vec3((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+    float seg = distance(pp, prev);
+    if (found < 0.5 && cum + seg >= target) {
+      centerArc = mix(prev, pp, (target - cum) / max(seg, 0.00001));
+      found = 1.0;
+    }
+    cum += seg;
+    prev = pp;
+  }
+  vec3 centerRaw = vec3((uu - 0.5) * 4.4, 0.95 + sin(uu * TAU * 2.0) * 0.42 * (0.35 + 0.65 * uu), cos(uu * TAU) * 0.75);
+  vec3 center = mix(centerRaw, centerArc, uOn);
+  float shade = u;
+  float pscale = 1.0 + (u < 0.01 ? 1.3 : 0.0);
+  vec3 col = mix(vec3(0.16, 0.45, 0.85), vec3(0.95, 0.55, 0.18), u);
+  vCol = col;
+  vShade = shade;
   vNormalW = normal;
-  vIndex = u;
-  gl_Position = projectionMatrix * viewMatrix * vec4(center + position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(center + position * pscale * 1.35, 1.0);
 }
 
 //== fragment ==
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 void main() {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
   float ndl = max(dot(normalize(vNormalW), L), 0.0);
-  vec3 base = mix(vec3(0.227, 0.525, 1.000), vec3(0.514, 0.220, 0.925), vIndex);
-  base = mix(base, vec3(1.000, 0.745, 0.043), smoothstep(0.75, 1.0, vIndex));
-  gl_FragColor = vec4(base * (0.25 + 0.85 * ndl), 1.0);
+  gl_FragColor = vec4(vCol * (0.35 + 0.75 * ndl) * (0.55 + 0.45 * vShade), 1.0);
 }

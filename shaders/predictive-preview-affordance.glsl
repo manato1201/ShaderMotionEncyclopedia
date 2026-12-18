@@ -1,63 +1,49 @@
-// 予告による予測可能性(GLSL)
-// 格子の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 次のカードが覗くUI(横スクロールの予告)(GLSL)
+// カード幅と覗き幅(13%)からレイアウトを計算し、送り量に応じて
+// カード列を平行移動する。off は全幅カードで次が見えない。
+// uOn = 1 が技法側、0 が比較側(次が見えず送れるか分からない)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
   vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 6
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 3
-uniform float uCycles; // @default 1
-uniform float uAmp; // @default 0.38
-uniform vec3 uColorA; // @default 0.7451, 0.0706, 0.2353
-uniform vec3 uColorB; // @default 0.9922, 0.6431, 0.6863
-uniform vec3 uColorC; // @default 0.6392, 0.9020, 0.2078
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uPeek; // @default 0.13  覗き幅(カード幅比)
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  vec2 g = abs(fract(uv * uFreq + ph * uCycles) - 0.5); float v = smoothstep(0.42, 0.5, max(g.x, g.y));
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float cardW = uOn > 0.5 ? 1.0 / (1.0 + uPeek) : 1.0;
+  float gap = 0.035;
+  float scroll = floor(ph * 5.0) + smoothstep(0.55, 0.95, fract(ph * 5.0));
+  float x = uv.x + scroll * (cardW + gap);
+  float idx = floor(x / (cardW + gap));
+  float localX = fract(x / (cardW + gap));
+  float inCard = smoothstep(0.0, 0.02, localX) * (1.0 - smoothstep(0.98, 1.0, localX));
+  float inY = smoothstep(0.16, 0.19, uv.y) * (1.0 - smoothstep(0.81, 0.84, uv.y));
+  float hash = fract(sin(idx * 127.1) * 43758.5453);
+  vec3 cardCol = mix(vec3(0.20, 0.45, 0.75), vec3(0.90, 0.55, 0.25), hash);
+  cardCol = mix(cardCol, vec3(0.95, 0.95, 0.97), (1.0 - smoothstep(0.60, 0.62, uv.y)) * 0.9);
+  float photo = smoothstep(0.10, 0.12, localX) * (1.0 - smoothstep(0.88, 0.90, localX)) * smoothstep(0.66, 0.68, uv.y) * (1.0 - smoothstep(0.78, 0.80, uv.y));
+  cardCol = mix(cardCol, mix(vec3(0.35, 0.65, 0.85), vec3(0.95, 0.75, 0.45), localX), photo);
+  vec3 col = vec3(0.10, 0.11, 0.15);
+  col = mix(col, cardCol, inCard * inY);
+  float dots = 0.0;
+  for (int k = 0; k < 5; k++) {
+    float d = length(vec2((uv.x - (0.38 + float(k) * 0.06)) * 1.6, uv.y - 0.08));
+    float isActive = abs(float(k) - (scroll - floor(scroll / 5.0) * 5.0)) < 0.5 ? 1.0 : 0.0;
+    dots = max(dots, (1.0 - smoothstep(0.010, 0.018, d)) * (0.35 + 0.65 * isActive));
+  }
+  col = mix(col, vec3(0.95, 0.85, 0.60), dots);
+  float value = inCard * inY;
   gl_FragColor = vec4(col, 1.0);
 }

@@ -1,25 +1,25 @@
-/* Catmull-Clark細分割曲面 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 細分割曲面(Catmull-Clark) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/catmull-clark-subdivision.glsl|.hlsl・houdini/catmull-clark-subdivision/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "まず「粗い制御格子」の状態を確認し、次に「細分割された滑らかな曲面」へ変わる境目を見る。粗い箱状の格子が段階ごとに細かくなり、角が丸まって曲面へ近づく様子に注目すると、原理の働きが読み取れる。",
+  lookFor: "段階が進むごとに角が丸まり、先細りの形が保たれたまま滑らかになる様子を見る。橙のケージとの差も確認する。",
   caution: "頂点の価数が4でない異常頂点の周りでは曲率の分布が乱れやすい。",
   tips: ["折り目を残したい辺にはクリース値を付ける", "極限位置を直接評価すると分割回数を増やさずに済む"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "Catmull-Clark の規則そのままで四角形メッシュを細分割し、レベル 0〜3 のメッシュを 1 秒ごとに切り替える。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "縞の計算を位相で進める。freq 3・cycles 1・amp 0.18 がデモとそろう。",
+      notes: "立方体の面点・辺点・頂点更新をCatmull-Clark規則で計算し、ケージから細分割後の点へ補間する。off はケージのまま。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・level を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に縞の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

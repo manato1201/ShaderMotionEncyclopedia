@@ -1,25 +1,41 @@
-// 即時応答と完了通知の分離(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 押した瞬間の反応(即時フィードバック)(VEX / Attribute Wrangle, Run Over: Points)
+// 押下16ms以内の受理反応(沈み・波紋)と、3秒の処理完了通知を分ける。
+// off は完了まで何も返らない。
+// on = 1 が技法側、0 が比較側(完了まで無反応)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float process_sec = chf("process_sec");  // 処理にかかる秒数 (既定 3)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.486, 0.227, 0.929);
-vector colorB = set(0.769, 0.710, 0.992);
-vector colorC = set(0.984, 0.443, 0.522);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float tSec = ph * 6.0;
+float pressT = 0.6;
+float since = tSec - pressT;
+float ack = on > 0.5 ? exp(-max(since, 0.0) * 6.0) * (since >= 0.0 ? 1.0 : 0.0) : 0.0;
+float processing = since > 0.0 && since < process_sec ? 1.0 : 0.0;
+float progress = clamp(since / process_sec, 0.0, 1.0);
+float done = since >= process_sec ? 1.0 : 0.0;
+vector col = set(0.12, 0.13, 0.18);
+float phone = (1.0 - smooth(-0.012, 0.012, max(abs(uv.x - 0.5) - 0.26, abs(uv.y - 0.5) - 0.42)));
+col = lerp(col, set(0.94, 0.95, 0.97), phone);
+float sink = ack * 0.012;
+vector2 btnC = set(0.5, 0.34 - sink);
+float btn = (1.0 - smooth(-0.010, 0.010, max(abs(uv.x - btnC.x) - 0.17, abs(uv.y - btnC.y) - 0.055)));
+vector btnCol = lerp(set(0.16, 0.45, 0.85), set(0.20, 0.70, 0.40), done);
+btnCol *= 1.0 - ack * 0.25;
+col = lerp(col, btnCol, btn * phone);
+float rippleR = max(since, 0.0) * 0.55;
+float ripple = exp(-pow((length(set((uv.x - 0.5) * 1.5, uv.y - 0.34)) - rippleR) * 28.0, 2.0)) * ack;
+col += set(0.4, 0.7, 1.0) * ripple * phone;
+float barBg = (1.0 - smooth(-0.006, 0.006, max(abs(uv.x - 0.5) - 0.17, abs(uv.y - 0.52) - 0.016)));
+col = lerp(col, set(0.82, 0.84, 0.88), barBg * phone);
+float barFill = barBg * (1.0 - smooth(-0.01, 0.0, uv.x - (0.33 + progress * 0.34)));
+col = lerp(col, set(0.16, 0.45, 0.85), barFill * phone * max(processing, done) * (on > 0.5 ? 1.0 : done));
+float check = 0.0;
+vector2 cp = set((uv.x - 0.5) * 1.5, uv.y - 0.68);
+check = (1.0 - smooth(0.006, 0.016, abs(length(cp) - 0.07))) * done;
+col = lerp(col, set(0.20, 0.70, 0.40), check * phone);
+float value = ack + progress * 0.5;
+@Cd = col;
+f@value = value;

@@ -1,6 +1,6 @@
-/* 指数高度フォグの解析積分(Three.js)
-   板の模様を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* 高度霧(谷に溜まる霧)(Three.js)
+   GLSL版(shaders/analytic-exponential-height-fog.glsl)の計算を板に貼る最小構成。
+   uniformはuTime・uLoop・uOnと技法のパラメータだけ。 */
 import * as THREE from "three";
 import source from "../../../shaders/analytic-exponential-height-fog.glsl?raw";
 import { splitStages } from "../../kit/glsl";
@@ -16,19 +16,8 @@ export function createAnalyticExponentialHeightFogMaterial(): THREE.ShaderMateri
       uTime: { value: 0 },
       uLoop: { value: 5 },
       uOn: { value: 1 },
-      uFreq: { value: 10 },
-      uCycles: { value: 2 },
-      uAmp: { value: 0.315 },
-      uColorA: { value: new THREE.Color("#0b3d5c") },
-      uColorB: { value: new THREE.Color("#1b9aaa") },
-      uColorC: { value: new THREE.Color("#f4f1de") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
+      uScaleHeight: { value: 0.62 }, // 霧のスケールハイト
+      uDensity: { value: 0.55 }, // 地表付近の霧密度
     },
   });
 }

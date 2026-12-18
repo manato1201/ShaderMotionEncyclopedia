@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "sdf-mask-signed-distance",
-  cat: "reveal",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2030,
+  order: 470,
   title: "符号付き距離マスク(等距離の縁)",
   aka: ["Signed Distance Field Mask"],
   summary: "距離が分かれば、境界から一定の距離にある帯だけを光らせたり、マスク全体を均一に太らせたりできる。閾値だけのマスクでは得られない、形に沿った均一な縁が作れる。デモでは形の輪郭に沿って等しい幅で光る帯と、距離で色が変わる板として見せる。",

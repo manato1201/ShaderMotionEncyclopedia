@@ -1,25 +1,33 @@
-// ミー散乱の前方集中(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 雲の白さと太陽の暈(VEX / Attribute Wrangle, Run Over: Points)
+// Henyey-Greenstein位相関数(g=0.85)で前方散乱の暈を計算し、雲は
+// 波長によらない白、空はレイリー的な青に分ける。off は等方散乱のみ。
+// on = 1 が技法側、0 が比較側(青灰色の雲・暈なし)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float g = chf("g");  // 前方散乱の強さg (既定 0.85)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(1.000, 0.820, 0.400);
-vector colorB = set(0.494, 0.784, 1.000);
-vector colorC = set(0.169, 0.227, 0.333);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 p = set(uv.x * 1.7, uv.y);
+vector2 sun = set(0.52, 0.78);
+vector2 toSun = sun - p;
+float cosTheta = clamp(1.0 - length(toSun) * 0.85, -1.0, 1.0);
+g = on > 0.5 ? g : 0.0;
+float denom = 1.0 + g * g - 2.0 * g * cosTheta;
+float phaseFn = (1.0 - g * g) / (12.5663706 * pow(max(denom, 0.0001), 1.5));
+vector col = lerp(set(0.62, 0.76, 0.90), set(0.22, 0.45, 0.78), uv.y);
+col += set(1.0, 0.88, 0.60) * clamp(phaseFn * 0.55, 0.0, 0.85);
+col += set(1.0, 0.95, 0.80) * (1.0 - smooth(0.035, 0.055, length(toSun)));
+float cloud = 0.0;
+for (int k = 0; k < 5; k++) {
+  vector2 cc = set(0.18 + float(k) * 0.34 + 0.05 * sin(ph * TAU + float(k) * 1.7), 0.34 + 0.13 * sin(float(k) * 2.3));
+  float d = length(set((p.x - cc.x) / 0.30, (p.y - cc.y) / 0.13));
+  cloud = max(cloud, (1.0 - smooth(0.55, 1.0, d)));
+}
+vector cloudCol = on > 0.5 ? set(0.97, 0.98, 0.99) : set(0.45, 0.53, 0.64);
+float shade = 0.82 + 0.18 * uv.y;
+col = lerp(col, cloudCol * shade, cloud * 0.92);
+float value = clamp(phaseFn * 0.4, 0.0, 1.0);
+@Cd = col;
+f@value = value;

@@ -1,63 +1,101 @@
-// 誘導線で視線の順路を作る(GLSL)
-// 放射の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
-//== vertex ==
-varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
-void main() {
-  vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+// 誘導線で視線を主役へ運ぶ構図(GLSL)
+// 手すりや柱列の線を消失点へ集め、視線を主役へ運ぶ誘導線の芯。点と直線の距離で線の光を描く。offは線の向きがばらばら。
+// uv が入力(場所・深度・反復回数など項目ごとに意味を持つ)、uOn=0 が比較の off。
+// 位相 ph=fract(uTime/uLoop) で進み、係数は整数周期なのでループの頭と尻が一致する。
+//== common ==
+
+const float TAU = 6.28318530718;
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float noise2(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vec2 p) {
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
+  return v;
 }
 
+//== vertex ==
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 5
+uniform float uOn; // @default 1
+uniform float uAmount; // @default 1
+uniform vec3 uColorA; // @default 1.0000, 0.8196, 0.4000
+uniform vec3 uColorB; // @default 0.9373, 0.2784, 0.4353
+uniform vec3 uColorC; // @default 0.0667, 0.5412, 0.6980
+varying vec2 vUv;
+varying vec3 vNormalW;
+void main() {
+  vUv = uv;
+  vec2 uv = vUv;
+  vec2 p = uv - 0.5;
+  float ph = fract(uTime / uLoop);
+  float on = uOn;
+  float amt = uAmount;
+  vec3 colA = uColorA; vec3 colB = uColorB; vec3 colC = uColorC;
+  float value = 0.0; vec3 col = colA; vec3 disp = vec3(0.0);
+  vec2 subject = vec2(0.08, 0.06);                           // 主役=消失点
+  float glow = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 edge = vec2((fi < 2.0) ? -0.55 : 0.55, (fract(fi * 0.5) < 0.25) ? -0.45 : 0.45);
+    vec2 aimOff = edge + vec2(sin(fi * 2.4) * 0.5, cos(fi * 1.9) * 0.4);
+    vec2 aim = mix(aimOff, subject, on);                     // on: 全線が主役へ集まる
+    vec2 dir = normalize(aim - edge);
+    vec2 rel = p - edge;
+    float along = clamp(dot(rel, dir), 0.0, length(aim - edge));
+    float distLine = length(rel - dir * along);              // 点と線分の距離
+    glow += exp(-distLine * 55.0) * (0.6 + 0.4 * sin((along * 4.0 - ph * 2.0) * TAU)); // 光が線に沿って主役へ流れる
+  }
+  float hero = smoothstep(0.11, 0.09, length(p - subject));
+  col = mix(colA, colB, uv.y);
+  col += colC * clamp(glow, 0.0, 1.0) * 0.75 * amt;
+  col = mix(col, vec3(1.0), hero);
+  value = clamp(glow, 0.0, 1.0) + hero * 0.5;
+  disp = vec3(0.0);
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vec4 world = modelMatrix * vec4(position + disp, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 5
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 5
-uniform float uCycles; // @default 2
-uniform float uAmp; // @default 0.24
+uniform float uAmount; // @default 1
 uniform vec3 uColorA; // @default 1.0000, 0.8196, 0.4000
 uniform vec3 uColorB; // @default 0.9373, 0.2784, 0.4353
 uniform vec3 uColorC; // @default 0.0667, 0.5412, 0.6980
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
-const float TAU = 6.28318530718;
 void main() {
   vec2 uv = vUv;
   vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin(ang * uFreq + ph * uCycles * TAU); v *= (1.0 - smoothstep(0.25, 1.15, r));
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
-  gl_FragColor = vec4(col, 1.0);
+  float on = uOn;
+  float amt = uAmount;
+  vec3 colA = uColorA; vec3 colB = uColorB; vec3 colC = uColorC;
+  float value = 0.0; vec3 col = colA; vec3 disp = vec3(0.0);
+  vec2 subject = vec2(0.08, 0.06);                           // 主役=消失点
+  float glow = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 edge = vec2((fi < 2.0) ? -0.55 : 0.55, (fract(fi * 0.5) < 0.25) ? -0.45 : 0.45);
+    vec2 aimOff = edge + vec2(sin(fi * 2.4) * 0.5, cos(fi * 1.9) * 0.4);
+    vec2 aim = mix(aimOff, subject, on);                     // on: 全線が主役へ集まる
+    vec2 dir = normalize(aim - edge);
+    vec2 rel = p - edge;
+    float along = clamp(dot(rel, dir), 0.0, length(aim - edge));
+    float distLine = length(rel - dir * along);              // 点と線分の距離
+    glow += exp(-distLine * 55.0) * (0.6 + 0.4 * sin((along * 4.0 - ph * 2.0) * TAU)); // 光が線に沿って主役へ流れる
+  }
+  float hero = smoothstep(0.11, 0.09, length(p - subject));
+  col = mix(colA, colB, uv.y);
+  col += colC * clamp(glow, 0.0, 1.0) * 0.75 * amt;
+  col = mix(col, vec3(1.0), hero);
+  value = clamp(glow, 0.0, 1.0) + hero * 0.5;
+  disp = vec3(0.0);
+  float ndl = max(dot(normalize(vNormalW), normalize(vec3(-0.4, 0.8, 0.5))), 0.0);
+  gl_FragColor = vec4(col * (0.82 + 0.18 * ndl), 1.0);
 }

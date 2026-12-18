@@ -1,25 +1,82 @@
-// ボックス投影環境プローブ(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 室内に合う環境反射(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 反射方向を部屋の箱(AABB)まで伸ばして交点を求め、その位置で環境色を引くボックス投影。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「映り込みの位置が部屋の壁に合う」、on = 0 が「方向だけの無限遠環境で壁の位置が合わない」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 環境マップのテクスチャ引きではなく、箱の交点の面ごとに壁色を返す最小形。反射方向の再計算(箱投影の芯)はそのまま実装する。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector roomColor(vector hit; vector boxMin; vector boxMax) {
+  vector c = set(0.72, 0.66, 0.53);
+  if (hit.x < boxMin.x + 0.01) c = set(0.25, 0.44, 0.42);
+  if (hit.x > boxMax.x - 0.01) c = set(0.79, 0.64, 0.29);
+  if (hit.z > boxMax.z - 0.01) c = set(0.48, 0.29, 0.26);
+  if (hit.y < boxMin.y + 0.01) c = set(0.43, 0.34, 0.21);
+  if (hit.y > boxMax.y - 0.01) c = set(0.91, 0.89, 0.82);
+  float win = ((1.1) >= (abs(hit.y - 0.1)) ? 1.0 : 0.0) * ((0.95) >= (abs(hit.z + 0.6)) ? 1.0 : 0.0) * ((boxMin.x + 0.01) >= (hit.x) ? 1.0 : 0.0);
+  c = lerp(c, set(1.0, 0.95, 0.85), win);
+  return c;
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    vector2 sp = p / 0.42;
+    float r2 = dot(sp, sp);
+    vector col = lerp(set(0.16, 0.14, 0.12), set(0.30, 0.27, 0.22), uv.y);
+    if (r2 < 1.0) {
+      vector n = set(sp.x, sp.y, sqrt(1.0 - r2));
+      vector viewDir = set(0.0, 0.0, -1.0);
+      vector refl = viewDir - 2.0 * dot(viewDir, n) * n;
+      vector probePos = set(lerp(-1.35, 1.35, tri), 0.0, 0.0);
+      vector boxMin = set(-4.5, -1.9, -3.2);
+      vector boxMax = set(4.5, 1.9, 4.6);
+      vector inv = set(1.0 / refl.x, 1.0 / refl.y, 1.0 / refl.z);
+      vector t0 = (boxMin - probePos) * inv;
+      vector t1 = (boxMax - probePos) * inv;
+      vector tFar3 = set(max(t0.x, t1.x), max(t0.y, t1.y), max(t0.z, t1.z));
+      float tFar = min(tFar3.x, min(tFar3.y, tFar3.z));
+      vector hit = probePos + refl * tFar;
+      vector roomCol = roomColor(hit, boxMin, boxMax);
+      vector farCol = lerp(set(0.25, 0.22, 0.20), set(0.75, 0.72, 0.66), clamp(refl.y * 0.5 + 0.5, 0.0, 1.0));
+      farCol += set(0.9, 0.85, 0.7) * pow(clamp(dot(refl, normalize(set(-0.6, 0.35, 0.7))), 0.0, 1.0), 24.0);
+      col = lerp(farCol, roomCol, on) * (0.35 + 0.65 * n.z);
+    }
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(1.000, 0.718, 0.012);
-vector colorB = set(0.008, 0.188, 0.278);
-vector colorC = set(0.557, 0.792, 0.902);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

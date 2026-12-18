@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "worley-cracks",
-  cat: "procedural",
+  cat: "shader-surface",
   kind: "shader",
-  order: 100,
+  order: 410,
   title: "ひび割れの模様",
   aka: ["Worley Cracks", "ボロノイのひび"],
   summary: "一番近い種点までの距離 F1 と二番目までの距離 F2 の差が小さい所は、セルの境目に当たる。そこを暗くして中心を光らせると、乾いた土や割れた陶器のようなひびの網が一様な面に現れる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "glow 脈打ち 6s で 1 周",
     "セルごとの色のばらつき ±8%",
   ],
-  related: ["voronoi-cells", "ridged-mountains"],
+  related: ["voronoi-cells", "ridged-mountains"]
 };
 export default meta;

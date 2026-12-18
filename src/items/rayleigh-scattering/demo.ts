@@ -1,42 +1,42 @@
-/* レイリー散乱。比較の off は「色の変わらない光」。 */
+/* 青空と夕日（レイリー散乱）。比較の off は「太陽が沈んでも空の色が変わらない」、on は「青空から夕焼けへ色が移る」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createRayleighScattering } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
 const demo: Demo = {
   id: "rayleigh-scattering",
-  still: 2.80,
+  still: 1.9,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createRayleighScattering();
+    S.studio({ floor: "none", focus: new THREE.Vector3(0, 1.5, -1) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, {title: "レイリー散乱", kind: "spectrum", off: "色が変わらない光", on: "青から赤へ変化", note: "散乱∝1/λ⁴", seed: 389}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 42;
+    S.camera.position.set(0, 2.0, 7.2);
+    S.target.set(0, 1.5, -1);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "経路で青から赤へ変わる光" : "色の変わらない光",
+          tag: on ? "青空から夕焼けへ色が移る" : "太陽が沈んでも空の色が変わらない",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 36 · freq 8 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.select, // 空・海は背景なので輪郭線の対象にしない
+      lab: { bloom: 0.1 }, // 並べる表示で舞台裏の明るさが撮影の窓の端へにじまないよう弱める
     };
   },
 };

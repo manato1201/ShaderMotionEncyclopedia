@@ -1,50 +1,41 @@
-/* 挿入画で細部と時間をつなぐ(Three.js)
-   点群を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+/* 挿入画(手元の寄り)(Three.js)
+   全景から手元の細部へカットして寄る挿入画の芯。寄り区間だけサンプル座標を時計中心へ拡大し、細部と時刻を読ませる。
+   update(t, on) の t は秒、on=false が比較の off。ループ 6s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 24;
-export const FREQ = 14;
-export const CYCLES = 1;
-export const AMP = 0.48;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type InsertCutawayDetail = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createInsertCutawayDetail(): InsertCutawayDetail {
   const group = new THREE.Group();
-  const size = 0.34;
-  void size;
-  const mats = ["#b388ff", "#651fff", "#84ffff"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const pos = new Float32Array(COUNT * 3);
-  const col = new Float32Array(COUNT * 3);
-  const cols = ["#b388ff", "#651fff", "#84ffff"].map((h) => { const cc = new THREE.Color(h); const l = 0.2126 * cc.r + 0.7152 * cc.g + 0.0722 * cc.b; return l < 0.25 ? cc.lerp(new THREE.Color(0xffffff), 0.55) : cc; });
-  for (let i = 0; i < COUNT; i++) { const cc = cols[i % 3]!; col.set([cc.r, cc.g, cc.b], i * 3); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, sizeAttenuation: true }));
-  group.add(pts);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 24), mats[1]);
-  core.position.y = 1.15; core.castShadow = true; group.add(core);
+  const room = new THREE.Group();
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.0),
+    new THREE.MeshStandardMaterial({ color: "#8a5a3b", roughness: 0.7 }));
+  desk.position.y = 0.75;
+  const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.08, 32),
+    new THREE.MeshStandardMaterial({ color: "#f4ead5", roughness: 0.4 }));
+  clockFace.rotation.x = Math.PI / 2;
+  clockFace.position.set(0.55, 1.05, 0.25);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.02),
+    new THREE.MeshBasicMaterial({ color: "#22223b" }));
+  hand.position.set(0.55, 1.12, 0.31);
+  const key = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 24),
+    new THREE.MeshStandardMaterial({ color: "#c9a227", roughness: 0.3, metalness: 0.7 }));
+  key.position.set(-0.35, 0.88, 0.3);
+  room.add(desk, clockFace, hand, key);
+  group.add(room);
+  const smooth = (a: number, b: number, x: number) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
   return { group, update(t, on) {
     const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / COUNT;
-      const a = u * TAU * 3 + (on ? ph * CYCLES * TAU : 0);
-      const rad = on ? 0.5 + 1.6 * u : 1.55;
-      const y = on ? 0.25 + u * 2.1 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 0.5 : 0.3 + (i % 8) * 0.26;
-      pos.set([Math.cos(a) * rad, y, Math.sin(a) * rad * 0.72], i * 3);
-    }
-    geo.attributes.position!.needsUpdate = true;
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.35 : 1);
+    hand.rotation.z = -ph * TAU * 2;
+    // 挿入画の区間だけ時計へ寄る(拡大+移動)。off は全景のまま
+    const insert = on ? smooth(0.38, 0.46, ph) * (1 - smooth(0.70, 0.78, ph)) : 0;
+    const zoom = 1 + insert * 2.2;
+    room.scale.setScalar(zoom);
+    room.position.set(-0.55 * insert * zoom, -1.0 * insert * zoom + 0.0, 0);
   } };
-
 }

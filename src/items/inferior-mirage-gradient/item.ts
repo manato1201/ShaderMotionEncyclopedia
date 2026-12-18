@@ -1,18 +1,18 @@
-/* 下位蜃気楼と屈折率勾配 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 下位蜃気楼(路面の水たまり) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "inferior-mirage-gradient",
-  cat: "optics",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2150,
-  title: "下位蜃気楼と屈折率勾配",
+  order: 160,
+  title: "下位蜃気楼(路面の水たまり)",
   aka: ["Inferior Mirage"],
-  summary: "熱せられた地表近くでは屈折率が連続的に変わり、空の光が曲がって地面に映るため水たまりに見える。デモでは板の下部に空色の反射帯が現れる様子として見せる。",
+  summary: "熱せられた地表近くでは空気の屈折率が連続的に変わり、空の光が曲がって地面に映るため、乾いた道路の先に水たまりがあるように見える。夏の路面や砂漠の演出に使う。",
   loop: 8,
-  uses: ["product", "diagram"],
+  uses: ["game", "film"],
   impressions: ["immersive", "soft"],
-  compare: { off: "地面がそのまま見える", on: "空が映る水面状の帯" },
-  values: ["loop 8s", "count 80 · freq 7", "cycles 2 / loop · amp 0.4", "#a7f3d0 → #38bdf8 → #1e293b"],
+  compare: { off: "乾いた路面だけ", on: "路面の先に水たまりが見える" },
+  values: ["loop 8s", "映り込み 約 14 m 先"],
 };
 export default meta;

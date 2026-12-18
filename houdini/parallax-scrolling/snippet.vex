@@ -1,0 +1,10 @@
+// パララックススクロール(Houdini / Attribute Wrangle・Run Over: Points)
+// 近い層の進み具合 value を書き、主役の点を横へ運ぶ。
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float value = ph;
+f@value = value;
+if (@ptnum == 0) v@P = set(-1.6 + 3.2 * value, 0.35, 0);
+else v@P = set(1.6, 0.35, 0);

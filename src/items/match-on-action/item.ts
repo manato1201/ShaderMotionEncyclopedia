@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "match-on-action",
-  cat: "camera",
+  cat: "motion-special",
   kind: "motion",
-  order: 2100,
+  order: 100,
   title: "動作の途中で切ってつなぐ",
   aka: ["Match on Action"],
-  summary: "立ち上がる途中で画が変わっても、動作が続いていれば継ぎ目は気づかれにくい。デモでは道を進む主体の移動が途切れず続く様子として、動作の連続性の模式を見せる。",
+  summary: "跳躍の途中で室内から屋上へ画が変わっても、動作が続いていれば継ぎ目は気づかれにくい。デモは室内と屋上の2つの舞台を並べ、カットの相手側に同じ姿勢のゴーストを残して接続を見せる。着地して止まってから切り替わる場合と比べる。",
   loop: 10,
   uses: ["film", "game"],
   impressions: ["bold", "explanatory"],
-  compare: { off: "動作が止まってから切り替わる", on: "動作の途中で画が替わり続く" },
-  values: ["loop 10s", "count 60 · freq 8", "cycles 2 / loop · amp 0.3", "#ffd166 → #ef476f → #118ab2"],
+  compare: { off: "着地して止まってから画が替わる", on: "跳躍の途中で室内→屋上へ切れる" },
+  values: ["loop 10s", "跳躍周期 2.5s", "カットは空中 1.20s", "姿勢と速度が連続"],
 };
 export default meta;

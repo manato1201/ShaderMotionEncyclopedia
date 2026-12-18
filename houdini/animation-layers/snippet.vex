@@ -1,0 +1,39 @@
+// アニメーションレイヤー(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(12 点)を関節の位置へ移す。歩行の角度と手振りの角度を
+// 上半身レイヤーの重みで混ぜる計算は Three.js 版と同じ。
+// P に関節の位置、Cd に部位の色、amount に上半身レイヤーの重みを書く。
+// effect_on = 0 では全身が歩行だけ。時間の係数は整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・layer_weight は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+#define PI 3.14159265359
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float layer_weight = chf("layer_weight");
+
+float i = float(@ptnum);
+float lt = frac(time / loop) * loop;
+float w = effect_on * layer_weight * smooth(0.8, 1.6, lt) * (1.0 - smooth(4.4, 5.2, lt));
+float a = frac(time / loop) * TAU * 6.0;
+float sL = sin(a);
+float sR = sin(a + PI);
+float wave = sin(frac(time / loop) * TAU * 12.0);
+
+vector center = {0, 1.0, 0};
+if (i < 0.5) center = set(0.0, 0.98 + abs(cos(a)) * 0.045, 0.0);
+else if (i < 1.5) center = {0, 1.38, 0};
+else if (i < 2.5) center = set(w * 0.08, 1.72, 0.0);
+else if (i < 3.5) center = {-0.3, 1.48, 0};
+else if (i < 4.5) center = set(-0.32, 1.16, -0.55 * sR * (1.0 - w * 0.4) * 0.32);
+else if (i < 5.5) center = set(-0.34, 0.88, -0.55 * sR * (1.0 - w * 0.4) * 0.6);
+else if (i < 6.5) center = {0.3, 1.48, 0};
+else if (i < 7.5) center = lerp({0.32, 1.16, 0}, {0.52, 1.78, 0}, w);
+else if (i < 8.5) center = lerp({0.34, 0.88, 0}, set(0.52 + wave * 0.16, 2.06, 0.0), w);
+else if (i < 9.5) center = set(-0.14, 0.52, -0.58 * sL * 0.45);
+else if (i < 10.5) center = set(-0.14, 0.06, -0.58 * sL * 0.85);
+else center = set(0.14, 0.06, -0.58 * sR * 0.85);
+
+@P = center;
+v@Cd = lerp({0.45, 0.65, 0.85}, {1.0, 0.72, 0.4}, w);
+f@amount = w;

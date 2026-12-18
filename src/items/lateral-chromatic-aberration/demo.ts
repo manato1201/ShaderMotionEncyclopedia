@@ -1,56 +1,24 @@
-/* 横方向の色収差。比較の off は「色が重なって白く見える」。 */
+/* 色収差(画面端で色が離れる)。比較の off は「色が重なって白く見える」、on は「端ほど色が放射方向に離れる」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createLateralChromaticAberrationMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "lateral-chromatic-aberration",
-  still: 1.40,
+  still: 1.2,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createLateralChromaticAberrationMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    addDiagram(S.scene, {title: "横方向の色収差", kind: "arrows", off: "色が重なり白い", on: "端ほど放射に離れる", note: "色ずれ∝半径r", seed: 263}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "none", focus: new THREE.Vector3(0, 1.85, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0, 1.85, 5.2);
+    S.target.set(0, 1.85, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-      },
-      hud(t, on) {
-        return {
-          tag: on ? "端ほど色が放射方向に離れる" : "色が重なって白く見える",
-          lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
-          ],
-        };
-      },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 15, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.53, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      update(t, on) { subject.update(t, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

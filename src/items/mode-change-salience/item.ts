@@ -1,18 +1,18 @@
-/* モード変化の明示 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 編集モードへの切替 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "mode-change-salience",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2290,
-  title: "モード変化の明示",
+  order: 240,
+  title: "編集モードへの切替",
   aka: ["Mode Change Salience"],
-  summary: "編集モードに入ったことが動きと見た目で分かれば、同じタップが違う結果になる理由に納得できる。デモでは全体の配置が組み替わる様子として見せる。",
+  summary: "写真アプリで編集モードに入るとき、ツールバーや選択枠、スライダーが現れて画面全体が変われば、モードが切り替わったことが一目で分かる。",
   loop: 8,
-  uses: ["ui", "game"],
-  impressions: ["calm", "soft"],
-  compare: { off: "モードが静かに切り替わる", on: "切替自体が目立つ動きで伝わる" },
-  values: ["loop 8s", "count 64 · freq 7", "cycles 1 / loop · amp 0.38", "#be123c → #fda4af → #a3e635"],
+  uses: ["ui"],
+  impressions: ["brisk", "explanatory"],
+  compare: { off: "小さな点だけ変わって気づきにくい", on: "画面全体が変わって分かる" },
+  values: ["loop 8s", "変わる要素 最大16個", "切替 0.8s"],
 };
 export default meta;

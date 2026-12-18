@@ -1,19 +1,19 @@
-/* 呼吸の拡縮 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* キャラクターの呼吸待機(胸の膨らみ) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "breathing-scale",
-  cat: "deform",
-  kind: "shader",
-  order: 1050,
-  title: "呼吸の拡縮",
-  aka: ["Breathing Scale", "呼吸", "膨らみ"],
-  summary: "球の横方向だけをゆっくり膨らませ、縦はわずかしか動かさない呼吸の変形。全体を一様に大きくするより、胸が膨らむような生き物の気配が出て、待機モーションの土台になる。",
+  cat: "motion-character",
+  kind: "motion",
+  order: 50,
+  title: "キャラクターの呼吸待機(胸の膨らみ)",
+  aka: ["Breathing Idle", "呼吸"],
+  summary: "待機中のキャラクターは、胸だけがゆっくり膨らみ、肩がわずかに上がり、頭が小さく揺れると生きて見える。onでは胸と肩だけが動き、offの体全体の一様な拡縮では足元まで大きさが変わって風船のように見える。",
   loop: 6,
   uses: ["game", "film", "ui"],
   impressions: ["calm", "soft"],
-  compare: { off: "全体を一様に拡縮", on: "横だけ膨らむ呼吸" },
-  values: ["横 1 + 0.10a · 縦 1 + 0.03a", "a は 6s で 0→1→0(余弦)", "赤道の帯が横の膨らみを示す", "球 半径 0.85"],
-  related: ["jelly-wobble", "balloon-pinch", "squash-stretch"],
+  compare: { off: "体全体が一様に拡縮する", on: "胸が膨らみ肩が上がる" },
+  values: ["loop 6s · 1呼吸", "胸 横 +10% · 肩 +0.03", "off 全身 +6.5%"],
+  related: ["jelly-wobble", "squash-stretch"]
 };
 export default meta;

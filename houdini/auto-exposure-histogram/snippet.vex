@@ -1,25 +1,70 @@
-// ヒストグラムによる自動露出(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 自動露出(明暗への追従)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 画面輝度の分布(明部と暗部の割合)から代表輝度を求め、露出を少し遅れて追従させる。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「露出が遅れて追従し被写体が読める明るさに保たれる」、on = 0 が「露出固定で白飛びと黒潰れが起きる」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 実画像のヒストグラム集計ではなく、明部34%・暗部66%の2山分布として代表輝度(対数平均)を解析的に求める最小形。追従の遅れは位相をずらして表す。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float scene = lerp(-1.8, 2.2, tri);
+    float lagTri = 1.0 - abs(1.0 - 2.0 * frac(ph - 0.045));
+    float sceneLag = lerp(-1.8, 2.2, lagTri);
+    float brightFrac = 0.34;
+    float lumBright = pow(2.0, scene + 1.6);
+    float lumDark = pow(2.0, scene - 1.9);
+    float meanLog = brightFrac * (log(lumBright) / log(2.0)) + (1.0 - brightFrac) * (log(lumDark) / log(2.0));
+    float meanLogLag = brightFrac * (sceneLag + 1.6) + (1.0 - brightFrac) * (sceneLag - 1.9);
+    float exposure = pow(2.0, -lerp(meanLog, meanLogLag, on) * on);
+    float windowMask = (1.0 - smooth(-0.02, 0.02, abs(p.x + 0.42) - 0.30)) * (1.0 - smooth(-0.02, 0.02, abs(p.y - 0.08) - 0.30));
+    vector hdr = lerp(set(lumDark, lumDark * 0.92, lumDark * 0.85),
+                   set(lumBright, lumBright * 0.96, lumBright * 0.88), windowMask);
+    hdr *= 0.75 + 0.25 * sin(p.x * 22.0) * sin(p.y * 18.0);
+    vector col = hdr * exposure * 0.55;
+    float bin = floor(uv.x * 16.0);
+    float binCenter = -3.0 + bin * 0.4;
+    float hist = brightFrac * exp(-pow((binCenter - (scene + 1.6)) * 1.8, 2.0))
+               + (1.0 - brightFrac) * exp(-pow((binCenter - (scene - 1.9)) * 1.8, 2.0));
+    float bar = ((0.04 + hist * 0.16) >= (uv.y) ? 1.0 : 0.0) * ((uv.y) >= (0.03) ? 1.0 : 0.0);
+    col = lerp(col, set(0.95, 0.80, 0.35), bar * 0.85);
+    return clamp3(col);
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(0.373, 0.059, 0.251);
-vector colorB = set(0.984, 0.545, 0.141);
-vector colorC = set(0.890, 0.392, 0.078);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

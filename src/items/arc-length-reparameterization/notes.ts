@@ -1,25 +1,25 @@
-/* 弧長パラメータ化(形はそのまま等速に) — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 曲線を等速で進む（弧長パラメータ化） — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/arc-length-reparameterization.glsl|.hlsl・houdini/arc-length-reparameterization/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "標本点の間隔が曲がりの強い所でも保たれる所を見る。形が変わらず並びだけがそろう点を確認する。",
-  caution: "事前に長さの表を作るか数値積分が要る。表が粗いと速さのむらが残る。",
-  tips: ["長さの表を事前に作る", "等間隔配置にも同じ表を使う"],
+  lookFor: "0.5秒ごとの残像の間隔を見る。on ではどこでも等間隔、off ではカーブの内側で詰まり直線で開く。",
+  caution: "弧長の表は曲線を変えるたび作り直す。等速にしても向きの変化は急なままなので、姿勢は別に滑らかにする。",
+  tips: ["getPointAt のように弧長で引く", "速さを変えたい所だけ後からイージングを掛ける"],
   methods: {
     three: {
       lang: "ts",
-      notes: "道の移動を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "閉じた Catmull-Rom 曲線の線路をトロッコが回る。on は getPointAt（弧長）で等速、off は getPoint（媒介変数）で速度が波打つ。0.5 秒ごとの残像の間隔で比べる。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "点の格子の計算を位相で進める。freq 13・cycles 1・amp 0.4 がデモとそろう。",
+      notes: "曲線を64分割した累積弧長表を頂点シェーダーで作り、目標弧長から位置を逆引きしてマーカーを置く。off は媒介変数のままの位置で、間隔の詰まり・開きが速度の波打ちを示す。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・segments を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に点の格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

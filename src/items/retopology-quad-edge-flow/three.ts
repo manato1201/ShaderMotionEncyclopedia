@@ -1,49 +1,65 @@
 /* リトポロジーの四角形エッジフロー(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+   高密度スカルプトの表面に、変形で伸びる方向と稜線に沿う四角形の流れを張り直す。
+   関節や目の周りは同心円状のループにすると、曲げても潰れにくい。 */
+import { rng } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 10;
-export const COUNT = 79;
-export const FREQ = 12;
-export const CYCLES = 2;
-export const AMP = 0.23;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const RETOPO_LOOP = 10;
 
-export type RetopologyQuadEdgeFlow = { group: THREE.Group; update(t: number, on: boolean): void };
+export type Segment = { a: [number, number, number]; b: [number, number, number]; x: number };
 
-export function createRetopologyQuadEdgeFlow(): RetopologyQuadEdgeFlow {
-  const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#4361ee", "#b8f1cc", "#f72585"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
+/** 頭の形(少し縦長の球)の表面の点 */
+function headPoint(theta: number, phi: number): [number, number, number] {
+  const r = 0.78;
+  const x = r * Math.sin(phi) * Math.sin(theta) * 0.86;
+  const y = r * Math.cos(phi) * 1.08;
+  const z = r * Math.sin(phi) * Math.cos(theta) * 0.94;
+  return [x, y, z];
+}
 
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.SphereGeometry(size * 0.62, 24, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
+/** 流れのない三角形の網(スカルプトの生メッシュ) */
+export function triangleMesh(): Segment[] {
+  const rand = rng(2024);
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i < 260; i++) {
+    pts.push(headPoint(rand() * Math.PI * 2, Math.acos(2 * rand() - 1)));
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
-    }
-  } };
+  const segs: Segment[] = [];
+  for (const p of pts) {
+    // 近い点同士を結ぶ(向きに規則はない)
+    const near = pts
+      .map((q) => ({ q, d: Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) }))
+      .filter((e) => e.d > 0.01)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3);
+    for (const e of near) segs.push({ a: p, b: e.q, x: (p[0] + e.q[0]) / 2 });
+  }
+  return segs.sort((a, b) => a.x - b.x);
+}
 
+/** 四角形の流れ(緯度・経度のループ+目の周りの同心円) */
+export function quadFlow(): Segment[] {
+  const segs: Segment[] = [];
+  const rings = 13;
+  const around = 24;
+  const grid: [number, number, number][][] = [];
+  for (let r = 0; r <= rings; r++) {
+    const phi = 0.18 + (r / rings) * (Math.PI - 0.36);
+    const row: [number, number, number][] = [];
+    for (let c = 0; c < around; c++) {
+      row.push(headPoint((c / around) * Math.PI * 2, phi));
+    }
+    grid.push(row);
+  }
+  for (let r = 0; r <= rings; r++) {
+    for (let c = 0; c < around; c++) {
+      const p = grid[r]![c]!;
+      const next = grid[r]![(c + 1) % around]!;
+      segs.push({ a: p, b: next, x: (p[0] + next[0]) / 2 });
+      if (r < rings) {
+        const below = grid[r + 1]![c]!;
+        segs.push({ a: p, b: below, x: (p[0] + below[0]) / 2 });
+      }
+    }
+  }
+  return segs.sort((a, b) => a.x - b.x);
 }

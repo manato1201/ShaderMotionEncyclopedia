@@ -1,42 +1,36 @@
-/* タイムリマップ曲線(再生時刻から素材時刻へ)。比較の off は「時刻がそのまま流れる」。 */
+/* タイムリマップ(スローと早送り)。跳ねるボールの映像が、着地の直前で
+   ほぼ止まるスローになり、早送りと巻き戻しを経て最後に追いつく。
+   off は通常再生。残像の間隔でも速度が読める。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createTimeRemappingCurve } from "./three";
+import { createRemapBall, sourceTime, playSpeed, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "time-remapping-curve",
-  still: 1.40,
+  still: 2.5,   // 早送り区間。残像が疎な区間と、スローの密な残像が同時に見える
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createTimeRemappingCurve();
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, {title: "タイムリマップ曲線", kind: "curve", off: "時刻がそのまま流れる", on: "写像で進み方形成", note: "t素材=g(t再生)", seed: 501}, [-3.4, 2.2, -0.9], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    S.studio({ focus: new THREE.Vector3(0, 1.0, 0), floor: "plain", shadowExtent: 8 });
+    const scene = createRemapBall();
+    S.scene.add(scene.group);
+    S.camera.fov = 38;
+    S.camera.position.set(0.5, 1.95, 5.3);
+    S.target.set(-0.25, 0.95, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        scene.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const lt = ((t % LOOP) + LOOP) % LOOP;
         return {
           tag: on ? "写像で進み方が形作られる" : "時刻がそのまま流れる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 16 · freq 3 · cycles 1`,
+            `再生時刻 ${fmt.sec(lt)} → 素材時刻 ${fmt.sec(sourceTime(t, on))}`,
+            `再生速度 ${fmt.num(playSpeed(t, on))} 倍`,
           ],
         };
       },
-      select: [subject.group],
+      select: [scene.group],
     };
   },
 };

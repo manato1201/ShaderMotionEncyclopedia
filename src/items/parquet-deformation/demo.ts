@@ -1,35 +1,37 @@
-/* パーケット変形(タイルの漸進的変化)。比較の off は「一様な敷き詰め」。 */
+/* パーケット変形のタイル床。模様が波のように姿を変えていくかどうかを見る。
+   比較の off は「一様な市松」、on は「場所ごとに姿を変える敷き詰め」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createParquetDeformation } from "./three";
+import { LOOP, createParquet } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "parquet-deformation",
-  still: 1.75,
+  still: 1.7,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createParquetDeformation();
+    S.studio({ focus: new THREE.Vector3(0, 0.1, 0), shadowExtent: 6 });
+    const subject = createParquet();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "パーケット変形", kind: "grid", off: "一様な敷き詰め", on: "場所ごとに姿を変える", note: "位置で模様が漸進変化", seed: 50 }, [-2.04, 2.66, 2.28], -0.22).scale.setScalar(0.4);
+    const figure = S.props.figure("bone");
+    figure.scale.setScalar(0.8);
+    figure.position.set(2.55, 0.05, 1.35);
+    figure.rotation.y = -0.7;
+    S.scene.add(figure);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0, 4.6, 4.9);
+    S.target.set(0, 0, -0.2);
+
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "場所ごとに姿を変える敷き詰め" : "一様な敷き詰め",
+          tag: on ? "場所ごとに姿を変える敷き詰め" : "一様な市松の敷き詰め",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 81 · freq 4 · cycles 4`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · タイル 15×9`,
+            on ? `変形の波の位置 x=${fmt.num(subject.state.waveX)}m` : "変形なし",
           ],
         };
       },

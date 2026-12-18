@@ -1,0 +1,34 @@
+// インターレース(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(4 × 3)の各点に、テレビ画面の絵へ走査線の明暗を掛けた色を Cd、
+// 暗くなった行の量を amount に書く。effect_on = 0 ではプログレッシブ表示。
+// フィールド切り替え回数は整数なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・scan_lines は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float scan_lines = chf("scan_lines");
+
+float ux = @P.x / 4.0 + 0.5;
+float uy = @P.y / 3.0 + 0.5;
+float phase = time / loop * TAU;
+
+// 画面の絵(夕空・太陽・山・道路・車)の簡略版
+vector col = lerp({0.98, 0.55, 0.30}, {0.25, 0.20, 0.55}, smooth(0.35, 1.0, uy));
+float sdx = (ux - 0.72) * 1.33;
+float sdy = uy - 0.58;
+col = lerp(col, {1.0, 0.85, 0.45}, 1.0 - smooth(0.10, 0.115, sqrt(sdx * sdx + sdy * sdy)));
+float ridge = 0.42 - abs(frac(ux * 2.0) - 0.5) * 0.35;
+col = lerp(col, {0.16, 0.14, 0.30}, (1.0 - smooth(ridge - 0.01, ridge, uy)));
+col = lerp(col, {0.13, 0.16, 0.12}, (1.0 - smooth(0.21, 0.22, uy)));
+float car_x = 0.5 + sin(phase * 2.0) * 0.34;
+if (abs(ux - car_x) < 0.09 && uy > 0.09 && uy < 0.20) col = {0.85, 0.20, 0.16};
+
+// 走査線: フィールドと合わない行を暗くする
+float field = float(int(floor(frac(time / loop) * loop * 30.0)) % 2);
+float parity = float(int(floor(uy * scan_lines)) % 2);
+float bright = lerp(1.0, (parity == field) ? 1.0 : 0.55, effect_on);
+col *= bright;
+v@Cd = col;
+f@amount = effect_on * (1.0 - bright);

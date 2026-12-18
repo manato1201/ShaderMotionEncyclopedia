@@ -1,36 +1,36 @@
-/* 離散微小面のグリント — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 雪面・メタリック塗装の瞬き(微小面の閃き) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/discrete-glint-microfacets.glsl|.hlsl・houdini/discrete-glint-microfacets/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "閃きが点として現れては消えるのを見る。視点を動かすと別の点が光ることを確認する。",
-  caution: "点の密度と解像度の関係でエイリアシングが出やすい。統計的な規格化が必要である。",
-  tips: ["点の密度を調整する", "視点移動で確認する"],
+  lookFor: "手前の雪丘に寄った構図で、onでは小さく鋭い星型の閃光が現れては消え、カメラの揺れに合わせて光る点が入れ替わる。offでは丘の斜面が均一に明るいだけである。",
+  caution: "点の密度と解像度の関係でエイリアシングが出やすい。統計的な規格化をしないと明るさが不安定になる。",
+  tips: ["閃きは密度と鋭さのバランスで雪らしくなる", "視点を動かすと光る点が入れ替わる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "点群を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "雪の丘の表面に1400点の閃きを置き、各点の明るさをハッシュと時間で鋭く切り替えて星型のスプライトで描く。静止画でも読めるよう点は実物より大きく描く近似。offでは閃きを消し、滑らかな艶だけを残す。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "点の格子の計算を位相で進める。freq 4・cycles 4・amp 0.5 がデモとそろう。",
+      notes: "セルごとに乱れた微小面法線とハーフベクトルの内積を高指数で締め、偶然そろった面だけが鋭く光る離散グリントの芯。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に点の格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。hython での確認は未実施。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

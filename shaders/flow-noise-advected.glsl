@@ -1,36 +1,52 @@
-// フローノイズ(勾配を回す)(GLSL / インスタンス描画)
-// 波打つ面の芯になる位相の計算を頂点シェーダーで再現する。
-// gl_InstanceID から何個目かを知り、時間だけで位置を決める。係数は整数周期なのでループが一致する。
-// @harness geometry=sphere radius=0.09 instances=64
-
+// 流れる模様(フローノイズ)(GLSL)
+// Perlin勾配ノイズの勾配ベクトルを時間で回転させるフローノイズ。
+// 模様がスクロールせずその場で渦を巻く。4オクターブ合成。
+// uOn = 1 が技法側、0 が比較側(静止した模様)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
-uniform float uTime;    // 秒
-uniform float uLoop;    // @default 6
-uniform float uCount;   // @default 64
-uniform float uFreq;    // @default 15
-uniform float uCycles;  // @default 3
-uniform float uAmp;     // @default 0.47
+varying vec2 vUv;
 varying vec3 vNormalW;
-varying float vIndex;
-const float TAU = 6.28318530718;
 void main() {
-  float i = float(gl_InstanceID);
-  float u = i / max(uCount - 1.0, 1.0);
-  float ph = fract(uTime / uLoop);
-  float wave = sin((u * uFreq + ph * uCycles) * TAU);
-  vec3 center = vec3((u - 0.5) * 4.2, 1.0 + wave * uAmp, cos((u * uFreq * 0.5 + ph * uCycles) * TAU) * 0.45);
-  vNormalW = normal;
-  vIndex = u;
-  gl_Position = projectionMatrix * viewMatrix * vec4(center + position, 1.0);
+  vUv = uv;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 6
+uniform float uOn; // @default 1
+uniform float uScale; // @default 3  基本周波数
+varying vec2 vUv;
 varying vec3 vNormalW;
-varying float vIndex;
+const float TAU = 6.28318530718;
 void main() {
-  vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
-  float ndl = max(dot(normalize(vNormalW), L), 0.0);
-  vec3 base = mix(vec3(0.737, 0.278, 0.286), vec3(0.416, 0.600, 0.306), vIndex);
-  base = mix(base, vec3(0.949, 0.910, 0.812), smoothstep(0.75, 1.0, vIndex));
-  gl_FragColor = vec4(base * (0.25 + 0.85 * ndl), 1.0);
+  vec2 uv = vUv;
+  float ph = fract(uTime / uLoop);
+  float n = 0.0;
+  float amp = 0.55;
+  float freq = uScale;
+  for (int oct = 0; oct < 4; oct++) {
+    vec2 gp = uv * vec2(freq * 1.5, freq) + float(oct) * 17.31;
+    vec2 cell = floor(gp);
+    vec2 f = gp - cell;
+    vec2 sm = f * f * (vec2(3.0, 3.0) - 2.0 * f);
+    float cornerV[4];
+    for (int c = 0; c < 4; c++) {
+      vec2 off = vec2((c == 1 || c == 3) ? 1.0 : 0.0, c >= 2 ? 1.0 : 0.0);
+      vec2 cc = cell + off;
+      float hash = fract(sin(dot(cc, vec2(127.1, 311.7))) * 43758.5453);
+      float ang = hash * TAU + (uOn > 0.5 ? ph * TAU : 0.0);
+      vec2 grad = vec2(cos(ang), sin(ang));
+      cornerV[c] = dot(grad, f - off);
+    }
+    float v = mix(mix(cornerV[0], cornerV[1], sm.x), mix(cornerV[2], cornerV[3], sm.x), sm.y);
+    n += v * amp;
+    amp *= 0.55;
+    freq *= 2.03;
+  }
+  float h = clamp(0.5 + n * 0.85, 0.0, 1.0);
+  vec3 col = mix(vec3(0.03, 0.16, 0.30), vec3(0.10, 0.55, 0.68), smoothstep(0.15, 0.55, h));
+  col = mix(col, vec3(0.85, 0.96, 0.98), smoothstep(0.68, 0.92, h));
+  float value = h;
+  gl_FragColor = vec4(col, 1.0);
 }

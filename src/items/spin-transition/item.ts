@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "spin-transition",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1140,
+  order: 430,
   title: "回転遷移(一回転して替わる)",
   aka: ["Spin Transition", "スピン遷移", "回転ワイプ"],
   summary: "場面全体が縦軸で一回転し、背を向けた半回転の瞬間に次の場面へ替えて正面へ戻るつなぎ方。回転の勢いが合図になる、軽快で派手な切り替え。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "戻りは逆回転で往復",
     "ease inOutCubic、軌跡の輪は sin(πp) で光る",
   ],
-  related: ["rotate-through-transition", "clock-wipe-transition", "push-zoom-transition"],
+  related: ["rotate-through-transition", "clock-wipe-transition", "push-zoom-transition"]
 };
 export default meta;

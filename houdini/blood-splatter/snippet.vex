@@ -1,0 +1,28 @@
+// 血しぶき(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・amount は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float age = frac(ph + 0.18);
+        float stain = smooth(0.02, 0.22, age) * (1.0 - smooth(0.78, 0.98, age));
+        float d = length(set(x, y * 1.25, 0.0));
+        float center = (1.0 - smooth(0.15, 0.55, d + 0.2 * sin(x * 9.0 + y * 7.0))) * stain;
+        float fly = clamp(age / 0.45, 0.0, 1.0);
+        float spray = (1.0 - smooth(0.0, 0.25, abs(d - fly * 1.1))) * (1.0 - fly) * 0.7;
+        vector cd = {0.62, 0.60, 0.56};
+        cd = lerp(cd, {0.42, 0.03, 0.05}, clamp(center + spray, 0.0, 1.0) * on * chf("amount"));
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

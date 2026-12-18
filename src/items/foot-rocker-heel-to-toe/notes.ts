@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "支点の移動が途切れず前へ進む条件を思い浮かべて見る。最後につま先で蹴り出す動きにつながる点も確認する。",
+  lookFor: "接地点がかかと 0% からつま先 100% へ移り、足の傾きが +24° から −36° へ変わること。off では足裏全体が平らに着いて平らに離れる。",
   caution: "靴や地面の硬さで転がり方は変わる。つま先接地の走法では順序が異なる。",
   tips: ["支点の移動を途切れさせない", "蹴り出しへつなげる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "曲線の粒を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "足と脛の最小構成。接地点を支点とする転がりを同じ式で動かす。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 9・cycles 4・amp 0.36 がデモとそろう。",
+      notes: "接地点の移動と支点回りの回転で足の転がりを計算する。off は平らに着いて平らに離れる。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・stride を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

@@ -1,44 +1,106 @@
-/* フローノイズ(勾配を回す)(Three.js)
-   波打つ面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+// 流れる模様・フローノイズ(Three.js)
+// 水盤の水面に、勾配ベクトルを時間で回すフローノイズを描く。模様がスクロール
+// するのではなく、その場で渦を巻くように形を変えながら流れ続ける。
+// 勾配の回転は 1 ループでちょうど 1 回転し、頭と尻の絵が一致する。
+// off は時刻を止めた静止した模様。
 import * as THREE from "three";
+import { TAU, phase } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 90;
-export const FREQ = 15;
-export const CYCLES = 3;
-export const AMP = 0.47;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const flowAngleDeg = (t: number, on: boolean): number =>
+  on ? phase(t, LOOP) * 360 : 0;
 
-export type FlowNoiseAdvected = { group: THREE.Group; update(t: number, on: boolean): void };
+const VERT = /* glsl */ `
+varying vec2 vP;
+void main() {
+  vP = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
 
-export function createFlowNoiseAdvected(): FlowNoiseAdvected {
-  const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#bc4749", "#6a994e", "#f2e8cf"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
+const FRAG = /* glsl */ `
+uniform float uAngle;
+varying vec2 vP;
 
-  const side = Math.ceil(Math.sqrt(COUNT));
-  const cells: THREE.Mesh[] = [];
-  const geo = new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); cells.push(m);
+vec2 hashGrad(vec2 p) {
+  float a = fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453) * 6.2831853;
+  return vec2(cos(a), sin(a));
+}
+float flowNoise(vec2 p, float ang) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float c = cos(ang), s = sin(ang);
+  mat2 rot = mat2(c, -s, s, c);
+  float a = dot(rot * hashGrad(i), f);
+  float b = dot(rot * hashGrad(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+  float d = dot(rot * hashGrad(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+  float e = dot(rot * hashGrad(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+void main() {
+  vec2 p = vP * 2.6;
+  float n = 0.0, amp = 0.55, fr = 1.0;
+  for (int o = 0; o < 4; o++) {
+    n += amp * flowNoise(p * fr, uAngle * (1.0 + float(o) * 0.35));
+    fr *= 2.03;
+    amp *= 0.5;
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % side, cz = Math.floor(i / side);
-      const u = cx / Math.max(side - 1, 1), v = cz / Math.max(side - 1, 1);
-      const y = on ? 0.75 + Math.sin((u * FREQ * 0.5 + v * FREQ * 0.35 + ph * CYCLES) * TAU) * AMP * 1.3 : 0.75;
-      cells[i]!.position.set((u - 0.5) * 4.2, y, (v - 0.5) * 2.6);
-      cells[i]!.rotation.set(on ? Math.cos((u * FREQ + ph * CYCLES) * TAU) * 0.35 : 0, 0, 0);
-    }
-  } };
+  float v = n * 0.5 + 0.5;
+  vec3 deep = vec3(0.015, 0.10, 0.16);
+  vec3 teal = vec3(0.05, 0.45, 0.48);
+  vec3 foam = vec3(0.85, 0.95, 0.92);
+  vec3 col = mix(deep, teal, smoothstep(0.25, 0.62, v));
+  col = mix(col, foam, smoothstep(0.68, 0.86, v));
+  float r = length(vP);
+  col *= 1.0 - smoothstep(1.35, 1.62, r) * 0.35;
+  gl_FragColor = vec4(col, 1.0);
+}`;
 
+export function createFlowBasin() {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: "#4a4d52", roughness: 0.9 });
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.45, 0.62, 56), stoneMat);
+  basin.position.y = 0.55;
+  basin.castShadow = basin.receiveShadow = true;
+  group.add(basin);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.11, 16, 72), stoneMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.88;
+  rim.castShadow = true;
+  group.add(rim);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 0.3, 40), stoneMat);
+  leg.position.y = 0.15;
+  group.add(leg);
+
+  const uniforms = { uAngle: { value: 0 } };
+  const water = new THREE.Mesh(
+    new THREE.CircleGeometry(1.68, 72),
+    new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms }),
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.9;
+  group.add(water);
+
+  // 竹の注ぎ口と落ちる水の筋
+  const bamboo = new THREE.MeshStandardMaterial({ color: "#7a9a4e", roughness: 0.7 });
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 20), bamboo);
+  pipe.rotation.z = Math.PI / 2.6;
+  pipe.position.set(-1.75, 1.75, -0.5);
+  pipe.castShadow = true;
+  group.add(pipe);
+  const stream = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.022, 0.03, 0.75, 12),
+    new THREE.MeshStandardMaterial({
+      color: "#bfe8ea", roughness: 0.1, transparent: true, opacity: 0.65,
+    }),
+  );
+  stream.position.set(-1.12, 1.28, -0.5);
+  group.add(stream);
+
+  return {
+    group,
+    update(t: number, on: boolean) {
+      uniforms.uAngle.value = on ? phase(t, LOOP) * TAU : 0;
+      stream.scale.y = 1 + Math.sin(phase(t, LOOP) * TAU * 6) * 0.04;
+    },
+  };
 }

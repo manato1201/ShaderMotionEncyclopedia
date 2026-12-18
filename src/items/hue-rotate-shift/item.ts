@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "hue-rotate-shift",
-  cat: "screen",
+  cat: "shader-post",
   kind: "shader",
-  order: 1060,
+  order: 240,
   title: "色相回転",
   aka: ["Hue Rotate", "色相シフト", "色替え"],
   summary: "色の明るさと鮮やかさを概ね保ちながら、色相を角度ぶん回す近似。赤は黄へ、黄は緑へと色の輪を巡るので、素材を作り直さずに配色の案を比べられる。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["bold", "brisk"],
   compare: { off: "元の色相", on: "色相を −120° 回す" },
   values: ["shift −120°", "amount 1.0", "回転台 8s / 1 周", "絵 320 × 200"],
-  related: ["saturation-control", "color-grading-lut", "duotone-map"],
+  related: ["saturation-control", "color-grading-lut", "duotone-map"]
 };
 export default meta;

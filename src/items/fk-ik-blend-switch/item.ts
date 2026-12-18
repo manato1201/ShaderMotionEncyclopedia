@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "fk-ik-blend-switch",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2050,
+  order: 150,
   title: "FK/IK切替とブレンド",
   aka: ["FK IK Blending"],
   summary: "振る動作はFK、接地や掴む動作はIKと使い分け、境目を重みで滑らかにつなげる。デモでは連なりの姿勢の移り変わりを、二つの姿勢の補間の模式として見せる。",

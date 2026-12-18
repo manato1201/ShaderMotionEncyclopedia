@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "pan-tilt",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 100,
+  order: 220,
   title: "パンとチルト(位置はそのまま、向きだけ振る)",
   aka: ["Pan and Tilt", "首振り", "パン", "チルト"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "見る点の中心 (0, 1.2, -2)",
     "FOV 42°",
   ],
-  related: ["dolly-zoom"],
+  related: ["dolly-zoom"]
 };
 export default meta;

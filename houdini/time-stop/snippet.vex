@@ -1,0 +1,61 @@
+// タイムストップ(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ fx を書く。
+// 落ちる球と羽根が空中で止まり、色が冷たく沈んでから再開する。off は落ち続ける。
+// on = 0 では比較の off。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d; py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x); float iy = floor(y);
+    float fx = frac(x); float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+float vfbm(float x; float y)
+{
+    float v = 0.0; float a = 0.5; float px = x; float py = y;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(px, py); px = px * 2.03 + 11.7; py = py * 2.03 + 11.7; a *= 0.5; }
+    return v;
+}
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float intensity = chf("intensity");
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float tt = (time - (loop) * floor((time) / (loop)));
+float y;
+if (on > 0.5) {
+    if (tt < 1.2) { float u = tt / 1.2; y = 2.9 - 1.2 * u * u; }
+    else if (tt < 3.4) y = 1.7;
+    else if (tt < 4.8) {
+        float u = (tt - 3.4) / 1.4;
+        if (u < 0.55) { float v = u / 0.55; y = 1.7 - 1.35 * v * v; }
+        else { float v = (u - 0.55) / 0.45; y = 0.35 + abs(sin(v * 3.14159265 * 2.0)) * 0.35 * (1.0 - v); }
+    } else { float s = clamp((tt - 4.8) / 1.2, 0.0, 1.0); y = 0.35 + 2.55 * s * s * (3.0 - 2.0 * s); }
+} else {
+    if (tt < 1.7) { float u = tt / 1.7; y = 2.9 - 2.55 * u * u; }
+    else if (tt < 4.8) { float u = (tt - 1.7) / 3.1; y = 0.35 + abs(sin(u * 3.14159265 * 3.0)) * 0.45 * (1.0 - u); }
+    else { float s = clamp((tt - 4.8) / 1.2, 0.0, 1.0); y = 0.35 + 2.55 * s * s * (3.0 - 2.0 * s); }
+}
+float frozen = (on > 0.5 && tt >= 1.2 && tt < 3.4) ? 1.0 : 0.0;
+float fx = frozen * intensity + on * 0.05;
+vector col = lerp({0.85, 0.45, 0.30}, {0.35, 0.55, 0.95}, frozen);
+col *= 0.5 + 0.5 * uy;
+@P.y += y * 0.25;
+
+v@Cd = col;
+f@fx = fx;

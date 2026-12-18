@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "smoke-rise",
-  cat: "flow",
+  cat: "shader-vfx",
   kind: "shader",
-  order: 120,
+  order: 180,
   title: "立ちのぼる煙",
   aka: ["Smoke Rise", "煙", "湯気"],
   summary: "板の上で煙の塊 24 個を描き、各塊に年齢を持たせる。年齢とともに塊が上がって広がり、濃さが薄れていくので、粒子の仕組みなしで煙が立ちのぼって消える流れになる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "上昇 -0.95 → 1.00(板の座標)",
     "density 0.55 · sway 0.08",
   ],
-  related: ["flow-map", "curl-particles"],
+  related: ["flow-map", "curl-particles"]
 };
 export default meta;

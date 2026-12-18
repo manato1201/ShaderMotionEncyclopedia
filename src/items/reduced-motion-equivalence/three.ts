@@ -1,6 +1,7 @@
 /* 動きを減らす代替表現(Three.js)
-   板の模様を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+   移動を抑えても出現と順序が伝わる代替表現の芯。onはその場のフェード、offは大きく滑り込んで弾む(prefers-reduced-motionの考え方)。
+   GLSL は shaders/reduced-motion-equivalence.glsl をそのまま読み込み、見出しで2段に分けて ShaderMaterial に渡す。
+   uOn を 0 にすると比較の off 状態になる。 */
 import * as THREE from "three";
 import source from "../../../shaders/reduced-motion-equivalence.glsl?raw";
 import { splitStages } from "../../kit/glsl";
@@ -16,19 +17,10 @@ export function createReducedMotionEquivalenceMaterial(): THREE.ShaderMaterial {
       uTime: { value: 0 },
       uLoop: { value: 4 },
       uOn: { value: 1 },
-      uFreq: { value: 6 },
-      uCycles: { value: 4 },
-      uAmp: { value: 0.53 },
+      uAmount: { value: 1 },
       uColorA: { value: new THREE.Color("#9d174d") },
       uColorB: { value: new THREE.Color("#f9a8d4") },
       uColorC: { value: new THREE.Color("#60a5fa") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
     },
   });
 }

@@ -1,0 +1,109 @@
+// ルーン文字の発光(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッド(2.2 × 2.8)を石碑の正面とみなし、各点に石とルーンの色 Cd、発光の強さ rune_glow を書く。
+// 字形は線分の SDF(8 種)で、GLSL 版と同じ式。effect_on = 0 では刻みの溝だけが残る。
+// パラメータ time・loop・glow・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm(float xIn; float yIn) { float x = xIn; float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float seg_dist(float px; float py; float ax; float ay; float bx; float by)
+{
+    float bax = bx - ax;
+    float bay = by - ay;
+    float h = clamp(((px - ax) * bax + (py - ay) * bay) / (bax * bax + bay * bay), 0.0, 1.0);
+    float dx = px - ax - bax * h;
+    float dy = py - ay - bay * h;
+    return sqrt(dx * dx + dy * dy);
+}
+float rune(float px; float py; float kind)
+{
+    float d = seg_dist(px, py, -0.16, -0.42, -0.16, 0.42);
+    if (kind < 0.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.30, 0.22, 0.44));
+        d = min(d, seg_dist(px, py, -0.16, 0.02, 0.22, 0.16));
+    } else if (kind < 1.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.42, 0.22, 0.18));
+        d = min(d, seg_dist(px, py, -0.16, 0.14, 0.22, -0.10));
+    } else if (kind < 2.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.34, 0.24, 0.10));
+        d = min(d, seg_dist(px, py, 0.24, 0.10, -0.16, -0.14));
+    } else if (kind < 3.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.26, 0.24, -0.06));
+        d = min(d, seg_dist(px, py, -0.16, -0.06, 0.24, 0.26));
+    } else if (kind < 4.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.42, 0.22, 0.20));
+        d = min(d, seg_dist(px, py, 0.22, 0.20, -0.16, -0.02));
+        d = min(d, seg_dist(px, py, -0.16, -0.20, 0.22, -0.38));
+    } else if (kind < 5.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.18, 0.24, 0.40));
+        float dx = px - 0.10;
+        float dy = py + 0.22;
+        d = min(d, sqrt(dx * dx + dy * dy) - 0.045);
+    } else if (kind < 6.5) {
+        d = min(d, seg_dist(px, py, -0.16, 0.30, 0.16, 0.06));
+        d = min(d, seg_dist(px, py, 0.16, 0.06, -0.16, -0.18));
+        d = min(d, seg_dist(px, py, -0.16, -0.18, -0.40, 0.06));
+        d = min(d, seg_dist(px, py, -0.40, 0.06, -0.16, 0.30));
+    } else {
+        d = min(d, seg_dist(px, py, -0.16, 0.42, 0.20, 0.18));
+        d = min(d, seg_dist(px, py, 0.20, 0.18, -0.16, -0.06));
+        d = min(d, seg_dist(px, py, -0.16, -0.06, 0.20, -0.34));
+    }
+    return d;
+}
+float time = chf("time");
+float loop = chf("loop");
+float glow = chf("glow");
+float effect_on = chf("effect_on");
+float ux = @P.x / 2.2 + 0.5;
+float uy = @P.y / 2.8 + 0.5;
+float phase = time / loop * TAU;
+float stone = 0.55 + 0.45 * fbm(ux * 6.0, uy * 8.0);
+vector col = set(0.16, 0.17, 0.19) * stone * (0.85 + 0.3 * uy);
+float cellx = floor(ux * 4.0);
+float celly = floor(uy * 5.0);
+float px = (frac(ux * 4.0) - 0.5) * 0.79;
+float py = frac(uy * 5.0) - 0.5;
+float kind = floor(hash21(cellx * 1.7 + 3.3, celly * 1.7 + 3.3) * 8.0);
+float d = rune(px, py, kind);
+float groove = (1.0 - smooth(0.030, 0.055, d));
+float core = (1.0 - smooth(0.008, 0.028, d));
+float halo = exp(-d * 14.0);
+float order = (cellx + (4.0 - celly) * 0.8) / 7.2;
+float wave = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(phase - order * TAU), 3.0);
+float pulse = 0.85 + 0.15 * sin(phase * 4.0);
+float g = (core * 1.6 + halo * 0.35) * wave * pulse * glow * effect_on;
+col *= 1.0 - groove * 0.55;
+col += lerp(set(0.25, 0.85, 1.0), set(0.65, 0.95, 1.0), core) * g;
+v@Cd = col;
+f@rune_glow = g;

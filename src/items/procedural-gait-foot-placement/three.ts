@@ -1,56 +1,87 @@
 /* 手続き的歩行の足配置(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+   足の置き場所を石段の高さに合わせて決め、接地中は足を固定する最小構成。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 8;
-export const COUNT = 64;
-export const FREQ = 7;
-export const CYCLES = 1;
-export const AMP = 0.38;
+export const STEP_HEIGHT = 0.16;
+export const STEP_WIDTH = 0.62;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+
+/** 石段の高さ関数 */
+export function groundHeight(x: number): number {
+  const step = Math.max(0, Math.min(8, Math.floor((x + 2.2) / STEP_WIDTH)));
+  return step * STEP_HEIGHT;
+}
+
+/** 脚の位相から足位置を決める(接地中は固定、遊脚は弧) */
+export function footAt(legPhase: number, bodyX: number, on: boolean): THREE.Vector2 {
+  const stride = STEP_WIDTH * 2;
+  const cycle = ((legPhase % 1) + 1) % 1;
+  if (cycle < 0.55) {
+    const k = cycle / 0.55;
+    const x = bodyX + stride * (0.5 - k);
+    return new THREE.Vector2(x, on ? groundHeight(x) : 0.35);
+  }
+  const k = (cycle - 0.55) / 0.45;
+  const xFrom = bodyX - stride * 0.5;
+  const xTo = bodyX + stride * 0.5 + stride * 0.55;
+  const x = xFrom + (xTo - xFrom) * k;
+  const yFrom = on ? groundHeight(xFrom) : 0.35;
+  const yTo = on ? groundHeight(xTo) : 0.35;
+  return new THREE.Vector2(x, yFrom + (yTo - yFrom) * k + Math.sin(k * Math.PI) * 0.22);
+}
 
 export type ProceduralGaitFootPlacement = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createProceduralGaitFootPlacement(): ProceduralGaitFootPlacement {
   const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#be123c", "#fda4af", "#a3e635"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
+  for (let s = 0; s < 9; s++) {
+    const step = new THREE.Mesh(
+      new THREE.BoxGeometry(STEP_WIDTH, 0.10 + s * STEP_HEIGHT, 1.1),
+      new THREE.MeshStandardMaterial({ color: "#6b6259", roughness: 0.95 }),
+    );
+    step.position.set(-2.2 + (s + 0.5) * STEP_WIDTH, (0.10 + s * STEP_HEIGHT) / 2 - 0.10, 0);
+    group.add(step);
+  }
+  const hips = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.30, 0.34),
+    new THREE.MeshStandardMaterial({ color: "#3a6ea5", roughness: 0.65 }),
   );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
+  group.add(hips);
+  const legs: THREE.Mesh[] = [];
+  const feet: THREE.Mesh[] = [];
+  for (let leg = 0; leg < 2; leg++) {
+    const thigh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.085, 1, 10),
+      new THREE.MeshStandardMaterial({ color: leg === 0 ? "#2e4a6b" : "#52779e", roughness: 0.7 }),
+    );
+    const foot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.09, 0.20),
+      new THREE.MeshStandardMaterial({ color: "#b03a2e", roughness: 0.6 }),
+    );
+    legs.push(thigh);
+    feet.push(foot);
+    group.add(thigh, foot);
   }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  return {
+    group,
+    update(t, on) {
+      const ph = phase(t);
+      const bodyX = -1.55 + ph * 3.1;
+      const hipY = groundHeight(bodyX) + 1.02 + Math.abs(Math.sin(ph * TAU * 4)) * 0.045;
+      hips.position.set(bodyX, hipY, 0);
+      for (let leg = 0; leg < 2; leg++) {
+        const foot = footAt(ph * 4 + leg * 0.5, bodyX, on);
+        feet[leg]!.position.set(foot.x, foot.y + 0.045, leg === 0 ? 0.16 : -0.16);
+        const midX = (bodyX + foot.x) / 2;
+        const midY = (hipY + foot.y) / 2;
+        legs[leg]!.position.set(midX, midY, leg === 0 ? 0.16 : -0.16);
+        legs[leg]!.scale.y = Math.hypot(foot.x - bodyX, foot.y - hipY);
+        legs[leg]!.rotation.z = Math.atan2(foot.y - hipY, foot.x - bodyX) - Math.PI / 2;
+      }
+    },
+  };
 }

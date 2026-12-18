@@ -3,34 +3,34 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "周期の境目で並びが跳ばない所を見る。係数が整数でないと境目でずれる点も比べる。",
+  lookFor: "旗つきゴンドラを追い、ループの頭で位置が跳ばない点を見る。",
   caution: "係数が整数周期でないと継ぎ目が残る。乱数を使う場合は周期化が必要になる。",
   tips: ["係数を整数周期にそろえる", "乱数は周期化して使う"],
   methods: {
     three: {
       lang: "ts",
-      notes: "回転体を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "観覧車の回転係数を整数周期(on 2回転/off 2.35回転)にして継ぎ目の有無を比べる最小実装。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "放射の計算を位相で進める。freq 5・cycles 2・amp 0.43 がデモとそろう。",
+      notes: "位相を周期の剰余で表し係数を整数周期にそろえると頭と尾が一致するシームレスループの芯。offは2.35回転で頭で跳ぶ。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に放射の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

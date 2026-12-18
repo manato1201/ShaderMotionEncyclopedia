@@ -1,25 +1,61 @@
-// リターゲットと体格差の補正(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に干渉模様の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 体格差リターゲット(歩幅の補正)(VEX / Attribute Wrangle, Run Over: Points)
+// 歩幅を脚長×0.92 に比例させ回転数を地面速度へ合わせる最小形。off は同じ歩幅をそのまま移す。
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ value を書く。
+// on = 0 が比較の off。時間の係数は整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p)
+{
+    vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+                lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float segd(vector2 p; vector2 a; vector2 b)
+{
+    vector2 pa = p - a; vector2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(vector2 p; vector2 c; float r) { return (1.0 - smooth(r * 0.85, r, length(p - c))); }
+float rbox(vector2 p; vector2 c; vector2 s)
+{
+    vector2 d = abs(p - c) - s;
+    return (1.0 - smooth(-0.01, 0.01, max(d.x, d.y)));
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
-float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + sin(uv.y * freq * 1.7 + ph * cycles * M_TWO_PI) * 1.6) * M_TWO_PI) * sin((uv.y * freq * 0.8 - ph * cycles) * M_TWO_PI); v = clamp(v, 0.0, 1.0);
-vector colorA = set(0.706, 0.325, 0.035);
-vector colorB = set(0.988, 0.827, 0.302);
-vector colorC = set(0.220, 0.741, 0.973);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float t01 = frac(time / loop);
+float phase = t01 * TAU;
+float fx = 0.0;
+
+  vector col=lerp(set(0.70,0.80,0.90),set(0.92,0.94,0.94),uv.y);
+  float flow=frac(uv.x*8.0-t01*6.0);
+  col=lerp(col,set(0.45,0.46,0.48),rbox(uv,set(0.5,0.12),set(0.5,0.12))*(0.7+0.3*((flow) >= (0.5) ? 1.0 : 0.0)));
+  float fig=0.0; float fig2=0.0;
+  for (int s=0;s<2;s++) {
+    float tall=s==0?1.0:0.0;
+    float leg=lerp(0.30,0.46,tall);
+    float cx=lerp(0.72,0.30,tall);
+    float stride=lerp(0.34,leg*0.92,on);
+    float cad=lerp(3.0,1.55/max(stride,0.05)*0.28,on);
+    float a=phase*cad;
+    vector2 hip=set(cx,0.20+leg);
+    vector2 sho=hip+set(0.02,leg*0.72);
+    float f1=sin(a)*stride*0.5;
+    float f2=sin(a+3.14159)*stride*0.5;
+    float m=(1.0 - smooth(0.018, 0.026, segd(uv,hip,sho)));
+    m=max(m,(1.0 - smooth(0.016, 0.024, segd(uv,hip,set(cx+f1,0.20)))));
+    m=max(m,(1.0 - smooth(0.016, 0.024, segd(uv,hip,set(cx+f2,0.20)))));
+    m=max(m,disc(uv,sho+set(0.02,0.09),0.045));
+    if (s==0) { fig=m; } else { fig2=m; }
+  }
+  col=lerp(col,set(0.18,0.42,0.85),fig);
+  col=lerp(col,set(0.85,0.35,0.25),fig2);
+  fx=on*max(fig,fig2);
+v@Cd = col;
+f@value = fx;

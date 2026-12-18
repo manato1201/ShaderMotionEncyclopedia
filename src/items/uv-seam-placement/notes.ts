@@ -3,34 +3,34 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "まず「切れ目のない閉じた表面」の状態を確認し、次に「継ぎ目から開いた展開図」へ変わる境目を見る。球の表面に切れ目が入り、そこから平面へ開いていく様子に注目すると、原理の働きが読み取れる。",
+  lookFor: "継ぎ目の線が大陸を切るか海に隠れるかを見る。極付近で経線が集まる歪みも確認する。",
   caution: "継ぎ目ではテクスチャの連続性が切れ、ミップで色がにじむことがある。",
   tips: ["継ぎ目は裏側や稜線など目立たない所へ置く", "切れ目を増やすほど歪みは減るが継ぎ目は増える"],
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "GLSLの芯(継ぎ目経度の選択)を読み込むShaderMaterial生成。uOn=0で継ぎ目が正面へ来る。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "格子の計算を位相で進める。freq 16・cycles 2・amp 0.43 がデモとそろう。",
+      notes: "球面UVの切れ目(継ぎ目)を置く経度を選ぶ芯。onは裏側の海へ、offは正面の大陸へ継ぎ目が来て模様が断ち切れる。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

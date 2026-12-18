@@ -1,0 +1,25 @@
+// カメラの遅延追従(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(18 点)を背景の柱として置き、カメラの遅れぶん見かけの位置をずらす。
+// 被写体の往復とカメラの遅れ(位相・振幅比)は Three.js 版と同じ計算。
+// P に柱の見かけの位置、Cd に柱の色、amount に被写体とカメラのずれの大きさを書く。
+// effect_on = 0 では剛体の追従でずれは 0。時間の係数は整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・lag_phase は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float lag_phase = chf("lag_phase");
+
+float i = float(@ptnum);
+float a = frac(time / loop) * TAU;
+float subject_x = sin(a) * 2.6;
+float camera_x = (effect_on > 0.5) ? sin(a - lag_phase) * 2.6 * 0.82 : subject_x;
+float col = float(int(i) % 9);
+float row = floor(i / 9.0);
+@P = set(-6.0 + col * 1.5 - camera_x,
+         0.6 + row * 1.8,
+         -2.6 - row * 1.2);
+float lag = subject_x - camera_x;
+v@Cd = lerp({0.55, 0.58, 0.62}, {1.0, 0.7, 0.4}, clamp(abs(lag), 0.0, 1.0));
+f@amount = abs(lag);

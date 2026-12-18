@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "parallax-layers",
-  cat: "depth",
+  cat: "motion-ui",
   kind: "motion",
-  order: 10,
+  order: 290,
   title: "層の視差(横移動)",
   aka: ["Parallax", "パララックス", "多層スクロール", "トラック"],
   summary: "カメラを横へ平行に動かすと、近い物ほど速く、遠い物ほどゆっくり流れる。画面の速さは距離に反比例するので、層の速さの差だけで奥行きが読める。2D の重ね絵では層ごとに dRef / d 倍で動かす。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "factor = dRef / d",
     "FOV 38°",
   ],
-  related: ["aerial-perspective", "contact-shadow-cue", "dolly-zoom", "crane-reveal"],
+  related: ["aerial-perspective", "contact-shadow-cue", "dolly-zoom", "crane-reveal"]
 };
 export default meta;

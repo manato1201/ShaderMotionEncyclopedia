@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "edge-in-converge",
-  cat: "array",
+  cat: "motion-basic",
   kind: "motion",
-  order: 1080,
+  order: 80,
   title: "縁から集まる(外側が先に動く)",
   aka: ["Edge In Converge", "外側からの収束"],
   summary: "広がって置かれた格子が、外側の物から順に中心へ寄って元の格子に収まる。中心から弾ける動きの逆向きで、遅れは距離が大きいほど小さい。",

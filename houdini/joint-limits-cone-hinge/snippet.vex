@@ -1,25 +1,45 @@
-// 関節可動域の制限(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に渦巻きの値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 肘が逆に曲がらない関節制限(VEX / Attribute Wrangle, Run Over: Points)
+// 2ボーンIKの肘角度に下限0°を課し、不足分を肩の回転で補う。
+// off は制限なしで肘が逆向きに折れる。
+// on = 1 が技法側、0 が比較側(肘が逆に折れる)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float limit_deg = chf("limit_deg");  // 肘の角度の下限(度) (既定 0)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((ang / M_TWO_PI * 3.0 + r * freq - ph * cycles) * M_TWO_PI);
-vector colorA = set(0.086, 0.396, 0.204);
-vector colorB = set(0.525, 0.937, 0.675);
-vector colorC = set(0.976, 0.451, 0.086);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 shoulder = set(-0.95, 1.35);
+float reach = 0.65 + (1.0 - abs(1.0 - 2.0 * ph)) * 1.15;
+vector2 target = set(-0.95 + reach, 1.35 + sin(ph * TAU) * 0.30);
+float l1 = 0.72;
+float l2 = 0.68;
+vector2 toT = target - shoulder;
+float d = clamp(length(toT), 0.2, l1 + l2 - 0.001);
+vector2 dir = toT / max(length(toT), 0.00001);
+float cosElbow = clamp((l1 * l1 + l2 * l2 - d * d) / (2.0 * l1 * l2), -1.0, 1.0);
+float elbowInterior = acos(cosElbow);
+float bend = 3.14159265 - elbowInterior;
+float bendSigned = on > 0.5 ? max(bend, limit_deg * 0.01745329) : -bend * 0.85;
+float cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0);
+float angA = acos(cosA);
+float baseAng = atan2(dir.y, dir.x);
+float shoulderComp = on > 0.5 ? 0.0 : angA * 1.6;
+vector2 elbow = shoulder + set(cos(baseAng - angA + shoulderComp), sin(baseAng - angA + shoulderComp)) * l1;
+float foreAng = baseAng - angA + shoulderComp + bendSigned;
+vector2 hand = elbow + set(cos(foreAng), sin(foreAng)) * l2;
+if (on > 0.5) hand = shoulder + dir * d;
+vector2 pos = set(0.0, 0.0);
+float isTarget = 0.0;
+if (u > 0.94) { pos = target; isTarget = 1.0; }
+else if (u < 0.47) pos = lerp(shoulder, elbow, u / 0.47);
+else pos = lerp(elbow, hand, (u - 0.47) / 0.47);
+vector center = set(pos.x, pos.y, 0.0);
+float shade = u;
+float pscale = isTarget > 0.5 ? 1.6 : 1.0;
+vector col = isTarget > 0.5 ? set(0.95, 0.65, 0.25) : lerp(set(0.25, 0.45, 0.75), set(0.88, 0.66, 0.50), u);
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

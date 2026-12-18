@@ -1,0 +1,27 @@
+// 頂点アニメーション(VAT)(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(2.4 × 1.4、25 列 × 15 行 = 375 点)を旗の波打ちで変形する。
+// これは焼き込み前の変形そのもので、フレームごとに書き出して並べると VAT テクスチャになる。
+// P に変形後の位置、Cd に陰影の明るさ、amount に変位の大きさを書く。
+// effect_on = 0 では平らな板。時間の係数は整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・amplitude は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float amplitude = chf("amplitude");   // 先端の波の振幅(0.22)
+
+float u = @P.x / 2.4 + 0.5;          // 付け根(左端)からの距離 0..1
+float v = @P.y / 1.4 + 0.5;
+float phase = time / loop * TAU;
+
+float amp = amplitude * u * u;
+float dz = amp * (sin(u * 9.0 - phase * 2.0 + v * 1.5) * 0.8
+                + sin(u * 17.0 - phase * 3.0 + v * 4.0) * 0.25);
+float dy = amp * 0.35 * sin(u * 7.0 - phase * 2.0 + 1.2);
+float shade = 0.5 + 0.5 * cos(u * 9.0 - phase * 2.0 + v * 1.5) * (0.3 + 0.7 * u);
+
+@P.y += dy * effect_on;
+@P.z += dz * effect_on;
+v@Cd = set(shade, shade, shade);
+f@amount = sqrt(dy * dy + dz * dz) * effect_on;

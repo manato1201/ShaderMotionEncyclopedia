@@ -1,49 +1,59 @@
-/* 空間占拠法(誘引点による枝分かれ)(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 枝分かれする樹木(空間占拠)(Three.js)
+   誘引点260個へ枝先が歩幅0.21で伸び、近づいた誘引点を消す空間占拠法の芯。
+   デモの樹木の描画は demo.ts が組む。 */
 
-export const TAU = Math.PI * 2;
 export const LOOP = 8;
-export const COUNT = 50;
-export const FREQ = 11;
-export const CYCLES = 3;
-export const AMP = 0.51;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const ATTRACTOR_COUNT = 260;
+export const BRANCH_STEP = 0.21;
+export const KILL_DISTANCE = 0.24;
+export const REACH_DISTANCE = 1.15;
 
-export type SpaceColonizationBranching = { group: THREE.Group; update(t: number, on: boolean): void };
+export type BranchNode = { x: number; y: number; parent: number };
 
-export function createSpaceColonizationBranching(): SpaceColonizationBranching {
-  const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#606c38", "#dda15e", "#283618"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
 
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.BoxGeometry(size, size, size);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
+/** 樹冠の中に誘引点を撒き、枝を育てた節の列を返す */
+export function growTree(seed = 777, attractors = ATTRACTOR_COUNT): BranchNode[] {
+  const rand = rng(seed);
+  const points: { x: number; y: number; alive: boolean }[] = [];
+  for (let i = 0; i < attractors; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand());
+    points.push({ x: Math.cos(a) * r * 1.5, y: 2.1 + Math.sin(a) * r * 1.1, alive: true });
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
+  const nodes: BranchNode[] = [{ x: 0, y: 0, parent: -1 }];
+  for (let iter = 0; iter < 220; iter++) {
+    const growth = new Map<number, { dx: number; dy: number; count: number }>();
+    for (const p of points) {
+      if (!p.alive) continue;
+      let best = -1;
+      let bestD = Infinity;
+      nodes.forEach((n, i) => {
+        const d = Math.hypot(p.x - n.x, p.y - n.y);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (bestD < KILL_DISTANCE) { p.alive = false; continue; }
+      if (best >= 0 && bestD < REACH_DISTANCE) {
+        const n = nodes[best]!;
+        const g = growth.get(best) ?? { dx: 0, dy: 0, count: 0 };
+        g.dx += (p.x - n.x) / bestD;
+        g.dy += (p.y - n.y) / bestD;
+        g.count++;
+        growth.set(best, g);
+      }
     }
-  } };
-
+    if (growth.size === 0) break;
+    for (const [parent, g] of growth) {
+      const len = Math.hypot(g.dx, g.dy) || 1;
+      const n = nodes[parent]!;
+      nodes.push({ x: n.x + (g.dx / len) * BRANCH_STEP, y: n.y + (g.dy / len) * BRANCH_STEP, parent });
+    }
+  }
+  return nodes;
 }

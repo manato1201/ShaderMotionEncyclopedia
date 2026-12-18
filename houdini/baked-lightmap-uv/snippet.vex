@@ -1,25 +1,40 @@
-// ライトマップ焼き込み(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// ライトマップ焼き込み(Houdini / Attribute Wrangle・Run Over: Points)
+// 第2UV(lightmap UV)へ事前計算した放射照度(窓光の溜まり+跳ね返り+隅の暗がり)を焼き、実行時はアルベドへ掛けるだけの芯。時間に依存しないのが焼き込みの証拠。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.937, 0.278, 0.435);
-vector colorB = set(0.067, 0.541, 0.698);
-vector colorC = set(1.000, 0.820, 0.400);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.9373, 0.2784, 0.4353); vector colB = set(0.0667, 0.5412, 0.6980); vector colC = set(1.0000, 0.8196, 0.4000);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+vector2 lmUv = uv;                                            // lightmap 用の第2UV
+float pool = exp(-dot(lmUv - set(0.68, 0.62), lmUv - set(0.68, 0.62)) / 0.045);
+float bounce = 0.30 * exp(-abs(lmUv.y - 0.15) * 3.0);      // 床からの跳ね返り
+float corner = smooth(0.0, 0.45, min(min(lmUv.x, 1.0 - lmUv.x), lmUv.y));
+float baked = (0.22 + 0.95 * pool + bounce) * (0.35 + 0.65 * corner); // 焼き込んだ照度
+float checker = frac((floor(uv.x * 8.0) + floor(uv.y * 8.0)) * 0.5) * 2.0;
+vector albedo = lerp(colA, colB, checker * 0.55);
+float irr = lerp(0.55, baked * amt, on);                    // off: 平坦な照度
+col = albedo * irr + colC * pool * 0.25 * on;
+value = irr;
+disp = set(0.0, 0.0, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

@@ -1,0 +1,49 @@
+// 吹雪(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ fx を書く。
+// 雪原の小屋と松の前を、横風に流される雪と白い霞が横切る。off は穏やかな雪。
+// on = 0 では比較の off。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d; py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x); float iy = floor(y);
+    float fx = frac(x); float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+float vfbm(float x; float y)
+{
+    float v = 0.0; float a = 0.5; float px = x; float py = y;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(px, py); px = px * 2.03 + 11.7; py = py * 2.03 + 11.7; a *= 0.5; }
+    return v;
+}
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float intensity = chf("intensity");
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+vector col = lerp({0.62, 0.70, 0.80}, {0.30, 0.40, 0.55}, uy);
+float ridge = 0.34 + 0.10 * vfbm(ux * 5.0, 3.7);
+col = lerp(col, {0.45, 0.55, 0.68}, (1.0 - smooth(ridge - 0.01, ridge, uy)) * 0.8);
+col = lerp(col, {0.88, 0.92, 0.97}, (1.0 - smooth(0.28, 0.30, uy)));
+float streak = vfbm(ux * 2.0 + uy * 6.0 + sin(phase) * 0.6, uy * 14.0 + cos(phase) * 0.2);
+float bands = 0.5 + 0.5 * sin((ux * 7.0 + uy * 3.0) * TAU - phase * 3.0 + streak * 4.0);
+float fx = on * (0.35 + 0.45 * streak) * (0.55 + 0.45 * bands) * intensity;
+col = lerp(col, {0.96, 0.98, 1.0}, clamp(fx, 0.0, 0.92));
+
+v@Cd = col;
+f@fx = fx;

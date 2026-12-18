@@ -1,5 +1,0 @@
-// 遠いほど暗く落とす(明度で奥行き)(Houdini / Attribute Wrangle・Run Over: Points)
-// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
-float dt = @ptnum / 6.0;
-f@cue = dt;
-v@Cd = v@Cd * (1 - 0.72 * dt);

@@ -1,36 +1,53 @@
-// 線形ブレンドスキニング(GLSL / インスタンス描画)
-// 波打つ面の芯になる位相の計算を頂点シェーダーで再現する。
-// gl_InstanceID から何個目かを知り、時間だけで位置を決める。係数は整数周期なのでループが一致する。
-// @harness geometry=sphere radius=0.09 instances=52
-
+// 線形ブレンドスキニング(関節の皮膚)(GLSL)
+// 頂点を2つの骨変換の重み付き平均 p=w·M1p+(1-w)·M2p で変形する。
+// 重みは肘の前後で滑らかに遷移。off は重みが段差になる。
+// uOn = 1 が技法側、0 が比較側(境目で折れて潰れる)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
+// @harness geometry=sphere radius=0.09 instances=64
 //== vertex ==
-uniform float uTime;    // 秒
-uniform float uLoop;    // @default 5
-uniform float uCount;   // @default 52
-uniform float uFreq;    // @default 7
-uniform float uCycles;  // @default 1
-uniform float uAmp;     // @default 0.18
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 5
+uniform float uOn; // @default 1
+uniform float uBlendWidth; // @default 0.55  重み遷移の幅(m)
+uniform float uCount; // @default 64
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 const float TAU = 6.28318530718;
 void main() {
   float i = float(gl_InstanceID);
   float u = i / max(uCount - 1.0, 1.0);
   float ph = fract(uTime / uLoop);
-  float wave = sin((u * uFreq + ph * uCycles) * TAU);
-  vec3 center = vec3((u - 0.5) * 4.2, 1.0 + wave * uAmp, cos((u * uFreq * 0.5 + ph * uCycles) * TAU) * 0.45);
+  float bend = 0.25 + (1.0 - abs(1.0 - 2.0 * ph)) * 1.15;
+  float x = -1.25 + u * 2.5;
+  float ringAng = fract(u * 13.0) * TAU;
+  float rad = 0.30 - abs(x) * 0.045;
+  float py = cos(ringAng) * rad;
+  float pz = sin(ringAng) * rad;
+  float w = 0.0;
+  if (uOn > 0.5) {
+    float k = clamp((x + uBlendWidth) / (2.0 * uBlendWidth), 0.0, 1.0);
+    w = k * k * (3.0 - 2.0 * k);
+  } else {
+    w = x > 0.0 ? 1.0 : 0.0;
+  }
+  float x2 = x * cos(bend) - py * sin(bend);
+  float y2 = x * sin(bend) + py * cos(bend);
+  vec3 center = vec3(x * (1.0 - w) + x2 * w, 1.15 + py * (1.0 - w) + y2 * w, pz);
+  float shade = w;
+  float pscale = 1.05;
+  vec3 col = mix(vec3(0.85, 0.64, 0.50), vec3(0.92, 0.72, 0.58), w);
+  vCol = col;
+  vShade = shade;
   vNormalW = normal;
-  vIndex = u;
-  gl_Position = projectionMatrix * viewMatrix * vec4(center + position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(center + position * pscale * 1.35, 1.0);
 }
 
 //== fragment ==
+varying vec3 vCol;
+varying float vShade;
 varying vec3 vNormalW;
-varying float vIndex;
 void main() {
   vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
   float ndl = max(dot(normalize(vNormalW), L), 0.0);
-  vec3 base = mix(vec3(0.145, 0.388, 0.922), vec3(0.576, 0.773, 0.992), vIndex);
-  base = mix(base, vec3(0.961, 0.620, 0.043), smoothstep(0.75, 1.0, vIndex));
-  gl_FragColor = vec4(base * (0.25 + 0.85 * ndl), 1.0);
+  gl_FragColor = vec4(vCol * (0.35 + 0.75 * ndl) * (0.55 + 0.45 * vShade), 1.0);
 }

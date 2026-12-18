@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "stack-collapse",
-  cat: "physics",
+  cat: "motion-physics",
   kind: "motion",
-  order: 130,
+  order: 370,
   title: "積み木の崩れ(上から順に倒れる)",
   aka: ["Stack Collapse", "積み木崩し", "崩落"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "終了回転 82-100° · 倒れる弧 0.05-0.15",
     "静止 4.2-4.6s · 逆再生 4.6-6.0s",
   ],
-  related: ["domino-chain", "shatter-burst", "bounce-energy"],
+  related: ["domino-chain", "shatter-burst"]
 };
 export default meta;

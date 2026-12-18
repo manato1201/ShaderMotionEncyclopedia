@@ -1,25 +1,25 @@
-/* 滑らかな和(smin) — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 溶け合うメタボール(滑らかな和 smin) — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/smooth-min-union.glsl|.hlsl・houdini/smooth-min-union/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "部品同士が近づく様子として、触れる前に橋が現れる想定で見る。膨らみの大きさが係数で変わる点も確かめる。",
+  lookFor: "触れる前に橋が現れる様子。膨らみの大きさが k で変わる点も見る。",
   caution: "膨らみは体積を増やすため、意図しない太りや距離の過小評価が起きる。",
   tips: ["係数は形の大きさに対して決める", "材料の混ざりも同じ補間係数で決める"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "2 球と雫の距離場を smin で合成しレイマーチングで描く。off は通常の min で稜が残る。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 10・cycles 4・amp 0.495 がデモとそろう。",
+      notes: "板のuvだけを使う最小再現で、距離場の和を多項式sminで滑らかにし、接続部に橋の膨らみを作る。on=1が「触れる前から橋が架かり溶け合う」、on=0が「鋭い継ぎ目で合体する」。デモの実景そのものではなく、技法の芯の計算だけを取り出した版。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算(距離場の和を多項式sminで滑らかにし、接続部に橋の膨らみを作る)を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。板のuvの最小再現。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd がそのまま絵になる。レンダーでは発光(エミッション)に回すと板の絵として光る",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点を板のuvとみなす最小再現で、距離場の和を多項式sminで滑らかにし、接続部に橋の膨らみを作る。Cdに絵の色、value/effectにon/offの色の差の大きさを書く。on=0では「鋭い継ぎ目で合体する」になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

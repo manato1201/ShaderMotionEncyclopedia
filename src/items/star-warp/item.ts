@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "star-warp",
-  cat: "flow",
+  cat: "shader-sf",
   kind: "shader",
-  order: 130,
+  order: 300,
   title: "星のワープ(放射状に流れる星)",
   aka: ["Star Warp", "スターフィールド", "ワープ"],
   summary: "板の上に 72 個の星を置き、それぞれを中心から外へ加速しながら流す。星は点ではなく、速度に比例した長さの筋として描くので、前に進んでいる感じが出る。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "筋の長さ = 速度 × 露出 0.18s",
     "star size 0.011 · glow 2.2",
   ],
-  related: ["dissolve", "bloom-threshold", "vignette"],
+  related: ["dissolve", "bloom-threshold", "vignette"]
 };
 export default meta;

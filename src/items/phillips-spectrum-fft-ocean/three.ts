@@ -1,44 +1,50 @@
-/* フィリップススペクトルのFFT海洋(Three.js)
-   波打つ面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+/* FFT海洋の波面(Three.js)
+   PhillipsスペクトルP(k)で波数成分の振幅を決め、逆変換の和で波面を作るFFT海洋の芯。成分ごとの振幅が風速・風向で決まる。
+   update(t, on) の t は秒、on=false が比較の off。ループ 10s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 95;
-export const FREQ = 5;
-export const CYCLES = 1;
-export const AMP = 0.45;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type PhillipsSpectrumFftOcean = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createPhillipsSpectrumFftOcean(): PhillipsSpectrumFftOcean {
   const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#1d3557", "#457b9d", "#f1faee"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const side = Math.ceil(Math.sqrt(COUNT));
-  const cells: THREE.Mesh[] = [];
-  const geo = new THREE.SphereGeometry(size * 0.62, 24, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); cells.push(m);
+  const geo = new THREE.PlaneGeometry(4.4, 3.0, 72, 48);
+  const base = (geo.attributes.position as THREE.BufferAttribute).array.slice();
+  const sea = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: "#1d6f8e", roughness: 0.35, flatShading: true }));
+  sea.rotation.x = -Math.PI / 2;
+  group.add(sea);
+  // PhillipsスペクトルP(k)で成分ごとの振幅を決める
+  const comps: { kx: number; ky: number; amp: number; cycles: number; phase0: number }[] = [];
+  const wind = new THREE.Vector2(1, 0.35).normalize();
+  const L = 14 * 14 / 9.8;
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 18; i++) {
+    const ang = rand() * TAU; const kMag = 0.4 + rand() * 3.2;
+    const k = new THREE.Vector2(Math.cos(ang), Math.sin(ang)).multiplyScalar(kMag);
+    const align = k.clone().normalize().dot(wind);
+    const spectrum = Math.exp(-1 / (kMag * L * 0.08)) / Math.pow(kMag, 4) * align * align;
+    comps.push({ kx: k.x, ky: k.y, amp: Math.sqrt(Math.max(spectrum, 0)) * 0.5,
+      cycles: Math.max(Math.floor(Math.sqrt(9.8 * kMag) * 0.55), 1), phase0: rand() * TAU });
   }
+  const ampSum = comps.reduce((s, c) => s + c.amp, 0) || 1;
   return { group, update(t, on) {
     const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % side, cz = Math.floor(i / side);
-      const u = cx / Math.max(side - 1, 1), v = cz / Math.max(side - 1, 1);
-      const y = on ? 0.75 + Math.sin((u * FREQ * 0.5 + v * FREQ * 0.35 + ph * CYCLES) * TAU) * AMP * 1.3 : 0.75;
-      cells[i]!.position.set((u - 0.5) * 4.2, y, (v - 0.5) * 2.6);
-      cells[i]!.rotation.set(on ? Math.cos((u * FREQ + ph * CYCLES) * TAU) * 0.35 : 0, 0, 0);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) {
+      const x = base[v * 3]!; const y = base[v * 3 + 1]!;
+      let h = 0;
+      comps.forEach((c, i) => {
+        if (on || i === 0) h += c.amp * Math.cos(c.kx * x * 2.2 + c.ky * y * 2.2 - TAU * ph * c.cycles + c.phase0);
+      });
+      pos.setZ(v, h / ampSum * 0.55);
     }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
   } };
-
 }

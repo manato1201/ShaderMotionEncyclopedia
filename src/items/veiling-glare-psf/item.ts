@@ -1,18 +1,18 @@
-/* ベイリンググレア(広い散乱) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* ベイリンググレア(白っぽい霞) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "veiling-glare-psf",
-  cat: "screen",
+  cat: "shader-light",
   kind: "shader",
-  order: 2120,
-  title: "ベイリンググレア(広い散乱)",
+  order: 680,
+  title: "ベイリンググレア(白っぽい霞)",
   aka: ["Veiling Glare"],
-  summary: "強い光の一部が画面全体へ薄く散ると、暗部が持ち上がって全体が白っぽくなる。デモでは勾配の板の暗い側が持ち上がる様子として見せる。",
+  summary: "強い光の一部がレンズ内で画面全体へ薄く散ると、暗部が持ち上がって全体が白っぽくなる。逆光や古いレンズの空気感を出す一方、コントラストは失われる。",
   loop: 5,
-  uses: ["product", "film"],
+  uses: ["film", "game"],
   impressions: ["explanatory", "calm"],
-  compare: { off: "黒が締まって見える", on: "全体が薄く白く浮く" },
-  values: ["loop 5s", "count 79 · freq 6", "cycles 4 / loop · amp 0.55", "#0f4c5c → #2a9d8f → #e9c46a"],
+  compare: { off: "澄んだコントラスト", on: "画面全体が白っぽく霞む" },
+  values: ["loop 5s", "暗部の持ち上がり 約 34%"],
 };
 export default meta;

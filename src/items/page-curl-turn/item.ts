@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "page-curl-turn",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1060,
+  order: 280,
   title: "ページめくり(紙が捲れて替わる)",
   aka: ["Page Curl", "ページカール", "めくり"],
   summary: "前の場面が紙のページのように右端から捲れ、裏側を見せながら次の場面を現すつなぎ方。本やアルバムの比喩がそのまま使えるので、記録や物語の章替えに向く。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "折り目は右端から左端へ移動",
     "ease inOutCubic",
   ],
-  related: ["fold-transition", "rotate-through-transition", "plane-wipe"],
+  related: ["fold-transition", "rotate-through-transition", "plane-wipe"]
 };
 export default meta;

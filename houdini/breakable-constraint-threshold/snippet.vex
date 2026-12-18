@@ -1,25 +1,66 @@
-// 破断拘束の閾値(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 壊れる拘束の閾値(レンガ壁の崩壊)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 衝撃点からの応力分布とレンガごとの閾値を比べ、超えた拘束だけを外して崩す。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「応力が閾値を超えた所だけ崩れ、遠いレンガは壁に残る」、on = 0 が「閾値なしで壁全体が一様に崩れる」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 剛体シミュレーションではなく、応力場と閾値比較で拘束が外れる判定だけを取り出し、落下は変位で表す最小形。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    vector2 grid = set(10.0, 6.0);
+    vector2 cell = floor(set(uv.x, uv.y) * grid);
+    vector2 f = frac(set(uv.x, uv.y) * grid);
+    vector2 center = (cell + 0.5) / grid;
+    vector2 impact = set(0.38, 0.55);
+    float stress = exp(-length((center - impact) * set(1.78, 1.0)) * 3.4) * lerp(0.2, 1.25, tri);
+    float threshold = 0.35 + 0.5 * hash21(cell);
+    float broken = ((stress) >= (lerp(0.55, threshold, on)) ? 1.0 : 0.0);
+    vector2 fall = set((hash21(cell + 7.0) - 0.5) * 0.10, -0.16 - 0.12 * hash21(cell + 3.0)) * broken;
+    vector2 f2 = f - fall * grid;
+    float brick = ((f2.x) >= (0.06) ? 1.0 : 0.0) * ((0.94) >= (f2.x) ? 1.0 : 0.0) * ((f2.y) >= (0.10) ? 1.0 : 0.0) * ((0.90) >= (f2.y) ? 1.0 : 0.0);
+    vector brickCol = lerp(set(0.55, 0.26, 0.18), set(0.68, 0.36, 0.24), hash21(cell + 11.0));
+    brickCol *= 0.75 + 0.45 * clamp(stress, 0.0, 1.0);
+    vector col = lerp(set(0.55, 0.62, 0.70), set(0.78, 0.82, 0.86), uv.y);
+    col = lerp(col, brickCol, brick);
+    col += set(1.0, 0.85, 0.5) * exp(-length((set(uv.x, uv.y) - impact) * set(1.78, 1.0)) * 14.0) * tri;
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.165, 0.616, 0.561);
-vector colorB = set(0.914, 0.769, 0.416);
-vector colorC = set(0.906, 0.435, 0.318);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

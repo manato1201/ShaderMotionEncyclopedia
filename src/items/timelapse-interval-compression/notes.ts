@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "遅い変化が連続した動きとして見える所を見る。速い物は消えたり点滅したりする点も確認する。",
+  lookFor: "太陽の移動、窓の灯り、雲と車の流れが一続きの動きになる点を見る。",
   caution: "間隔より速い現象は記録されず消える。明るさの変化がちらつきになることがある。",
   tips: ["変化の速さに間隔を合わせる", "明るさの変化を抑える"],
   methods: {
     three: {
       lang: "ts",
-      notes: "波打つ面を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "撮影間隔30秒・圧縮率10800倍の時刻変換と太陽位置の芯(dayState)。デモの街はdemo.tsが組む。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "勾配の計算を位相で進める。freq 7・cycles 4・amp 0.19 がデモとそろう。",
+      notes: "板のuv上で撮影間隔30秒・圧縮率10800倍で、太陽・空の色・窓の灯り・時計の針が1日分進む。offは実時間最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に勾配の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で撮影間隔30秒・圧縮率10800倍で、太陽・空の色・窓の灯り・時計の針が1日分進む。offは実時間Cdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

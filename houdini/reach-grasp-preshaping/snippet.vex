@@ -1,25 +1,45 @@
-// 掴む前に手の形が決まる(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// 掴む前に手の形が決まる(Houdini / Attribute Wrangle・Run Over: Points)
+// 到達距離に応じて指の開きを先に用意する(最大開口は接触前、そこから対象寸法へ閉じる)把持の事前形成の芯。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.957, 0.635, 0.380);
-vector colorB = set(0.149, 0.275, 0.325);
-vector colorC = set(0.914, 0.769, 0.416);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float approach = smooth(0.05, 0.75, ph);               // リンゴへの接近
+float contact = smooth(0.72, 0.82, ph);
+float preshape = smooth(0.05, 0.55, ph) * (1.0 - contact * 0.55);
+float apertureOn = lerp(0.05, 0.30, preshape);              // 先に開いて用意する
+float apertureOff = lerp(0.05, 0.30, smooth(0.82, 0.95, ph)); // 触れてから開く
+float aperture = lerp(apertureOff, apertureOn, on) * amt;
+vector2 hand = set(lerp(-0.36, 0.10, approach), 0.02);
+vector2 apple = set(0.28, 0.0);
+float fingerA = (1.0 - smooth(0.05, 0.07, length(p - hand - set(0.10, aperture * 0.5))));
+float fingerB = (1.0 - smooth(0.05, 0.07, length(p - hand - set(0.10, -aperture * 0.5))));
+float fruit = (1.0 - smooth(0.11, 0.13, length(p - apple)));
+col = lerp(colA, colB, uv.y);
+col = lerp(col, colC, fruit);
+col = lerp(col, set(0.95, 0.80, 0.65), max(fingerA, fingerB));
+value = aperture;
+disp = set(hand.x * 0.4, 0.0, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "reach-grasp-preshaping",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 2200,
+  order: 260,
   title: "掴む前に手の形が決まる",
   aka: ["Grasp Preshaping"],
-  summary: "掴む形は触れてから作るのではなく、近づく間に用意される。デモでは放射の開閉として、指の開口が接触前に広がってから閉じる模式を見せる。",
+  summary: "掴む形は触れてから作るのではなく、近づく間に用意される。リンゴへ近づく間に指の開きが用意される様子と、閉じたまま触れてリンゴを揺らす場合を比べる。",
   loop: 10,
   uses: ["game", "film"],
   impressions: ["soft", "calm"],
-  compare: { off: "触れてから指を開く", on: "近づく間に開きが用意される" },
-  values: ["loop 10s", "count 60 · freq 15", "cycles 4 / loop · amp 0.48", "#f4a261 → #264653 → #e9c46a"],
+  compare: { off: "閉じたまま触れてから開く", on: "近づく間に指の開きが用意される" },
+  values: ["loop 10s", "指の開口 最大 0.95m", "リンゴ直径 0.68m", "接触前に開口が最大"],
 };
 export default meta;

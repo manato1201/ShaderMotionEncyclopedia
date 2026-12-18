@@ -1,18 +1,18 @@
-/* レイリー散乱 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 青空と夕日（レイリー散乱） — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "rayleigh-scattering",
-  cat: "optics",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2180,
-  title: "レイリー散乱",
+  order: 300,
+  title: "青空と夕日（レイリー散乱）",
   aka: ["Rayleigh Scattering"],
-  summary: "空気分子は短波長を強く散らすため空は青く、長い経路を通る夕日は青を失って赤くなる。デモでは光路の長さで色が青から赤へ変わる様子として見せる。",
+  summary: "空気分子は波長の短い青を強く散らすため昼の空は青く、長い大気を通る夕日は青を失って赤くなる。太陽の高さだけで空と海の色が移り変わる。",
   loop: 8,
-  uses: ["ui", "diagram"],
+  uses: ["film", "game"],
   impressions: ["brisk", "explanatory"],
-  compare: { off: "色の変わらない光", on: "経路で青から赤へ変わる光" },
-  values: ["loop 8s", "count 36 · freq 8", "cycles 1 / loop · amp 0.25", "#38bdf8 → #f97316 → #1e293b"],
+  compare: { off: "太陽が沈んでも空の色が変わらない", on: "青空から夕焼けへ色が移る" },
+  values: ["太陽の仰角 約44° → 約-48°", "散乱は波長の 4 乗に反比例", "1 ループで昼→夕→夜→昼"],
 };
 export default meta;

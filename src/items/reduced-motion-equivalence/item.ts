@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "reduced-motion-equivalence",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2160,
+  order: 340,
   title: "動きを減らす代替表現",
   aka: ["Reduced Motion Equivalence"],
-  summary: "移動を抑えても、現れたことや順序が伝われば意味は失われない。デモでは移動の代わりに明るさだけが替わる様子として見せる。",
+  summary: "移動を抑えても、現れたことや順序が伝われば意味は失われない。デモでは2台の画面を並べ、左の大きく滑り込むカードと右のその場のフェードを対比させる。滑り込みをフェードに替えるのが、動きに敏感な人への配慮(prefers-reduced-motion)の基本。",
   loop: 4,
   uses: ["ui"],
   impressions: ["bold", "explanatory"],
-  compare: { off: "大きな移動が必須", on: "移動を明るさの変化で代替" },
-  values: ["loop 4s", "count 45 · freq 6", "cycles 4 / loop · amp 0.53", "#9d174d → #f9a8d4 → #60a5fa"],
+  compare: { off: "大きく滑り込んで弾む", on: "その場のフェードで現れる" },
+  values: ["loop 4s", "画面2台・カード各5枚", "代替側の移動距離 0 m"],
 };
 export default meta;

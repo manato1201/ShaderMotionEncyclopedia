@@ -1,40 +1,60 @@
-/* 視線・頭・体幹の順序。比較の off は「全身が同時に回る」。 */
+/* 振り向きの順序(視線→頭→体幹)。光の蝶を追う胸像で、on は瞳が先に動き
+   頭と体幹が遅れてついてくる自然な振り向きになる。
+   off は全身が同時に回る機械的な動き。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createGazeHeadTrunkSequence } from "./three";
+import { createGazeBust, gazeState } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "gaze-head-trunk-sequence",
-  still: 1.75,
+  still: 0.15,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createGazeHeadTrunkSequence();
-    subject.group.scale.setScalar(1.12);
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
+    S.studio({ focus: new THREE.Vector3(0, 1.3, 0), floor: "plain" });
+    const pedestal = S.props.pedestal(0.85, 0.5, "amber");
+    S.scene.add(pedestal);
+    const bust = createGazeBust();
+    bust.group.position.y = pedestal.userData.top as number;
+    S.scene.add(bust.group);
+    // 前後の段階の残像を左右に置き、視線・頭・体幹の向きのずれを静止画でも読めるようにする
+    const ghosts = [-1, 1].map((side) => {
+      const g = createGazeBust();
+      g.group.position.set(side * 1.05, pedestal.userData.top as number, -0.55);
+      g.group.scale.setScalar(0.9);
+      g.group.children[g.group.children.length - 1]!.visible = false; // 蝶は本体だけ
+      g.group.traverse((c) => {
+        const mesh = c as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.castShadow = false;
+          const m = (mesh.material as THREE.Material).clone();
+          m.transparent = true;
+          m.opacity = 0.30;
+          mesh.material = m;
+        }
+      });
+      S.scene.add(g.group);
+      return g;
+    });
     S.camera.fov = 36;
-    S.camera.position.set(-1.9, 2.85, 6.1);
-    S.target.set(-0.35, 1.2, 0);
-    addDiagram(S.scene, { title: "眼→頭→体幹の順序", kind: "timeline", off: "全身同時回転", on: "順に受け渡す", note: "eye < head < trunk lag", seed: 193 }, [-2.05, 2.0, -1.0], 0.3).scale.setScalar(0.85);
+    S.camera.position.set(1.55, 2.0, 4.35);
+    S.target.set(0, 1.5, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        bust.update(t, on);
+        ghosts[0]!.update(t - 0.55, on);
+        ghosts[1]!.update(t + 0.55, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const s = gazeState(t, on);
         return {
-          tag: on ? "眼・頭・体幹の順に回る" : "全身が同時に回る",
+          tag: on ? "視線→頭→体幹の順に回る" : "全身が同時に回る",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 18 · freq 12 · cycles 4`,
+            `視線 ${fmt.deg(s.eyeDeg)} · 頭 ${fmt.deg(s.headDeg)} · 体幹 ${fmt.deg(s.trunkDeg)}`,
+            on ? "体幹は視線より約 0.7 秒遅れる" : "位相のずれ 0 秒",
           ],
         };
       },
-      select: [subject.group],
+      select: [bust.group],
     };
   },
 };

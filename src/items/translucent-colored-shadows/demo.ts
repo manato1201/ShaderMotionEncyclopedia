@@ -1,56 +1,45 @@
-/* 色付き透過影。比較の off は「黒い影だけ」。 */
+/* 色ガラスの色付き影。ステンドグラスの光が床に色の斑を落とすかどうかを見る。
+   比較の off は「黒い影だけ」、on は「透過色に染まる影」。 */
 import * as THREE from "three";
-import { addDiagram } from "../../kit/diagram";
 import { fmt } from "../../kit/hud";
-import { createTranslucentColoredShadowsMaterial } from "./three";
+import { LOOP, createColoredShadows } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "translucent-colored-shadows",
-  still: 2.10,
+  still: 1.5,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createTranslucentColoredShadowsMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "色付き透過影", kind: "split", off: "黒い影だけ", on: "透過色に染まる影", note: "透過光の色が影に残る", seed: 3627 }, [-3.95, 2.55, -1.3], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.95;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.38));
+    S.studio({
+      floor: "none",
+      keyAzimuth: -48,
+      keyElevation: 42,
+      keyIntensity: 2.6,
+      fogNear: 10,
+      fogFar: 28,
+      focus: new THREE.Vector3(0, 1.2, -0.3),
+      shadowExtent: 7,
+    });
+    const subject = createColoredShadows();
+    S.scene.add(subject.group);
+
+    S.camera.fov = 38;
+    S.camera.position.set(2.35, 2.85, 5.1);
+    S.target.set(-0.15, 0.85, -0.25);
+
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
           tag: on ? "透過色に染まる影" : "黒い影だけ",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · 光の振れ ${fmt.deg(subject.state.swayDeg)}`,
+            on ? "色ガラス 6 枚の色が床に落ちる" : "透過色を保存しない影",
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 4, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.57, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: [subject.group],
     };
   },
 };

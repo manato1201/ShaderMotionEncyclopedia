@@ -1,0 +1,32 @@
+// マンデルブロ集合(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(全体像で静止)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float zoom = lerp(1.0, 180.0, amount * on);
+ float scale = 1.55 / zoom;
+ float cx = -0.743643887 + (ux - 0.5) * scale * 1.5;
+ float cy = 0.131825904 + (uy - 0.5) * scale;
+ float zx = 0.0; float zy = 0.0; float iter = 0.0;
+ for (int i = 0; i < 120; i++) {
+   float nx = zx * zx - zy * zy + cx;
+   zy = 2.0 * zx * zy + cy; zx = nx;
+   if (zx * zx + zy * zy > 256.0) break;
+   iter += 1.0;
+ }
+ float m = iter / 40.0;
+ vector pal = set(0.5 + 0.5 * cos(6.2831853 * m),
+                  0.5 + 0.5 * cos(6.2831853 * (m + 0.10)),
+                  0.5 + 0.5 * cos(6.2831853 * (m + 0.20)));
+ v@Cd = (iter >= 119.0) ? {0.02, 0.02, 0.05} : pal * (0.35 + 0.65 * clamp(m, 0.0, 1.0));
+ f@effect = iter / 120.0;

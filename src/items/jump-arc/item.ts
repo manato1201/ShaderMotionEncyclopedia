@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "jump-arc",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 130,
+  order: 170,
   title: "ジャンプの放物線",
   aka: ["Jump Arc", "放物線ジャンプ", "頂点の滞空"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "縦速度 +3.6 → 0 → -3.6 /s",
     "点列 13 点(滞空を 1/12 刻み)",
   ],
-  related: ["cascade-fall", "wave-bars"],
+  related: ["wave-bars"]
 };
 export default meta;

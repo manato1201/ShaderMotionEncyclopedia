@@ -1,0 +1,59 @@
+// 投げてキャッチ(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ fx を書く。
+// 二人がボールを投げ合う。off はボールが地面を転がって往復する。
+// on = 0 では比較の off。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d; py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x); float iy = floor(y);
+    float fx = frac(x); float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+float vfbm(float x; float y)
+{
+    float v = 0.0; float a = 0.5; float px = x; float py = y;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(px, py); px = px * 2.03 + 11.7; py = py * 2.03 + 11.7; a *= 0.5; }
+    return v;
+}
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float intensity = chf("intensity");
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float tt = (time - (loop) * floor((time) / (loop)));
+float bx = -1.6; float by = 1.25;
+for (int i = 0; i < 2; i++) {
+    float start = i == 0 ? 0.4 : 2.4;
+    float from = i == 0 ? -1.6 : 1.6;
+    float u = (tt - start) / 0.9;
+    if (u >= 0.0 && u <= 1.0) {
+        bx = lerp(from, -from, u);
+        by = on > 0.5 ? 1.25 + 1.05 * 4.0 * u * (1.0 - u) : 0.16;
+    }
+}
+if (tt >= 1.3 && tt < 2.4) { bx = 1.6; by = on > 0.5 ? 1.25 : 0.16; }
+if (tt >= 3.3) { bx = -1.6; by = on > 0.5 ? 1.25 : 0.16; }
+float fx = on * by * intensity;
+vector col = lerp({0.55, 0.50, 0.42}, {0.75, 0.16, 0.10}, clamp(by / 2.3, 0.0, 1.0));
+col *= 0.5 + 0.5 * uy;
+@P.x += bx * 0.2;
+@P.y += by * 0.2;
+
+v@Cd = col;
+f@fx = fx;

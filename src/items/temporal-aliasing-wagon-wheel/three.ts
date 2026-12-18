@@ -1,47 +1,29 @@
-/* 時間的エイリアシングと車輪の逆回転(Three.js)
-   回転体を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 車輪の逆回転(時間的エイリアシング, Three.js)
+   スポークが 1 フレームでスポーク間隔よりわずかに少なく進むと、
+   車輪は逆回転して見える。ちょうど間隔分なら止まって見える。 */
 
-export const TAU = Math.PI * 2;
-export const LOOP = 10;
-export const COUNT = 8;
-export const FREQ = 6;
-export const CYCLES = 1;
-export const AMP = 0.26;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const WAGON_LOOP = 10;
+export const SPOKES = 8;
+export const FPS = 24;
 
-export type TemporalAliasingWagonWheel = { group: THREE.Group; update(t: number, on: boolean): void };
+/** 時刻 t での実際の回転角 [rad]。回転数は徐々に上がって戻る */
+export function wheelAngle(t: number): number {
+  // 回転速度 [rev/s] は 0.6 → 3.4 → 0.6 と変わる。その積分を解析的に書く
+  const w = (2 * Math.PI) / WAGON_LOOP;
+  const revs = 2.0 * t - (1.4 / w) * Math.sin(w * t);
+  return revs * Math.PI * 2;
+}
 
-export function createTemporalAliasingWagonWheel(): TemporalAliasingWagonWheel {
-  const group = new THREE.Group();
-  const size = 0.3;
-  void size;
-  const mats = ["#5f0f40", "#fb8b24", "#e36414"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
+/** 実際の回転数 [rpm] */
+export function actualRpm(t: number): number {
+  const w = (2 * Math.PI) / WAGON_LOOP;
+  return (2.0 - 1.4 * Math.cos(w * t)) * 60;
+}
 
-  const hub = new THREE.Group(); hub.position.y = 1.45; group.add(hub);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 28), mats[0]);
-  axle.rotation.x = Math.PI / 2; axle.castShadow = true; hub.add(axle);
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.rotation.z = (i / COUNT) * TAU;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.25, 0.07), mats[i % 3]);
-    blade.position.y = 0.82; blade.rotation.y = 0.5; blade.castShadow = true;
-    pivot.add(blade); hub.add(pivot);
-  }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.045, 12, 110), mats[1]);
-  ring.position.y = 1.45; ring.castShadow = true; group.add(ring);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.45, 20), mats[0]);
-  post.position.y = 0.72; post.castShadow = true; group.add(post);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    hub.rotation.z = on ? ph * CYCLES * TAU : 0;
-    ring.rotation.z = on ? -ph * TAU : 0;
-    hub.position.y = 1.45 + (on ? Math.sin(ph * CYCLES * TAU * 2) * AMP * 0.18 : 0);
-  } };
-
+/** フレーム標本化で見える回転数 [rpm]。スポークの対称性で折り返す */
+export function apparentRpm(t: number): number {
+  const revPerFrame = actualRpm(t) / 60 / FPS;
+  const spokeStep = 1 / SPOKES;
+  const folded = revPerFrame - Math.round(revPerFrame / spokeStep) * spokeStep;
+  return folded * FPS * 60;
 }

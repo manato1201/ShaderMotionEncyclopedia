@@ -57,7 +57,7 @@ VSOut VSMain(VSIn v)
     return o;
 }
 
-const float PI = 3.14159265;
+static const float PI = 3.14159265;
 
 float sphereShadow(float3 p, float3 center, float radius, float3 lightDir) {
   float3 toCenter = center - p;

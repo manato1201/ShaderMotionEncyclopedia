@@ -1,0 +1,34 @@
+// モーションキャプチャ(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 15 点の点列(Line など)。@ptnum を関節番号として、マーカーの位置を置く。
+// 演技は膝上げと腕振り(2 周期/ループ)。Copy to Points で小さな球を置くとマーカーが見える。
+// effect_on = 0 ではマーカーが基準姿勢(T ポーズ寄り)で止まる。
+// パラメータ time・loop・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float a = (time % loop) / loop * TAU * 2.0 * effect_on;
+float bob = abs(sin(a)) * 0.07;
+vector hip = set(0.0, 0.94 + bob, 0.0);
+vector chest = set(sin(a) * 0.05, 1.46 + bob, 0.0);
+vector head = set(sin(a) * 0.07, 1.78 + bob, 0.0);
+float liftL = pow(max(sin(a), 0.0), 1.5);
+float liftR = pow(max(-sin(a), 0.0), 1.5);
+float swL = -sin(a);
+float swR = sin(a);
+vector joints[] = array(hip, chest, head,
+    hip + set(0.0, 0.0, 0.13),
+    set(0.10 + liftL * 0.38, 0.52 + liftL * 0.34 + bob * 0.4, 0.16),
+    set(0.02 + liftL * 0.30, 0.09 + liftL * 0.42, 0.17),
+    hip + set(0.0, 0.0, -0.13),
+    set(0.10 + liftR * 0.38, 0.52 + liftR * 0.34 + bob * 0.4, -0.16),
+    set(0.02 + liftR * 0.30, 0.09 + liftR * 0.42, -0.17),
+    chest + set(0.0, 0.0, 0.24),
+    chest + set(swL * 0.30, -0.28 + abs(swL) * 0.10, 0.34),
+    chest + set(swL * 0.64, -0.50 + abs(swL) * 0.32, 0.40),
+    chest + set(0.0, 0.0, -0.24),
+    chest + set(swR * 0.30, -0.28 + abs(swR) * 0.10, -0.34),
+    chest + set(swR * 0.64, -0.50 + abs(swR) * 0.32, -0.40));
+v@P = joints[min(@ptnum, 14)];
+f@value = effect_on;
+v@Cd = set(0.95, 0.95, 0.95);

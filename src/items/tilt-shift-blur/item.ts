@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "tilt-shift-blur",
-  cat: "screen",
+  cat: "shader-post",
   kind: "shader",
-  order: 1040,
+  order: 460,
   title: "チルトシフト(ミニチュア風ぼかし)",
   aka: ["Tilt Shift", "ミニチュア風", "帯ぼかし"],
   summary: "画面の横一帯だけをくっきり残し、その上下を離れるほど強くぼかす。実物でも模型を近づいて撮ったように見え、街や風景が小さな模型のように感じられる。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["dreamy", "soft"],
   compare: { off: "全体がくっきり", on: "中央の帯だけくっきり" },
   values: ["focusY 0.50", "band 0.16", "blur 8 px", "絵 320 × 200"],
-  related: ["gaussian-blur", "box-blur", "rack-focus"],
+  related: ["gaussian-blur", "box-blur", "rack-focus"]
 };
 export default meta;

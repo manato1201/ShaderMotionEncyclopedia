@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "crane-reveal",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 10,
+  order: 40,
   title: "クレーンで見せる(上がって全体を明かす)",
   aka: ["Crane Up", "Crane Reveal", "ジブアップ", "ペデスタル"],
   summary: "カメラの高さを上げながら、見る点を手前の遮る物から奥の主役へ移す。高さと俯角が同時に変わるので、遮っていた物の天端が画面の下へ沈み、隠れていた場面が一気に広がる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "ease inOutCubic",
     "壁の高さ 2.2",
   ],
-  related: ["dolly-zoom", "rack-focus", "handheld-shake", "light-reveal"],
+  related: ["dolly-zoom", "rack-focus", "handheld-shake", "light-reveal"]
 };
 export default meta;

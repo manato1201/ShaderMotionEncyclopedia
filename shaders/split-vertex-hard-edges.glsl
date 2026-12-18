@@ -1,56 +1,55 @@
-// 頂点分割による硬い稜線(GLSL)
-// 同心円の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 鋭い稜線の陰影(硬いエッジ)(GLSL)
+// 八面体の距離場を描き、面法線(稜線で不連続)と滑らかな法線を比べる。
+// 頂点複製で法線を分けることが硬いエッジの芯。
+// uOn = 1 が技法側、0 が比較側(全体が滑らかで柔らかく見える)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
   vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 5
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 14
-uniform float uCycles; // @default 4
-uniform float uAmp; // @default 0.33
-uniform vec3 uColorA; // @default 0.9373, 0.2784, 0.4353
-uniform vec3 uColorB; // @default 1.0000, 0.8196, 0.4000
-uniform vec3 uColorC; // @default 0.0235, 0.8392, 0.6275
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uRadius; // @default 1.05  八面体の半径
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin((r * uFreq - ph * uCycles) * TAU);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  vec3 col = mix(base, pat3, uOn);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float rot = ph * TAU;
+  vec3 ro = vec3(sin(rot) * 3.4, 1.0, cos(rot) * 3.4);
+  vec3 fwd = normalize(vec3(0.0, 0.1, 0.0) - ro);
+  vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+  vec3 upv = cross(right, fwd);
+  vec3 rd = normalize(fwd * 1.35 + right * (uv.x - 0.5) * 1.7 + upv * (uv.y - 0.5) * 1.05);
+  float tHit = 0.0;
+  float hit = 0.0;
+  for (int k = 0; k < 90; k++) {
+    vec3 q = ro + rd * tHit;
+    float d = (abs(q.x) + abs(q.y - 0.1) + abs(q.z) - uRadius) * 0.57735027;
+    if (d < 0.0015) { hit = 1.0; break; }
+    tHit += max(d * 0.9, 0.004);
+    if (tHit > 10.0) break;
+  }
+  vec3 col = mix(vec3(0.10, 0.12, 0.18), vec3(0.40, 0.50, 0.65), uv.y);
+  float value = 0.0;
+  if (hit > 0.5) {
+    vec3 q = ro + rd * tHit;
+    vec3 faceN = normalize(vec3(sign(q.x), sign(q.y - 0.1), sign(q.z)));
+    vec3 smoothN = normalize(vec3(q.x, q.y - 0.1, q.z));
+    vec3 nrm = uOn > 0.5 ? faceN : smoothN;
+    vec3 lightDir = normalize(vec3(-0.45, 0.8, 0.55));
+    float ndl = max(dot(nrm, lightDir), 0.0);
+    vec3 hv = normalize(lightDir - rd);
+    float spec = pow(max(dot(nrm, hv), 0.0), 60.0);
+    col = vec3(0.30, 0.55, 0.85) * (0.22 + 0.85 * ndl) + vec3(1.0, 1.0, 1.0) * spec * 0.8;
+    value = ndl;
+  }
   gl_FragColor = vec4(col, 1.0);
 }

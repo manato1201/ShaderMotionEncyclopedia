@@ -1,0 +1,72 @@
+// 水たまりの反射(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッド(9 × 7)を路面とみなし、各点に路面の色 Cd と水たまりのマスク puddle を書く。
+// ネオン 3 色の縦筋と雨の波紋は GLSL 版と同じ式。effect_on = 0 では乾いたアスファルト。
+// パラメータ time・loop・wet・ripple・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm(float xIn; float yIn) { float x = xIn; float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float streak(float px; float py; float lx; float phase)
+{
+    float wob = 0.05 * sin(py * 13.0 - phase * 3.0 + lx * 4.0)
+              + 0.03 * sin(py * 29.0 + phase * 5.0);
+    float w = 0.10 + 0.10 * clamp((py + 3.0) / 5.0, 0.0, 1.0);
+    float dx = (px - lx + wob) / w;
+    return exp(-dx * dx) * exp(-max(py + 3.0, 0.0) * 0.34);
+}
+float time = chf("time");
+float loop = chf("loop");
+float wet = chf("wet");
+float ripple = chf("ripple");
+float effect_on = chf("effect_on");
+float px = @P.x;
+float py = @P.y;              // グリッドの y を路面の奥行き(z)として使う
+float phase = time / loop * TAU;
+float grain = hash21(floor(px * 42.0), floor(py * 42.0));
+vector asphalt = set(0.030, 0.032, 0.038) * (0.75 + 0.5 * grain);
+float thr = lerp(0.70, 0.40, wet);
+float mask = smooth(thr, thr + 0.07, fbm(px * 0.55 + 3.1, py * 0.55 + 7.7)) * effect_on;
+vector water = set(0.03, 0.05, 0.09);
+water += set(1.0, 0.25, 0.55) * streak(px, py, -2.2, phase) * 0.85;
+water += set(0.15, 0.95, 0.85) * streak(px, py, 0.4, phase) * 0.80;
+water += set(1.0, 0.62, 0.20) * streak(px, py, 2.3, phase) * 0.75;
+// 波紋: 格子ごとの輪(2 周期/ループ)
+float gx = px * 2.6;
+float gy = py * 2.6;
+float rnd = hash21(floor(gx), floor(gy));
+float age = frac(rnd + phase / TAU * 2.0);
+float d = length(set(frac(gx) - 0.5, frac(gy) - 0.5, 0.0));
+float ring = exp(-abs(d - age * 0.42) * 34.0) * (1.0 - age) * ((rnd >= 0.35) ? 1.0 : 0.0);
+water += set(0.9, 0.95, 1.0) * ring * ripple * 0.20;
+v@Cd = lerp(asphalt, water, mask);
+f@puddle = mask;

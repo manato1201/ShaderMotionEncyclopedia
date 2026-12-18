@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "slow-in-slow-out",
-  cat: "body",
+  cat: "motion-basic",
   kind: "motion",
-  order: 110,
+  order: 240,
   title: "ゆっくり始まりゆっくり止まる",
   aka: ["スローイン・スローアウト", "イージング", "ease-in-out"],
   summary:

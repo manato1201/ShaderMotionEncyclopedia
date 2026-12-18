@@ -1,25 +1,71 @@
-// 腱の弾性エネルギーと反跳(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に渦巻きの値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 腱の反跳ジャンプ(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、深く沈み込んで腱に力を蓄え短い接地から高く跳ねる動きと、浅い沈み込みで低く跳ぶ動きを比べる。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - set(0.46, 0.16)) * set(1.6, 1.0);
+  vector bg = lerp(set(0.18, 0.22, 0.30), set(0.38, 0.46, 0.58), uv.y);
+  vector col = lerp(bg, set(0.45, 0.42, 0.38), (1.0 - smooth(-0.01, 0.01, p.y)));
+  float pole = (1.0 - smooth(0.0, 0.008, abs(p.x + 0.55) - 0.008));
+  float ticks = (1.0 - smooth(0.0, 0.04, abs(frac(p.y * 5.0) - 0.5) - 0.44)) * (1.0 - smooth(0.06, 0.10, abs(p.x + 0.50)));
+  col = lerp(col, set(0.85, 0.82, 0.75), max(pole, ticks));
+  float u = frac(ph * 2.0);
+  float crouchDepth = lerp(0.10, 0.34, on);
+  float jumpH = lerp(0.16, 0.52, on);
+  float hipY; float crouch;
+  if (u < 0.35) {
+    float k = u / 0.35;
+    crouch = sin(k * 3.14159 * 0.5);
+    hipY = 0.62 - crouchDepth * crouch;
+  } else if (u < 0.50) {
+    float k = (u - 0.35) / 0.15;
+    crouch = 1.0 - k;
+    hipY = 0.62 - crouchDepth + (crouchDepth + jumpH) * k * k;
+  } else if (u < 0.85) {
+    float k = (u - 0.50) / 0.35;
+    crouch = 0.0;
+    hipY = 0.62 + jumpH * (1.0 - pow(2.0 * k - 1.0, 2.0));
+  } else {
+    float k = (u - 0.85) / 0.15;
+    crouch = k * 0.6;
+    hipY = 0.62 - crouchDepth * crouch * 0.5;
+  }
+  vector2 hip = set(0.0, hipY);
+  vector2 foot = set(0.02, max(hipY - 0.62, 0.0));
+  vector2 knee = (hip + foot) * 0.5 + set(0.06 + crouch * 0.22, 0.0);
+  float legs = min(sdSeg(p, hip, knee), sdSeg(p, knee, foot)) - 0.05;
+  vector2 shoulder = hip + set(crouch * 0.10, 0.40);
+  float torso = sdSeg(p, hip, shoulder) - 0.10;
+  float arms = sdSeg(p, shoulder, shoulder + set(0.26, lerp(-0.25, 0.30, clamp((hipY - 0.5), 0.0, 1.0)))) - 0.042;
+  col = lerp(col, set(0.22, 0.28, 0.42), (1.0 - smooth(-0.008, 0.008, legs)));
+  col = lerp(col, set(0.88, 0.50, 0.25), (1.0 - smooth(-0.008, 0.008, min(torso, arms))));
+  col = lerp(col, set(0.92, 0.72, 0.55), (1.0 - smooth(-0.006, 0.006, length(p - (shoulder + set(0.02, 0.18))) - 0.105)));
+  return col;
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((ang / M_TWO_PI * 3.0 + r * freq - ph * cycles) * M_TWO_PI);
-vector colorA = set(1.000, 0.820, 0.400);
-vector colorB = set(0.937, 0.278, 0.435);
-vector colorC = set(0.067, 0.541, 0.698);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

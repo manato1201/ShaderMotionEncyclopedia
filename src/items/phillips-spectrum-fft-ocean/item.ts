@@ -1,18 +1,18 @@
-/* フィリップススペクトルのFFT海洋 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* FFT海洋の波面 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "phillips-spectrum-fft-ocean",
-  cat: "flow",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2250,
-  title: "フィリップススペクトルのFFT海洋",
-  aka: ["Phillips Spectrum FFT Ocean"],
-  summary: "FFT海洋は風速と風向から決まるフィリップススペクトルに乱数を掛け、逆FFTで統計的に自然な波面を作る。デモでは大小の波が重なった海面として見せる。",
+  order: 250,
+  title: "FFT海洋の波面",
+  aka: ["FFT海洋", "Phillips spectrum"],
+  summary: "風速と風向から決まる波のスペクトルに乱数を掛け、逆FFTで波面へ戻すと、大小さまざまな波が重なった統計的に自然な沖の海になる。映画やゲームの海洋の定番。デモはその見た目を24成分の正弦波合成で近似し、FFT自体は行わない。",
   loop: 10,
-  uses: ["diagram", "ui"],
+  uses: ["film", "game"],
   impressions: ["dreamy", "soft"],
-  compare: { off: "単一波では規則的過ぎる", on: "スペクトル合成で不規則な海になる" },
-  values: ["loop 10s", "count 95 · freq 5", "cycles 1 / loop · amp 0.45", "#1d3557 → #457b9d → #f1faee"],
+  compare: { off: "一方向のうねりだけ", on: "大小の波が重なる沖の海" },
+  values: ["loop 10s", "波成分 24 本"],
 };
 export default meta;

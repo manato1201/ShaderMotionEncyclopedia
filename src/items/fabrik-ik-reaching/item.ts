@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "fabrik-ik-reaching",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2030,
+  order: 130,
   title: "FABRIK法(前後への到達反復)",
   aka: ["FABRIK IK"],
   summary: "角度でなく位置を直接動かすため、骨の長さを保ちながら先端を目標へ寄せられる。デモでは連なりの動きを、各点の置き直しの模式として見せる。",

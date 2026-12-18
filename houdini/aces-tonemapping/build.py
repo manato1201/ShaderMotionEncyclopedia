@@ -1,5 +1,6 @@
-# ACESフィルミック曲線のノードを組んで cook し、結果を確かめる(hython で実行)。
+# ACESトーンマッピング(明部の白飛びを滑らかに)のノードを組んで cook し、結果を確かめる(hython で実行)。
 #   hython houdini/aces-tonemapping/build.py
+# 芯の計算: HDR値に露出を掛け、ACES近似曲線 x(2.51x+0.03)/(x(2.43x+0.59)+0.14) で明部の肩を滑らかに白へ抜けさせる。グリッド点の最小再現。
 import os
 import hou
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,9 +27,6 @@ def run(here=HERE):
     add_float(w, "time", "Time", 0.0)
     add_float(w, "loop", "Loop", 5.0)
     add_float(w, "on", "On", 1.0)
-    add_float(w, "freq", "Freq", 8.0)
-    add_float(w, "cycles", "Cycles", 4.0)
-    add_float(w, "amp", "Amp", 0.27)
     w.setDisplayFlag(True)
 
     def cook(time, on):
@@ -38,17 +36,19 @@ def run(here=HERE):
         assert not w.errors(), w.errors()
         g = w.geometry()
         names = [a.name() for a in g.pointAttribs()]
-        assert "Cd" in names and "value" in names, names
+        assert "Cd" in names and "value" in names and "effect" in names, names
         pts = g.points()
         vals = [p.attribValue("value") for p in pts]
         colors = [p.attribValue("Cd") for p in pts]
         return max(vals), colors
 
-    on_max, colors0 = cook(0.0, 1.0)
-    off_max, _ = cook(0.0, 0.0)
+    # on/off の差(value)がどこかで出ること、off では差が消えること、ループ両端で色が一致すること
+    on_max = max(cook(5.0 * f, 1.0)[0] for f in (0.0, 0.25, 0.5, 0.75))
+    off_max, colors_off = cook(0.0, 0.0)
+    _, colors0 = cook(0.0, 1.0)
     _, colors_loop = cook(5.0, 1.0)
-    assert on_max > 0.3, f"模様の値が小さい ({on_max})"
-    assert off_max < 1e-6, f"on 0 で模様が残った ({off_max})"
+    assert on_max > 0.02, f"on/off の差が小さい ({on_max})"
+    assert off_max < 1e-6, f"on 0 で差が残った ({off_max})"
     diff = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors_loop) for i in range(3))
     assert diff < 1e-4, f"ループの頭と尻で色がずれた ({diff})"
     return [f"value 最大 on {on_max:.3f} / off {off_max:.6f}・time 0 と 5 の Cd の差 {diff:.2e}"]

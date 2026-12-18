@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "screen-space-sss-profile-blur",
-  cat: "volumetrics",
+  cat: "shader-surface",
   kind: "shader",
-  order: 2220,
+  order: 310,
   title: "画面空間SSSプロファイルぼかし",
   aka: ["Screen-Space SSS Blur"],
   summary: "画面空間SSSは照明済み画像を拡散プロファイルの形で横と縦に分けてぼかし、深度差の大きい画素を混ぜないことで皮膚の柔らかさを近似する。デモでは陰影の境目が色を伴って柔らかくなる様子として見せる。",

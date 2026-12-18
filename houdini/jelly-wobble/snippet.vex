@@ -7,8 +7,7 @@ float sstep(float a; float b; float x)
     return t * t * (3.0 - 2.0 * t);
 }
 
-vector deform(vector p; float amount; float strength; float on)
-{
+vector deform(vector pIn; float amount; float strength; float on) { vector p = pIn;
     if (on < 0.5) {
     p.y += 0.18 * abs(amount);
     return p;

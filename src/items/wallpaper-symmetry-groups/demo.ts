@@ -1,51 +1,24 @@
-/* 壁紙群(平面対称群による模様)。比較の off は「対称性のない原画」。 */
+/* 対称模様(壁紙パターン)。比較の off は「対称性のないモチーフの散らかり」、on は「鏡映と回転で広がる全面模様」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { createWallpaperSymmetryGroupsMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "wallpaper-symmetry-groups",
-  still: 1.40,
+  still: 1.4,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createWallpaperSymmetryGroupsMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "none", focus: new THREE.Vector3(0, 1.85, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0, 1.85, 5.2);
+    S.target.set(0, 1.85, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-      },
-      hud(t, on) {
-        return {
-          tag: on ? "対称操作で広がる全面模様" : "対称性のない原画",
-          lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
-          ],
-        };
-      },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 13, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.31, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      update(t, on) { subject.update(t, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

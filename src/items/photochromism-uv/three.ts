@@ -1,34 +1,25 @@
-/* フォトクロミズム(Three.js)
-   板の模様を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
-import source from "../../../shaders/photochromism-uv.glsl?raw";
-import { splitStages } from "../../kit/glsl";
+/* 調光レンズ(フォトクロミズム, Three.js)
+   紫外線を受けるとレンズの分子が変化して暗くなり、室内では徐々に透明へ戻る。
+   暗くなる速さより、戻る速さのほうが遅い。 */
 
-export const PHOTOCHROMISMUV_LOOP = 6;
+export const PHOTOCHROMIC_LOOP = 6;
+/** 透明なときの可視光透過率 */
+export const CLEAR_TRANSMITTANCE = 0.88;
+/** 暗くなったときの可視光透過率 */
+export const DARK_TRANSMITTANCE = 0.18;
 
-export function createPhotochromismUvMaterial(): THREE.ShaderMaterial {
-  const { vertex, fragment } = splitStages(source);
-  return new THREE.ShaderMaterial({
-    vertexShader: vertex,
-    fragmentShader: fragment,
-    uniforms: {
-      uTime: { value: 0 },
-      uLoop: { value: 6 },
-      uOn: { value: 1 },
-      uFreq: { value: 12 },
-      uCycles: { value: 1 },
-      uAmp: { value: 0.3 },
-      uColorA: { value: new THREE.Color("#fbbf24") },
-      uColorB: { value: new THREE.Color("#f472b6") },
-      uColorC: { value: new THREE.Color("#312e81") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
-    },
-  });
+/** ループ中の紫外線の強さ 0..1(屋外と室内を行き来する) */
+export function uvLevel(u: number): number {
+  // 前半は屋外(強い)、後半は室内(弱い)。境目は滑らかに移る
+  const s = Math.sin(u * Math.PI * 2);
+  return Math.min(1, Math.max(0, 0.5 + s * 0.85));
+}
+
+/**
+ * レンズの暗さ 0..1。紫外線への追従は、暗くなる方向が速く戻る方向が遅い。
+ * 周期解を近似するため、位相を少し遅らせて非対称に整形する。
+ */
+export function lensDarkness(u: number): number {
+  const uv = uvLevel((u + 0.94) % 1);
+  return Math.pow(uv, 0.8);
 }

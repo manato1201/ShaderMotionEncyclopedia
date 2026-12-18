@@ -1,39 +1,41 @@
-/* 画面誤差による適応テッセレーション。比較の off は「一様に粗い分割」。 */
+/* 地形の適応テッセレーション（近い所・急な所だけ細かく）。比較の off は「一様に粗い分割で稜線が崩れる」、on は「近い所・急斜面だけ細かい分割」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createAdaptiveScreenSpaceTessellation } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
 const demo: Demo = {
   id: "adaptive-screen-space-tessellation",
-  still: 2.80,
+  still: 2.0,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createAdaptiveScreenSpaceTessellation();
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.55, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.0, 3.05, 6.7);
-    S.target.set(-0.35, 1.2, 0);
-    addDiagram(S.scene, { title: "画面誤差で分割を増やす", kind: "grid", off: "一様に粗い", on: "誤差部だけ細かい", note: "edge err>1px: subdivide", seed: 11 }, [-2.15, 2.05, -1.0], 0.3).scale.setScalar(0.9);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 38;
+    S.camera.position.set(4.6, 3.4, 5.4);
+    S.target.set(0, 0.55, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "誤差の大きい所だけ細かい分割" : "一様に粗い分割",
+          tag: on ? "近い所・急斜面だけ細かい分割" : "一様に粗い分割で稜線が崩れる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 37 · freq 6 · cycles 4`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

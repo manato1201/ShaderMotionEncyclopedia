@@ -1,35 +1,39 @@
-/* 影レイによる可視判定。比較の off は「遮蔽を調べない光」。 */
+/* 硬い影。格子フェンス越しの光が地面と人形に格子影を落とすかどうかを見る。
+   比較の off は「遮蔽を調べず影が消える」、on は「細い格子でも硬い影」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createRayTracedShadowRays } from "./three";
+import { LOOP, createShadowRays } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "ray-traced-shadow-rays",
-  still: 2.10,
+  still: 1.5,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createRayTracedShadowRays();
+    S.studio({
+      floor: "plain",
+      keyAzimuth: 152,
+      keyElevation: 42,
+      keyIntensity: 3.1,
+      shadowExtent: 6,
+      focus: new THREE.Vector3(0, 0.8, 0),
+    });
+    const subject = createShadowRays();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-4.55, 3.97, 7.02);
-    S.target.set(-0.9, 1.2, 0);
-    addDiagram(S.scene, { title: "影レイで可視判定", kind: "arrows", off: "遮蔽を調べない光", on: "レイが遮られたら影", note: "hit before light = shadow", seed: 382 }, [-2.35, 2.0, -1.1], 0.38);
+
+    S.camera.fov = 37;
+    S.camera.position.set(2.35, 3.0, 5.9);
+    S.target.set(-0.25, 0.8, -0.25);
+
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "レイが遮られたら影" : "遮蔽を調べない光",
+          tag: on ? "細い格子でも硬い影" : "遮蔽を調べず影が消える",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 65 · freq 10 · cycles 4`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · 格子の向き ${fmt.deg(subject.state.fenceDeg)}`,
+            on ? "格子 9×5 本の影が地面と人形に落ちる" : "光が格子を素通りする",
           ],
         };
       },

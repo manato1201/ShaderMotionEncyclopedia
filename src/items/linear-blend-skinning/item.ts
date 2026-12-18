@@ -1,18 +1,18 @@
-/* 線形ブレンドスキニング — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 線形ブレンドスキニング(関節の皮膚) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "linear-blend-skinning",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2170,
-  title: "線形ブレンドスキニング",
+  order: 190,
+  title: "線形ブレンドスキニング(関節の皮膚)",
   aka: ["Linear Blend Skinning"],
-  summary: "関節付近の頂点が二つの骨に引かれることで、皮膚が折れずに曲がる。デモでは波打つ面を皮膚の変形の模式として見せ、関節を境にした滑らかな曲がりは考え方として示す。",
+  summary: "関節付近の頂点が二つの骨に重み付きで引かれることで、肘や膝の皮膚が折れずに滑らかに曲がる。重みの塗り方で曲がりの質が決まる、キャラクター変形の基本。",
   loop: 5,
   uses: ["game", "film"],
   impressions: ["calm", "soft"],
-  compare: { off: "骨ごとに面が割れる", on: "重みで混ぜて滑らかに曲がる" },
-  values: ["loop 5s", "count 52 · freq 7", "cycles 1 / loop · amp 0.18", "#2563eb → #93c5fd → #f59e0b"],
+  compare: { off: "境目で折れて潰れる", on: "関節付近が滑らかに曲がる" },
+  values: ["loop 5s", "重み遷移 肘±0.55 m"],
 };
 export default meta;

@@ -1,46 +1,70 @@
-/* 微分成長(辺の分割と反発)(Three.js)
-   曲線の粒を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* 珊瑚・脳皺の成長模様(微分成長)(Three.js)
+   成長で輪が長くなり折れ畳みが深くなる。点は弧長で再配分して間隔を保つ近似で、
+   近傍反発を解く完全なシミュレーションではない。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 43;
-export const FREQ = 6;
-export const CYCLES = 2;
-export const AMP = 0.6;
+export const COUNT = 260;
+export const FOLDS = 7;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+
+/** 成長量 g のときの輪の上の点(媒介変数 s) */
+export function growthPoint(s: number, g: number): THREE.Vector3 {
+  const ang = s * TAU;
+  const r = 1.15 * (1 + g * 0.38 * Math.sin(ang * FOLDS + 1.3) + g * 0.18 * Math.sin(ang * 13));
+  return new THREE.Vector3(Math.cos(ang) * r, 0.95 + Math.sin(ang) * r * 0.72, Math.sin(ang * 5) * 0.22 * g);
+}
+
+/** 弧長表で等間隔に引き直した点列 */
+export function growthRing(g: number, count: number): THREE.Vector3[] {
+  const seg = 360;
+  const pts: THREE.Vector3[] = [];
+  const cum: number[] = [0];
+  for (let k = 0; k <= seg; k++) pts.push(growthPoint(k / seg, g));
+  for (let k = 1; k <= seg; k++) cum.push(cum[k - 1]! + pts[k]!.distanceTo(pts[k - 1]!));
+  const total = cum[seg]!;
+  const out: THREE.Vector3[] = [];
+  let j = 1;
+  for (let i = 0; i < count; i++) {
+    const target = (i / count) * total;
+    while (j < seg && cum[j]! < target) j++;
+    const f = (target - cum[j - 1]!) / Math.max(cum[j]! - cum[j - 1]!, 1e-6);
+    out.push(pts[j - 1]!.clone().lerp(pts[j]!, f));
+  }
+  return out;
+}
 
 export type DifferentialGrowth = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createDifferentialGrowth(): DifferentialGrowth {
   const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#4361ee", "#f72585", "#ffd60a"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
+  const rock = new THREE.Mesh(
+    new THREE.SphereGeometry(1.25, 24, 16),
+    new THREE.MeshStandardMaterial({ color: "#4a4238", roughness: 0.95 }),
   );
-
-  const beads: THREE.Mesh[] = [];
-  const geo = new THREE.CapsuleGeometry(size * 0.42, size * 0.8, 6, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; group.add(m); beads.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const x = (u - 0.5) * 4.6;
-      const y = on ? 1.15 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 1.5 * Math.sin(u * Math.PI) : 1.15;
-      const z = on ? Math.cos((u * FREQ * 0.5 + ph * CYCLES) * TAU) * AMP * 0.9 : 0;
-      beads[i]!.position.set(x, y, z);
-      beads[i]!.rotation.set(0, on ? ph * CYCLES * TAU + u * TAU : 0, 0);
-      const sc = 0.75 + 0.5 * Math.sin(u * Math.PI);
-      beads[i]!.scale.setScalar(sc);
-    }
-  } };
-
+  rock.scale.set(1.25, 0.42, 1);
+  rock.position.y = 0.05;
+  group.add(rock);
+  const polyps = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.055, 10, 8),
+    new THREE.MeshStandardMaterial({ color: "#e2725b", roughness: 0.6, emissive: "#571f12" }),
+    COUNT,
+  );
+  group.add(polyps);
+  const m4 = new THREE.Matrix4();
+  return {
+    group,
+    update(t, on) {
+      const g = on ? pingpong(phase(t)) : 0;
+      const ring = growthRing(g, COUNT);
+      for (let i = 0; i < COUNT; i++) {
+        m4.makeTranslation(ring[i]!.x, ring[i]!.y, ring[i]!.z);
+        polyps.setMatrixAt(i, m4);
+      }
+      polyps.instanceMatrix.needsUpdate = true;
+    },
+  };
 }

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "aurora-curtain",
-  cat: "flow",
+  cat: "shader-weather",
   kind: "shader",
-  order: 140,
+  order: 30,
   title: "オーロラのカーテン",
   aka: ["Aurora", "オーロラ", "カーテン状の光"],
   summary:
@@ -22,6 +22,6 @@ const meta: ItemMeta = {
     "intensity 1.6",
     "下 #26ff8c → 中 #3fd8c7 → 上 #8a5cff",
   ],
-  related: ["plasma-sine", "dissolve"],
+  related: ["plasma-sine", "dissolve"]
 };
 export default meta;

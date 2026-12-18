@@ -1,56 +1,63 @@
-/* 速度ベクトルの連続性でつなぐ遷移(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+/* 速度を保つマッチ遷移(Three.js)
+   昼と夜の背景を左右に並べ、ボールの位置・速度を境界の前後で連続させる最小構成。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 4;
-export const COUNT = 48;
-export const FREQ = 6;
-export const CYCLES = 4;
-export const AMP = 0.375;
+export const SPEED_X = 2.7;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+
+/** ボールの位置(on は場面の境界でも速度・軌道が連続、off は右の場面で跳ぶ) */
+export function ballAt(t: number, on: boolean): THREE.Vector2 {
+  const lt = ((t % LOOP) + LOOP) % LOOP;
+  const u = lt / LOOP;
+  const range = SPEED_X; // 2秒で -range から +range へ(水平速度 = range/s)
+  const x = u < 0.5 ? -range + u * 4 * range : range - (u - 0.5) * 4 * range;
+  const vx = u < 0.5 ? SPEED_X : -SPEED_X;
+  const y = 0.55 + Math.abs(Math.sin((x + range) / range * Math.PI)) * 1.55;
+  const jump = !on && x > 0 ? Math.sign(vx) * 0.7 : 0;
+  return new THREE.Vector2(x + jump, y + (jump !== 0 ? 0.35 : 0));
+}
 
 export type VelocityContinuityTransition = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createVelocityContinuityTransition(): VelocityContinuityTransition {
   const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#06d6a0", "#118ab2", "#073b4c"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
+  const day = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.75, 3.4),
+    new THREE.MeshStandardMaterial({ color: "#9fd3e8", roughness: 1 }),
   );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(size * 0.42, size * 0.8, 6, 18), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
+  day.position.set(-1.875, 1.55, -1.6);
+  const night = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.75, 3.4),
+    new THREE.MeshStandardMaterial({ color: "#1b2440", roughness: 1 }),
+  );
+  night.position.set(1.875, 1.55, -1.6);
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 20, 14),
+    new THREE.MeshStandardMaterial({ color: "#e2574c", roughness: 0.5 }),
+  );
+  const ghosts: THREE.Mesh[] = [];
+  for (let k = 0; k < 8; k++) {
+    const ghost = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 14, 10),
+      new THREE.MeshStandardMaterial({ color: "#f2a65a", transparent: true, opacity: 0.35 }),
+    );
+    ghosts.push(ghost);
+    group.add(ghost);
   }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  group.add(day, night, ball);
+  return {
+    group,
+    update(t, on) {
+      const p = ballAt(t, on);
+      ball.position.set(p.x, p.y, 0);
+      for (let k = 0; k < ghosts.length; k++) {
+        const gp = ballAt(t - (k + 1) * 0.09, on);
+        ghosts[k]!.position.set(gp.x, gp.y, 0);
+      }
+    },
+  };
 }

@@ -1,9 +1,8 @@
-// ライトマーチングによる体積影(HLSL / Shader Model 6.0)
-// GLSL 版と同じ格子の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 雲塊の影(体積影)(HLSL / Shader Model 6.0)
+// GLSL 版と同じ計算: 雲の密度場を光の向きへ8段刻んで光学的厚さτを積分し、透過率exp(-τ)で雲の奥と底を暗くする。
+// On = 0 が比較の off。時間は位相 ph = frac(Time / Loop) で進む。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
-
 cbuffer PerObject : register(b0)
 {
     float4x4 World;
@@ -11,35 +10,53 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
     float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
 };
+
 static const float TAU = 6.28318530718;
+float hash21(float2 p) { p = frac(p * float2(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(float2 p) { float2 i = floor(p); float2 f = frac(p); float2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + float2(1.0, 0.0)), u.x), lerp(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), u.x), u.y); }
+float fbm2(float2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + float2(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(float2 p) { float2 ip = floor(p); float2 fp = frac(p); float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { float2 g = float2(float(i), float(j));
+    float2 o = float2(hash21(ip + g), hash21(ip + g + float2(19.19, 7.7))); float2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(float2 p, float2 a, float2 b) { float2 pa = p - a; float2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(float2 p, float2 b) { float2 d = abs(p) - b; return length(max(d, float2(0.0, 0.0))) + min(max(d.x, d.y), 0.0); }
+
+float cloudDensity(float2 q) {
+  float d = fbm2(q * 2.6 + float2(1.7, 0.4));
+  float shape = smoothstep(0.62, 0.30, length((q - float2(0.5, 0.58)) * float2(1.25, 1.7)));
+  return clamp((d - 0.38) * 2.4, 0.0, 1.0) * shape;
+}
+float3 shade(float2 uv, float ph, float on) {
+  float3 sky = lerp(float3(0.45, 0.62, 0.82), float3(0.78, 0.86, 0.95), uv.y);
+  float2 drift = float2(sin(ph * TAU) * 0.015, 0.0);
+  float density = cloudDensity(uv + drift);
+  if (density < 0.01) return sky;
+  float2 sunDir = normalize(float2(0.75, 0.55));
+  float tau = 0.0;
+  for (int i = 1; i <= 8; i++) {
+    tau += cloudDensity(uv + drift + sunDir * float(i) * 0.045) * 0.42;
+  }
+  float transmittance = lerp(1.0, exp(-tau), on);
+  float3 cloudCol = lerp(float3(0.42, 0.46, 0.54), float3(1.02, 1.0, 0.97), transmittance);
+  return lerp(sky, cloudCol, clamp(density * 1.6, 0.0, 1.0));
+}
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
-VSOut VSMain(VSIn In)
+VSOut VSMain(VSIn v)
 {
-    VSOut Out;
-    Out.pos = mul(ViewProj, mul(World, float4(In.pos, 1.0)));
-    Out.uv = In.uv;
-    return Out;
+    VSOut o;
+    o.pos = mul(ViewProj, mul(World, float4(v.pos, 1.0)));
+    o.uv = v.uv;
+    return o;
 }
-float4 PSMain(VSOut In) : SV_Target
+float4 PSMain(VSOut v) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
     float ph = frac(Time / Loop);
-    float2 g = abs(frac(In.uv * Freq + ph * Cycles) - 0.5); float v = smoothstep(0.42, 0.5, max(g.x, g.y));
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    return float4(shade(v.uv, ph, On), 1.0);
 }

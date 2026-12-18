@@ -9,17 +9,17 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 10 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "格子110x72・粒子850個のランダムウォークと固着の芯(growDla)。デモの窓ガラスの場面はdemo.tsが組む。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "点の格子の計算を位相で進める。freq 16・cycles 4・amp 0.42 がデモとそろう。",
+      notes: "板のuv上で枝先ほど伸びる霜の樹枝の見た目を、角度方向のノイズで枝分かれさせて育てる近似。粒子850個の格子シミュレーション本体はデモ側最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に点の格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で枝先ほど伸びる霜の樹枝の見た目を、角度方向のノイズで枝分かれさせて育てる近似。粒子850個の格子シミュレーション本体はデモ側Cdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

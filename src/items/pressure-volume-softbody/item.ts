@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "pressure-volume-softbody",
-  cat: "deform",
-  kind: "shader",
-  order: 2170,
+  cat: "motion-physics",
+  kind: "motion",
+  order: 220,
   title: "圧力による体積拘束ソフトボディ",
   aka: ["Pressure Soft Body"],
   summary: "閉じた表面の内部体積を目標値へ戻す圧力を加え、風船のような張りと潰れにくさを作る。デモでは押し潰されても、内部の圧力で膨らみ戻ろうとする様子として見せる。",

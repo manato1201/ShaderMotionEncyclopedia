@@ -1,53 +1,41 @@
-/* ワンタイル(辺の色合わせ)。比較の off は「色の合わないタイルの並び」。 */
+/* 辺の色がつながるタイル模様（ワンタイル）。比較の off は「辺の色が合わず道が途切れる」、on は「辺の色が合って道が続く」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createWangTilesEdgeMatchingMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "wang-tiles-edge-matching",
-  still: 2.10,
+  still: 1.0,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    addDiagram(S.scene, { title: "ワンタイル", kind: "grid", off: "辺色合わない並び", on: "辺色一致する並び", note: "隣接辺の色一致で継ぎ目なし", seed: 529 }, [-1.72, 2.52, 0.3], 0.3).scale.setScalar(0.54);
-    const mat = studio.bind(createWangTilesEdgeMatchingMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-0.8, 2.3, 5.9);
-    S.target.set(0, 1.7, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.1, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 5.4, 4.4);
+    S.target.set(0, 0.1, 0);
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
-          tag: on ? "辺の色が一致する並び" : "色の合わないタイルの並び",
+          tag: on ? "辺の色が合って道が続く" : "辺の色が合わず道が途切れる",
           lines: [
             `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 12, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.58, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

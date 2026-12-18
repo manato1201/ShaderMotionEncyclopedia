@@ -1,25 +1,49 @@
-// 慣性とスナップの収束(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に勾配の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 慣性スクロールとスナップ(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、初速4.6・摩擦1.9/sの指数減衰で滑り、止まる直前に刻み1.72の中心へ吸着させる。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+vector shade(vector2 uv; float ph; float on) {
+  vector bg = lerp(set(0.12, 0.15, 0.22), set(0.24, 0.29, 0.40), uv.y);
+  float t = frac(ph * 2.0) * 4.0;
+  float pitch = 1.72;
+  float raw = (4.6 / 1.9) * (1.0 - exp(-1.9 * t));
+  float target = floor(raw / pitch + 0.5) * pitch;
+  float snapU = smooth(1.6, 2.6, t) * on;
+  float offset = lerp(raw, target, snapU);
+  float fade = (1.0 - smooth(3.6, 4.0, t));
+  vector2 p = (uv - 0.5) * set(1.6, 1.0);
+  float idx = floor((p.x + offset) / pitch);
+  float localX = frac((p.x + offset) / pitch) - 0.5;
+  float card = (1.0 - smooth(-0.01, 0.01, sdBox2(set(localX * pitch, p.y), set(0.68, 0.34)) - 0.04));
+  vector cardCol = lerp(set(0.30, 0.55, 0.80), set(0.90, 0.55, 0.35), hash21(set(idx, 5.0)));
+  vector col = lerp(bg, cardCol, card * fade);
+  float frame = (1.0 - smooth(0.0, 0.008, abs(sdBox2(p, set(0.68, 0.34)) - 0.04)));
+  return lerp(col, set(0.95, 0.85, 0.40), frame * 0.7);
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = clamp(uv.y + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp * 0.5, 0.0, 1.0);
-vector colorA = set(0.486, 0.227, 0.929);
-vector colorB = set(0.769, 0.710, 0.992);
-vector colorC = set(0.984, 0.443, 0.522);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "procedural-gait-foot-placement",
-  cat: "constraints",
+  cat: "motion-character",
   kind: "motion",
-  order: 2270,
+  order: 240,
   title: "手続き的歩行の足配置",
   aka: ["Procedural Gait Foot Placement"],
-  summary: "斜面や段差でも足が地面に合う位置へ置かれるため、決まった歩行アニメーションなしに歩ける。デモでは足跡が進路に沿って置かれていく様子として見せる。",
+  summary: "決まった歩行アニメーションがなくても、足の置き場所を地形の高さに合わせて決めれば、段差や斜面を歩ける。足配置とIKを組み合わせるのが手続き的歩行の核。",
   loop: 8,
-  uses: ["game", "film"],
+  uses: ["game"],
   impressions: ["calm", "soft"],
-  compare: { off: "決まった歩行を再生するだけ", on: "地形に応じて足を置く" },
-  values: ["loop 8s", "count 64 · freq 7", "cycles 1 / loop · amp 0.38", "#be123c → #fda4af → #a3e635"],
+  compare: { off: "平地の高さで足が浮く・めり込む", on: "足が石の高さに合って置かれる" },
+  values: ["loop 8s", "石段 9 段", "4 歩/ループ"],
 };
 export default meta;

@@ -1,40 +1,41 @@
-/* 絞りで被写界深度を変える。比較の off は「合焦範囲が固定されている」。 */
+/* 被写界深度（絞りで前後のぼけを変える）。比較の off は「全体が鮮明で主役が埋もれる」、on は「焦点の列だけ鮮明で前後がぼける」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createDepthOfFieldAperture } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "depth-of-field-aperture",
-  still: 1.40,
+  still: 1.0,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createDepthOfFieldAperture();
-    subject.group.scale.setScalar(1.12);
+    S.studio({ floor: "none", focus: new THREE.Vector3(0, 0.55, -0.9) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.9, 2.85, 6.1);
-    S.target.set(-0.35, 1.2, 0);
-    addDiagram(S.scene, { title: "絞りと被写界深度", kind: "split", off: "合焦範囲固定", on: "絞りで広狭する", note: "DOF ∝ f-number N", seed: 123 }, [-2.05, 2.0, -1.0], 0.3).scale.setScalar(0.85);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 2.1, 6.4);
+    S.target.set(0, 0.55, -0.9);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "絞りで合焦範囲が広狭する" : "合焦範囲が固定されている",
+          tag: on ? "焦点の列だけ鮮明で前後がぼける" : "全体が鮮明で主役が埋もれる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 12 · freq 4 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

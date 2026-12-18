@@ -1,0 +1,21 @@
+// インパクトフレーム(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(止まらずに殴り抜ける)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float it = time - floor(time / 6.0) * 6.0;
+ float freeze = on * ((it) >= (2.55) ? 1.0 : 0.0) * ((3.10) >= (it) ? 1.0 : 0.0);
+ @P.x += sin(time * 90.0) * 0.02 * freeze;
+ @P.y += cos(time * 80.0) * 0.015 * freeze;
+ v@Cd = lerp({0.85,0.82,0.78}, {1.0,1.0,1.0}, freeze);
+ f@effect = freeze;

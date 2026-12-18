@@ -9,17 +9,17 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "GLSLタブのソースをそのまま板に貼り、三分割の交点に灯台を置く構図と中央構図を比べる最小再現。デモ本体は demo.ts 側。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "格子の計算を位相で進める。freq 3・cycles 1・amp 0.18 がデモとそろう。",
+      notes: "板のuvだけを使う最小再現で、主役を三分割の交点に置き地平線を下1/3に合わせる構図。on=1が「灯台が左1/3の交点に立ち空と海が広がる」、on=0が「主役も地平線も中央で窮屈になる」。デモの実景そのものではなく、技法の芯の計算だけを取り出した版。近似の明記: 構図を示す模式図。交点と地平線の位置関係が芯。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算(主役を三分割の交点に置き地平線を下1/3に合わせる構図)を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。板のuvの最小再現。近似の明記: 構図を示す模式図。交点と地平線の位置関係が芯。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd がそのまま絵になる。レンダーでは発光(エミッション)に回すと板の絵として光る",
       ],
-      notes: "グリッドの各点に格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点を板のuvとみなす最小再現で、主役を三分割の交点に置き地平線を下1/3に合わせる構図。Cdに絵の色、value/effectにon/offの色の差の大きさを書く。on=0では「主役も地平線も中央で窮屈になる」になる。近似の明記: 構図を示す模式図。交点と地平線の位置関係が芯。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

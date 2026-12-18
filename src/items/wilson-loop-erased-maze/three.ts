@@ -1,56 +1,101 @@
-/* ウィルソン法の迷路生成(ループ消去)(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 迷路生成(ウィルソン法, Three.js)
+   ランダムウォークのループを消しながら木へつなぐと、偏りのない迷路ができる。
+   完成した迷路には閉路がなく、どの2マスの間にも道がちょうど1本だけある。 */
+import { rng } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 6;
-export const COUNT = 33;
-export const FREQ = 14;
-export const CYCLES = 4;
-export const AMP = 0.16;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const MAZE_LOOP = 6;
+export const COLS = 22;
+export const ROWS = 15;
 
-export type WilsonLoopErasedMaze = { group: THREE.Group; update(t: number, on: boolean): void };
+export type Maze = {
+  /** 右の壁があるか(行優先) */
+  wallRight: boolean[];
+  /** 下の壁があるか */
+  wallDown: boolean[];
+  /** 壁が取り除かれた順序(生成アニメーション用) */
+  carveOrder: { index: number; side: "right" | "down" }[];
+  /** 入口から出口への解の経路(マス番号) */
+  solution: number[];
+};
 
-export function createWilsonLoopErasedMaze(): WilsonLoopErasedMaze {
-  const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#9d4edd", "#4cc9f0", "#f8f9fa"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.5, size * 0.5, size * 1.4, 24), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
+export function generateMaze(): Maze {
+  const rand = rng(31415);
+  const n = COLS * ROWS;
+  const wallRight = new Array<boolean>(n).fill(true);
+  const wallDown = new Array<boolean>(n).fill(true);
+  const inTree = new Array<boolean>(n).fill(false);
+  const carveOrder: Maze["carveOrder"] = [];
+  const idx = (x: number, y: number) => y * COLS + x;
+  const neighbors = (x: number, y: number): [number, number][] => {
+    const list: [number, number][] = [];
+    if (x > 0) list.push([x - 1, y]);
+    if (x < COLS - 1) list.push([x + 1, y]);
+    if (y > 0) list.push([x, y - 1]);
+    if (y < ROWS - 1) list.push([x, y + 1]);
+    return list;
+  };
+  const carve = (x: number, y: number, nx: number, ny: number) => {
+    if (nx === x + 1) { wallRight[idx(x, y)] = false; carveOrder.push({ index: idx(x, y), side: "right" }); }
+    if (nx === x - 1) { wallRight[idx(nx, ny)] = false; carveOrder.push({ index: idx(nx, ny), side: "right" }); }
+    if (ny === y + 1) { wallDown[idx(x, y)] = false; carveOrder.push({ index: idx(x, y), side: "down" }); }
+    if (ny === y - 1) { wallDown[idx(nx, ny)] = false; carveOrder.push({ index: idx(nx, ny), side: "down" }); }
+  };
+  // 最初の1マスを木に入れる
+  inTree[idx(COLS - 1, ROWS - 1)] = true;
+  let remaining = n - 1;
+  while (remaining > 0) {
+    // 木の外のマスからランダムウォークし、ループを消す
+    let start: number;
+    do { start = Math.floor(rand() * n); } while (inTree[start]);
+    const path: [number, number][] = [[start % COLS, Math.floor(start / COLS)]];
+    const inPath = new Map<number, number>([[start, 0]]);
+    let [x, y] = path[0]!;
+    while (!inTree[idx(x, y)]) {
+      const ns = neighbors(x, y);
+      const [nx, ny] = ns[Math.floor(rand() * ns.length)]!;
+      const ni = idx(nx, ny);
+      if (inPath.has(ni)) {
+        // ループを消す
+        const cut = inPath.get(ni)!;
+        for (let i = path.length - 1; i > cut; i--) inPath.delete(idx(path[i]![0], path[i]![1]));
+        path.length = cut + 1;
+      } else {
+        inPath.set(ni, path.length);
+        path.push([nx, ny]);
+      }
+      x = nx; y = ny;
+    }
+    // 経路を木へつなぐ
+    for (let i = 0; i < path.length - 1; i++) {
+      const [cx, cy] = path[i]!;
+      const [nx, ny] = path[i + 1]!;
+      carve(cx, cy, nx, ny);
+      if (!inTree[idx(cx, cy)]) { inTree[idx(cx, cy)] = true; remaining--; }
+    }
   }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
+  // 解: 左上から右下へ BFS
+  const prev = new Array<number>(n).fill(-1);
+  const queue = [0];
+  prev[0] = 0;
+  while (queue.length) {
+    const cur = queue.shift()!;
+    if (cur === n - 1) break;
+    const cx = cur % COLS;
+    const cy = Math.floor(cur / COLS);
+    const moves: [number, boolean][] = [
+      [idx(cx + 1, cy), cx < COLS - 1 && !wallRight[cur]],
+      [idx(cx - 1, cy), cx > 0 && !wallRight[idx(cx - 1, cy)]],
+      [idx(cx, cy + 1), cy < ROWS - 1 && !wallDown[cur]],
+      [idx(cx, cy - 1), cy > 0 && !wallDown[idx(cx, cy - 1)]],
+    ];
+    for (const [ni, open] of moves) {
+      if (open && prev[ni] === -1) { prev[ni] = cur; queue.push(ni); }
+    }
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  const solution: number[] = [];
+  let cur = n - 1;
+  while (cur !== 0) { solution.push(cur); cur = prev[cur]!; }
+  solution.push(0);
+  solution.reverse();
+  return { wallRight, wallDown, carveOrder, solution };
 }

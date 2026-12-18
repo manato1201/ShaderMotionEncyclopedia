@@ -1,6 +1,6 @@
 // ローリングシャッターの傾き(HLSL / Shader Model 6.0)
-// GLSL 版と同じ縞の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// 読み出し 33ms の間にパンで動く分だけ、行ごとに横へずらして柱を傾ける最小形。ずれは見やすさのため誇張している。
+// GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,17 +11,30 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
     float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
 };
 static const float TAU = 6.28318530718;
+
+float hash21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float vnoise(float2 p)
+{
+    float2 i = floor(p); float2 f = frac(p); float2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + float2(1.0, 0.0)), u.x),
+                lerp(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), u.x), u.y);
+}
+float segd(float2 p, float2 a, float2 b)
+{
+    float2 pa = p - a; float2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(float2 p, float2 c, float r) { return smoothstep(r, r * 0.85, length(p - c)); }
+float rbox(float2 p, float2 c, float2 s)
+{
+    float2 d = abs(p - c) - s;
+    return smoothstep(0.01, -0.01, max(d.x, d.y));
+}
+
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 VSOut VSMain(VSIn In)
@@ -33,13 +46,24 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
-    float ph = frac(Time / Loop);
-    float v = 0.5 + 0.5 * sin((In.uv.x * Freq + ph * Cycles) * TAU);
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+    float2 uv = In.uv;
+    float t01 = frac(Time / Loop);
+    float phase = t01 * TAU;
+    float on = On;
+    float fx = 0.0;
+
+  float vel=cos(phase*2.0);
+  float skew=on*vel*0.16;
+  float2 p=float2(uv.x+skew*(uv.y-0.5),uv.y);
+  float3 col=lerp(float3(0.62,0.74,0.88),float3(0.90,0.92,0.94),p.y);
+  for (int i=0;i<6;i++) {
+    float x=0.10+float(i)*0.16;
+    col=lerp(col,float3(0.72,0.62,0.55),rbox(p,float2(x,0.58),float2(0.045,0.34)));
+    col=lerp(col,float3(0.25,0.32,0.42),rbox(p,float2(x,0.70),float2(0.028,0.16)));
+  }
+  col=lerp(col,float3(0.78,0.80,0.84),rbox(p,float2(0.5,0.28),float2(0.42,0.10)));
+  col=lerp(col,float3(0.20,0.42,0.68),rbox(p,float2(0.5,0.30),float2(0.42,0.035)));
+  col=lerp(col,float3(0.40,0.41,0.43),rbox(uv,float2(0.5,0.10),float2(0.5,0.10)));
+  fx=on*abs(vel);
+    return float4(col, 1.0);
 }

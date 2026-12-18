@@ -1,56 +1,63 @@
-// アルファ切り抜きの影深度(GLSL)
-// 干渉模様の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 葉影の切り抜き(アルファテスト影)(GLSL)
+// 葉カードの影を、on ではアルファで切り抜いた葉形、off では四角い板の影として地面に落とす最小形。
+// 時間は位相 phase = uTime / uLoop * 2π で使い、係数は整数周期なのでループの頭と尻が一致する。
+// uOn = 0 が比較の off。Three.js の ShaderMaterial 用(position・uv と行列は Three.js が渡す)。
+// @harness geometry=boxes
+
 //== vertex ==
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
-  vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 8
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 9
-uniform float uCycles; // @default 3
-uniform float uAmp; // @default 0.24
-uniform vec3 uColorA; // @default 0.9373, 0.2784, 0.4353
-uniform vec3 uColorB; // @default 0.0667, 0.5412, 0.6980
-uniform vec3 uColorC; // @default 1.0000, 0.8196, 0.4000
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
 varying vec2 vUv;
-varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
+
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+             mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float segd(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a; vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+float disc(vec2 p, vec2 c, float r) { return smoothstep(r, r * 0.85, length(p - c)); }
+float rbox(vec2 p, vec2 c, vec2 s) {
+  vec2 d = abs(p - c) - s;
+  return smoothstep(0.01, -0.01, max(d.x, d.y));
+}
+
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
-  float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin((uv.x * uFreq + sin(uv.y * uFreq * 1.7 + ph * uCycles * TAU) * 1.6) * TAU) * sin((uv.y * uFreq * 0.8 - ph * uCycles) * TAU); v = clamp(v, 0.0, 1.0);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  vec3 col = mix(base, pat3, uOn);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float t01 = fract(uTime / uLoop);
+  float phase = t01 * TAU;
+  float on = uOn;
+  float fx = 0.0;
+
+  vec3 col = mix(vec3(0.55,0.62,0.45), vec3(0.75,0.80,0.62), uv.y);
+  float sway = sin(phase*2.0)*0.02;
+  float shadow = 0.0; float leaf = 0.0;
+  for (int i=0;i<12;i++) {
+    float fi = float(i);
+    vec2 c = vec2(0.12+0.76*hash21(vec2(fi,3.0)), 0.62+0.30*hash21(vec2(fi,7.0)));
+    vec2 d = (uv-c-vec2(sway,0.0))*vec2(1.4,1.0);
+    leaf = max(leaf, smoothstep(0.075,0.06,length(d)));
+    vec2 sc = c+vec2(0.10,-0.42);
+    vec2 sd = (uv-sc-vec2(sway,0.0))*vec2(1.4,1.0);
+    float cut = smoothstep(0.075,0.06,length(sd));
+    float solid = rbox(uv, sc+vec2(sway,0.0), vec2(0.055,0.075));
+    shadow = max(shadow, mix(solid, cut, on));
+  }
+  col = mix(col, vec3(0.16,0.20,0.14), shadow*0.75);
+  col = mix(col, vec3(0.16,0.42,0.20), leaf);
+  fx = on*shadow;
   gl_FragColor = vec4(col, 1.0);
 }

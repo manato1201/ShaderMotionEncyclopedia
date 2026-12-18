@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "cross-dissolve-scenes",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1010,
+  order: 90,
   title: "クロスディゾルブ(重ねて溶かす)",
   aka: ["Cross Dissolve", "ディゾルブ", "オーバーラップ"],
   summary: "前の場面を薄くしながら次の場面を重ねて濃くし、2つの絵が一瞬だけ同居するつなぎ方。場所や時間の近さを感じさせるので、回想や並行する出来事の往復に向く。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "入れ替えの中心 3.0s / 8.0s",
     "不透明度 A = 1-mix、B = mix",
   ],
-  related: ["fade-to-black", "morph-transition", "blur-transition"],
+  related: ["fade-to-black", "morph-transition", "blur-transition"]
 };
 export default meta;

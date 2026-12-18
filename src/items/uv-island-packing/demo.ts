@@ -1,51 +1,36 @@
-/* UV島のパッキング。比較の off は「空きの多い配置」。 */
+/* UV島の詰め込み配置(パッキング)。木箱と樽のテクスチャで、on は島を
+   隙間なく詰めてどの面も鮮明で密度がそろう。off は空きの多い配置で
+   正面がぼやけ側面が引き伸ばされる。後ろはアトラスそのもの。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { createUvIslandPackingMaterial } from "./three";
+import { createPackedCrate, COVERAGE_ON, COVERAGE_OFF } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "uv-island-packing",
-  still: 1.40,
+  still: 1.2,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createUvIslandPackingMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ focus: new THREE.Vector3(0, 1.2, 0), floor: "plain" });
+    const scene = createPackedCrate();
+    S.scene.add(scene.group);
+    S.camera.fov = 38;
+    S.camera.position.set(2.6, 2.3, 5.2);
+    S.target.set(0, 1.2, 0);
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        scene.update(t, on);
       },
-      hud(t, on) {
+      hud(_t, on) {
+        const cov = on ? COVERAGE_ON : COVERAGE_OFF;
         return {
-          tag: on ? "隙間を詰めた配置" : "空きの多い配置",
+          tag: on ? "隙間を詰めた配置・全ての面が鮮明" : "空きの多い配置・ぼやけと伸び",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `アトラスの使用率 ${fmt.pct(cov)} · 空き ${fmt.pct(1 - cov)}`,
+            on ? "テクセル密度 全面そろう(1024px)" : "正面 64px 相当・側面は縦に 2.2 倍",
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 4, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.53, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: [scene.group],
     };
   },
 };

@@ -1,0 +1,41 @@
+// クロスハッチング(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(4 × 3)の各点に、紙とインクの色を Cd、インクの濃さを amount に書く。
+// 明るさは斜めのグラデーションで代用し、段階に応じて斜線を 3 方向まで重ねる。
+// effect_on = 0 では滑らかな明暗。光の位置は loop で 1 往復する。
+// パラメータ time・loop・effect_on・line_freq は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float stripe(float s; float w)
+{
+    float f = abs(frac(s) - 0.5) * 2.0;
+    return 1.0 - smooth(w * 0.7, w, f);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float line_freq = chf("line_freq");
+
+float ux = @P.x / 4.0 + 0.5;
+float uy = @P.y / 3.0 + 0.5;
+float phase = time / loop * TAU;
+
+// 明るさ: 光の中心が左右に往復する丸いグラデーション
+float cx = 0.5 + sin(phase) * 0.3;
+float dx = (ux - cx) * 1.33;
+float dy = uy - 0.55;
+float lum = clamp(1.0 - sqrt(dx * dx + dy * dy) * 1.15, 0.0, 1.0);
+
+float sx = ux * line_freq * 0.5;
+float sy = uy * line_freq * 0.375;
+float ink = 0.0;
+ink = max(ink, stripe((sx + sy) * 0.7071, clamp((0.75 - lum) * 2.2, 0.0, 0.55)));
+ink = max(ink, stripe((sx - sy) * 0.7071, clamp((0.50 - lum) * 2.2, 0.0, 0.55)));
+ink = max(ink, stripe(sy, clamp((0.30 - lum) * 2.4, 0.0, 0.6)));
+
+vector paper = {0.90, 0.83, 0.68};
+vector ink_col = {0.016, 0.014, 0.026};
+vector smooth_col = paper * (0.25 + 0.95 * lum);
+vector hatch_col = lerp(paper, ink_col, clamp(ink, 0.0, 1.0));
+v@Cd = lerp(smooth_col, hatch_col, effect_on);
+f@amount = ink * effect_on;

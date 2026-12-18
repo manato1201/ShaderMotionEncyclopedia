@@ -1,0 +1,35 @@
+// ダッシュ(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(40 点)を速度線として流す。速度カーブ(構え→加速→疾走→減速)は
+// Three.js 版と同じ区分関数。P に線の中心、Cd に線の色、
+// amount にジョグ(3.0 m/s)からの速度の上乗せを書く。effect_on = 0 ではジョグの速さ。
+// パラメータ time・loop・effect_on・top_speed は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+float hash1(float i; float seed)
+{
+    return frac(sin(i * 127.1 + seed * 311.7) * 43758.5453);
+}
+
+float dash_speed(float lt; float on; float top_speed)
+{
+    if (on < 0.5) return 3.0;
+    if (lt < 0.6) return 0.4 * (1.0 - lt / 0.6);
+    if (lt < 1.2) return top_speed * smooth(0.6, 1.2, lt);
+    if (lt < 3.0) return top_speed - (lt - 1.2) * 0.55;
+    float u = lt - 3.0;
+    return (top_speed - 0.99) * (1.0 - smooth(0.0, 1.0, u)) + 0.4 * smooth(0.0, 1.0, u);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float top_speed = chf("top_speed");
+
+float i = float(@ptnum);
+float lt = frac(time / loop) * loop;
+float speed = dash_speed(lt, effect_on, top_speed);
+float flow = frac(hash1(i, 3.0) + lt * speed * 0.14);
+@P = set(2.6 - flow * 5.6,
+         0.25 + hash1(i, 5.0) * 1.7,
+         -0.9 + hash1(i, 7.0) * 1.8);
+v@Cd = lerp({0.6, 0.65, 0.7}, {1.0, 0.85, 0.6}, clamp((speed - 3.0) / 6.0, 0.0, 1.0));
+f@amount = effect_on * max(speed - 3.0, 0.0) / 6.0;

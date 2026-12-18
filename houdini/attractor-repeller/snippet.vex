@@ -1,0 +1,38 @@
+// アトラクターとリペラー(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は点列(Line など、300 点)。@ptnum のハッシュで粒子の軌道を決め、
+// 半径の倍率で中心へ吸い寄せ・外へ弾き飛ばす。Copy to Points で球を置くと粒子が見える。
+// effect_on = 0 では粒子が格子に並んで止まる。半径の倍率は value に書く。
+// パラメータ time・loop・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float seg(float t; float a; float b)
+{
+    float u = clamp((t - a) / (b - a), 0.0, 1.0);
+    return u * u * (3.0 - 2.0 * u);
+}
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float x = time % loop;
+float phase = x / loop;
+float radius_scale = 1.0;
+if (x < 2.0) radius_scale = lerp(1.0, 0.32, seg(x, 0.0, 2.0));
+else if (x < 3.0) radius_scale = 0.32;
+else if (x < 4.5) radius_scale = lerp(0.32, 1.65, seg(x, 3.0, 4.5));
+else radius_scale = lerp(1.65, 1.0, seg(x, 4.5, 6.0));
+float i = float(@ptnum);
+if (effect_on < 0.5) {
+    float gx = i % 10.0;
+    float gy = floor(i / 10.0) % 6.0;
+    float gz = floor(i / 60.0);
+    v@P = set(-2.25 + gx * 0.5, 0.35 + gy * 0.42, -1.0 + gz * 0.5);
+    f@value = 1.0;
+} else {
+    float seed = rand(i * 1.37 + 3.0);
+    float seed2 = rand(i * 2.91 + 11.0);
+    float r = (0.55 + seed * 1.85) * radius_scale;
+    float angle = seed2 * TAU + phase * TAU * 2.0 + (1.0 - radius_scale) * 1.6;
+    float y = 1.45 + sin(phase * TAU * 3.0 + seed * TAU) * 0.28 * radius_scale + (seed2 - 0.5) * 0.5;
+    v@P = set(cos(angle) * r, y, sin(angle) * r * 0.82);
+    f@value = radius_scale;
+    v@Cd = lerp(set(0.25, 0.85, 0.95), set(1.0, 0.60, 0.25), seed);
+}

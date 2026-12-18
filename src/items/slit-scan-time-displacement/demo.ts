@@ -1,34 +1,31 @@
-/* スリットスキャン(行ごとに過去を表示)。比較の off は「全行が同じ時刻の絵」。 */
+/* スリットスキャン。走る車が引き伸ばされて写るかどうかを見る。
+   比較の off は「全行が同じ時刻の映像」、on は「行ごとに過去がずれる映像」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSlitScanTimeDisplacementMaterial } from "./three";
+import { LOOP, createSlitScanMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "slit-scan-time-displacement",
-  still: 3.50,
+  still: 2.5,   // 車が中央を最速で横切り、帯ごとの段差が最大になる瞬間
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    addDiagram(S.scene, { title: "スリットスキャン", kind: "layers", off: "全行同じ時刻", on: "行ごとに時刻ずれ", note: "行yの時刻 t-k·y", seed: 445 }, [-1.55, 2.52, 0.3], 0.3).scale.setScalar(0.58);
-    const mat = studio.bind(createSlitScanTimeDisplacementMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
+    S.studio({ floor: "plain", keyIntensity: 1.2, focus: new THREE.Vector3(0, 1.1, 0) });
+    const mat = S.track(createSlitScanMaterial());
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.69), mat);
+    plate.position.y = 1.38;
+    S.scene.add(plate);
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(4.46, 2.85, 0.06),
+      S.mat.matte("graphite"),
+    );
+    frame.position.set(0, 1.38, -0.05);
+    S.scene.add(frame);
+
+    S.camera.fov = 34;
+    S.camera.position.set(0, 1.45, 4.55);
+    S.target.set(0, 1.35, 0);
+
     return {
       update(t, on) {
         u.uTime!.value = t;
@@ -36,17 +33,16 @@ const demo: Demo = {
       },
       hud(t, on) {
         return {
-          tag: on ? "行ごとに時刻がずれる絵" : "全行が同じ時刻の絵",
+          tag: on ? "水平8帯ごとに過去がずれて段差になる" : "全行が同じ時刻の映像",
           lines: [
             `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            on ? `上から下までのずれ ${fmt.num(u.uDelay!.value)}s` : "ずれ 0s",
           ],
         };
       },
       select: [plate],
       uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 8, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.37, digits: 2, apply: (v) => (u.uAmp!.value = v) },
+        { key: "uDelay", label: "行ごとの時間のずれ", min: 0, max: 3, step: 0.05, value: 2.2, digits: 2, apply: (v) => (u.uDelay!.value = v) },
       ],
     };
   },

@@ -1,42 +1,41 @@
-/* 二次元モチーフの繰り返し(剰余による複製)。比較の off は「単独のモチーフ」。 */
+/* モチーフの繰り返し模様（壁紙・タイル）。比較の off は「図柄が一つだけ」、on は「壁一面に繰り返す模様」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createDomainRepetitionModulo } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "domain-repetition-modulo",
-  still: 1.40,
+  still: 1.0,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createDomainRepetitionModulo();
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.55, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "剰余による複製", kind: "grid", off: "単独モチーフ", on: "平面に繰り返す", note: "p=mod(p,c)-c/2", seed: 79 }, [-2.6, 2.0, -1.2], 0.38).scale.setScalar(0.9);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 0.9;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.18));
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 1.7, 5.8);
+    S.target.set(0, 1.55, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "平面に繰り返すモチーフ" : "単独のモチーフ",
+          tag: on ? "壁一面に繰り返す模様" : "図柄が一つだけ",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 64 · freq 7 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

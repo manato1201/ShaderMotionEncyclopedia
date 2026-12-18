@@ -1,44 +1,21 @@
-/* シュリンクラップ投影(Three.js)
-   波打つ面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 凹凸に吸着するシート(シュリンクラップ投影)(Three.js)
+   地形の高さ関数と、シートの各点を地形+隙間0.045へ投影する芯。
+   デモのシートは72x48分割で demo.ts が組む。 */
 
-export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 65;
-export const FREQ = 10;
-export const CYCLES = 4;
-export const AMP = 0.53;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const SHEET_SEGMENTS_X = 72;
+export const SHEET_SEGMENTS_Z = 48;
+export const GAP = 0.045;
 
-export type ShrinkwrapProjectionDeform = { group: THREE.Group; update(t: number, on: boolean): void };
+/** 丘の地形の高さ(デモと同じ式) */
+export function terrainHeight(x: number, z: number): number {
+  return 0.72 * Math.exp(-((x + 1.55) ** 2 + (z + 0.5) ** 2) / 1.7)
+    + 0.95 * Math.exp(-((x - 1.35) ** 2 + (z - 0.35) ** 2) / 1.25)
+    + 0.42 * Math.exp(-((x - 0.1) ** 2 + (z + 1.45) ** 2) / 0.9)
+    + 0.1 * Math.sin(x * 1.7) * Math.cos(z * 1.9);
+}
 
-export function createShrinkwrapProjectionDeform(): ShrinkwrapProjectionDeform {
-  const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#606c38", "#dda15e", "#fefae0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const side = Math.ceil(Math.sqrt(COUNT));
-  const cells: THREE.Mesh[] = [];
-  const geo = new THREE.CylinderGeometry(size * 0.5, size * 0.5, size * 1.4, 24);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); cells.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % side, cz = Math.floor(i / side);
-      const u = cx / Math.max(side - 1, 1), v = cz / Math.max(side - 1, 1);
-      const y = on ? 0.75 + Math.sin((u * FREQ * 0.5 + v * FREQ * 0.35 + ph * CYCLES) * TAU) * AMP * 1.3 : 0.75;
-      cells[i]!.position.set((u - 0.5) * 4.2, y, (v - 0.5) * 2.6);
-      cells[i]!.rotation.set(on ? Math.cos((u * FREQ + ph * CYCLES) * TAU) * 0.35 : 0, 0, 0);
-    }
-  } };
-
+/** シートの点の高さ。on は地形へ吸着し、off は平らなまま丘に食い込む */
+export function sheetHeight(x: number, z: number, lift: number, on: boolean): number {
+  return on ? terrainHeight(x, z) + GAP + lift : 0.78 + lift * 0.55;
 }

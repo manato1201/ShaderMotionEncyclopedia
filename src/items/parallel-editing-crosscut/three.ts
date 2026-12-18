@@ -1,47 +1,30 @@
-/* 並行編集で同時進行を示す(Three.js)
-   棒の列を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 並行編集(クロスカッティング, Three.js)
+   離れた場所の出来事を交互に見せると、観客はそれらが同時進行だと理解する。
+   列車の到着と、駅へ走る人物が合流点へ向けて近づく。 */
 
-export const TAU = Math.PI * 2;
-export const LOOP = 10;
-export const COUNT = 40;
-export const FREQ = 5;
-export const CYCLES = 3;
-export const AMP = 0.18;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const CROSSCUT_LOOP = 10;
+/** 2 つの出来事が合流する時刻 [s] */
+export const CONVERGE_AT = 8.6;
 
-export type ParallelEditingCrosscut = { group: THREE.Group; update(t: number, on: boolean): void };
+/** 物語の進み具合 0..1(合流で 1) */
+export function storyProgress(t: number): number {
+  return Math.min(1, Math.max(0, t / CONVERGE_AT));
+}
 
-export function createParallelEditingCrosscut(): ParallelEditingCrosscut {
-  const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#90caf9", "#1565c0", "#ffcc80"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const geo = new THREE.BoxGeometry(0.16, 1, 0.34);
-  geo.translate(0, 0.5, 0);
-  const bars: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.position.set((i / (COUNT - 1) - 0.5) * 4.4, 0, 0);
-    m.castShadow = true; m.receiveShadow = true;
-    group.add(m); bars.push(m);
+/**
+ * 今どちらの場面を見せるか。on は交互カット(進むほど間隔が短くなる)、
+ * off は A を最後まで見せてから B を見せる。
+ */
+export function shotAt(t: number, on: boolean): "A" | "B" {
+  if (!on) return t < CROSSCUT_LOOP / 2 ? "A" : "B";
+  // カット間隔は 1.5s から 0.55s へ短くなる
+  let cursor = 0;
+  let shot: "A" | "B" = "A";
+  while (cursor < CROSSCUT_LOOP) {
+    const interval = 1.5 - (cursor / CROSSCUT_LOOP) * 0.95;
+    if (t < cursor + interval) return shot;
+    cursor += interval;
+    shot = shot === "A" ? "B" : "A";
   }
-  const base = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.1, 0.8), mats[0]);
-  base.position.y = -0.05; base.receiveShadow = true; group.add(base);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const h = on ? 0.35 + AMP * 3.2 * (0.5 + 0.5 * Math.sin((u * FREQ + ph * CYCLES) * TAU)) * (0.45 + 0.55 * Math.sin(u * Math.PI)) : 0.8;
-      bars[i]!.scale.y = h;
-      bars[i]!.rotation.y = on ? Math.sin((u * 2 + ph * CYCLES) * TAU) * 0.25 : 0;
-    }
-  } };
-
+  return shot;
 }

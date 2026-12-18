@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "dip-to-white",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1020,
+  order: 120,
   title: "白へのディップ(白転)",
   aka: ["Dip to White", "白転", "ホワイトアウト"],
   summary: "画面全体を白へ飛ばし、まぶしさの頂点で場面を入れ替えて戻すつなぎ方。黒への暗転が区切りなら、白転は閃光や記憶の跳躍のように、明るい側へ抜ける印象を作る。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "白さ = 0.92 × sin(πp)",
     "保持なし(山の一点で入れ替え)",
   ],
-  related: ["fade-to-black", "cross-dissolve-scenes", "iris-wipe"],
+  related: ["fade-to-black", "cross-dissolve-scenes", "iris-wipe"]
 };
 export default meta;

@@ -1,25 +1,58 @@
-// カスケードシャドウマップ(距離で分割)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// カスケードシャドウ(近い影は細かく、遠い影は粗く)(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、並木道の影の座標を距離帯(カスケード)ごとの解像度へ量子化し、手前だけ細かい影になる様子を比べる。デモ本体は512²描画と手前の描き直しによる近似。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+float treeShadow(vector2 q) {
+  float s = 0.0;
+  for (int i = 0; i < 7; i++) {
+    float z = 0.12 + float(i) * 0.13;
+    float sc = 1.0 - float(i) * 0.07;
+    vector2 c1 = set(0.30 - 0.16 * z + 0.05, z);
+    vector2 c2 = set(0.70 + 0.16 * z + 0.05, z + 0.04);
+    float r = 0.055 * sc;
+    s = max(s, (1.0 - smooth(r * 0.55, r, length((q - c1) * set(1.0, 1.9)))));
+    s = max(s, (1.0 - smooth(r * 0.55, r, length((q - c2) * set(1.0, 1.9)))));
+  }
+  return s;
+}
+vector shade(vector2 uv; float ph; float on) {
+  float sway = sin(ph * TAU) * 0.004;
+  vector2 q = uv + set(sway, 0.0);
+  float depth = 1.0 - uv.y;
+  float band = floor(clamp(depth * 4.0, 0.0, 3.99));
+  float resOn = 220.0 / (1.0 + band * 1.6);
+  float res = lerp(36.0, resOn, on);
+  vector2 qq = (floor(q * res) + 0.5) / res;
+  float sh = treeShadow(qq);
+  vector ground = lerp(set(0.45, 0.58, 0.36), set(0.55, 0.66, 0.42), uv.y);
+  float road = (1.0 - smooth(0.085, 0.10, abs(uv.x - 0.5) * (0.35 + uv.y)));
+  ground = lerp(ground, set(0.78, 0.70, 0.53), road);
+  return ground * (1.0 - sh * 0.55);
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.957, 0.635, 0.380);
-vector colorB = set(0.149, 0.275, 0.325);
-vector colorC = set(0.914, 0.769, 0.416);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

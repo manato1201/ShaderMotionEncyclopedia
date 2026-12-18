@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "radial-ripple",
-  cat: "array",
+  cat: "motion-basic",
   kind: "motion",
-  order: 10,
+  order: 200,
   title: "中心から広がる波紋",
   aka: ["Radial Ripple", "波紋", "距離で遅らせる", "Stagger by Distance"],
   summary: "並べた物の動きを、中心からの距離に比例して遅らせ、離れるほど小さくする。同じ上下動でも、遅れと減衰を足すだけで中心から外へ広がる波に見え、どこが起点かが一目で分かる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "17 × 17 本 · 間隔 0.36",
     "InstancedMesh 1 回の描画",
   ],
-  related: ["pendulum-wave", "domino-chain", "spring-settle", "vertex-wave-flag"],
+  related: ["pendulum-wave", "domino-chain", "spring-settle", "vertex-wave-flag"]
 };
 export default meta;

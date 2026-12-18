@@ -1,50 +1,114 @@
-/* 円充填(接する円の緩和)(Three.js)
-   点群を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
+/* 円充填の石畳（接する円で隙間を埋める）（Three.js）
+   実物の表現として組む。絵は時間 t と比較の on だけで決まり、
+   位相は t / 5 の小数部なのでループの頭と尻が一致する。 */
 import * as THREE from "three";
 
-export const TAU = Math.PI * 2;
 export const LOOP = 5;
-export const COUNT = 36;
-export const FREQ = 15;
-export const CYCLES = 1;
-export const AMP = 0.23;
+export const TAU = Math.PI * 2;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
+export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+/** 0→1→0 の往復 */
+export const pp = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const sstep = (a: number, b: number, x: number): number => {
+  const k = clamp((x - a) / (b - a));
+  return k * k * (3 - 2 * k);
+};
+/** 固定シードの乱数（絵は時間 t と on だけで決まる） */
+export const rng = (seed: number) => {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+};
+export const std = (color: string, roughness = 0.8, metalness = 0): THREE.MeshStandardMaterial =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const shadowed = <T extends THREE.Mesh>(m: T): T => {
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+};
+export const box = (w: number, h: number, d: number, color: string, x: number, y: number, z: number): THREE.Mesh => {
+  const m = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), std(color, 0.85)));
+  m.position.set(x, y, z);
+  return m;
+};
+export const sph = (r: number, color: string, x: number, y: number, z: number): THREE.Mesh => {
+  const m = shadowed(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), std(color, 0.7)));
+  m.position.set(x, y, z);
+  return m;
+};
+export const cyl = (rt: number, rb: number, h: number, color: string, x: number, y: number, z: number, seg = 24): THREE.Mesh => {
+  const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), std(color, 0.85)));
+  m.position.set(x, y, z);
+  return m;
+};
+/** canvas テクスチャを作る */
+export const cnv = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D, THREE.CanvasTexture] => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  if (!g) throw new Error("2D canvas が使えない");
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return [c, g, tex];
+};
 
-export type CirclePackingTangencyRelaxation = { group: THREE.Group; update(t: number, on: boolean): void };
+export type Subject = {
+  group: THREE.Group;
+  update(t: number, on: boolean): void;
+  readout(t: number, on: boolean): string[];
+};
 
-export function createCirclePackingTangencyRelaxation(): CirclePackingTangencyRelaxation {
+export function createSubject(): Subject {
   const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#2a9d8f", "#e9c46a", "#264653"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const pos = new Float32Array(COUNT * 3);
-  const col = new Float32Array(COUNT * 3);
-  const cols = ["#2a9d8f", "#e9c46a", "#264653"].map((h) => { const cc = new THREE.Color(h); const l = 0.2126 * cc.r + 0.7152 * cc.g + 0.0722 * cc.b; return l < 0.25 ? cc.lerp(new THREE.Color(0xffffff), 0.55) : cc; });
-  for (let i = 0; i < COUNT; i++) { const cc = cols[i % 3]!; col.set([cc.r, cc.g, cc.b], i * 3); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, sizeAttenuation: true }));
-  group.add(pts);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 24), mats[1]);
-  core.position.y = 1.15; core.castShadow = true; group.add(core);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / COUNT;
-      const a = u * TAU * 3 + (on ? ph * CYCLES * TAU : 0);
-      const rad = on ? 0.5 + 1.6 * u : 1.55;
-      const y = on ? 0.25 + u * 2.1 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 0.5 : 0.3 + (i % 8) * 0.26;
-      pos.set([Math.cos(a) * rad, y, Math.sin(a) * rad * 0.72], i * 3);
+  const BW = 4.4, BD = 3.2;
+  group.add(box(BW + 0.24, 0.12, BD + 0.24, "#5a5348", 0, 0.06, 0));
+  const r = rng(42);
+  type Stone = { x: number; z: number; rad: number; hx: number; hz: number; col: string };
+  const palette = ["#b8a88e", "#9c8f7a", "#c4b49a", "#8d8272", "#a89a84", "#7e7466"];
+  const stones: Stone[] = [];
+  for (let i = 0; i < 90; i++) {
+    const rad = 0.09 + Math.pow(r(), 1.6) * 0.25;
+    stones.push({ x: (r() - 0.5) * (BW - 0.4), z: (r() - 0.5) * (BD - 0.4), rad,
+      hx: 0, hz: 0, col: palette[i % palette.length]! });
+  }
+  for (const s of stones) { s.hx = s.x; s.hz = s.z; }
+  // 緩和: 重なったら押し合う（接する配置を求める）
+  for (let it = 0; it < 240; it++) {
+    for (let i = 0; i < stones.length; i++) for (let j = i + 1; j < stones.length; j++) {
+      const a = stones[i]!, b = stones[j]!;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.001;
+      const min = a.rad + b.rad + 0.012;
+      if (d < min) {
+        const push = (min - d) / 2, ux = dx / d, uz = dz / d;
+        a.x -= ux * push; a.z -= uz * push; b.x += ux * push; b.z += uz * push;
+      }
     }
-    geo.attributes.position!.needsUpdate = true;
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.35 : 1);
-  } };
-
+    for (const s of stones) {
+      s.x = clamp(s.x, -BW / 2 + s.rad, BW / 2 - s.rad);
+      s.z = clamp(s.z, -BD / 2 + s.rad, BD / 2 - s.rad);
+    }
+  }
+  const meshes = stones.map((s) => {
+    const m = cyl(s.rad, s.rad * 1.04, 0.14, s.col, s.x, 0.19, s.z, 26);
+    group.add(m); return m;
+  });
+  const cover = stones.reduce((a, s) => a + Math.PI * s.rad * s.rad, 0) / (BW * BD);
+  return { group,
+    update(t, on) {
+      const k = on ? 1 : 0;
+      stones.forEach((s, i) => {
+        meshes[i]!.position.x = lerp(s.hx, s.x, k);
+        meshes[i]!.position.z = lerp(s.hz, s.z, k);
+      });
+      group.rotation.y = Math.sin(phase(t) * TAU) * 0.14;
+    },
+    readout(_t, on) {
+      return [`丸石 ${stones.length} 個 · 面積の被覆率 ${(cover * 100).toFixed(0)}%`,
+              on ? "接点で押し合って隙間が最小" : "重なりと空きが目立つ"];
+    } };
 }

@@ -1,25 +1,51 @@
-// 反応拡散(グレイ・スコット系)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// 反応拡散の斑点模様(グレイ・スコット)(Houdini / Attribute Wrangle・Run Over: Points)
+// Gray-Scottの更新式(拡散ラプラシアン+U V^2反応+供給F・除去k)の芯。実運用ではピンポンテクスチャでこの1ステップを繰り返し積分する。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.616, 0.306, 0.867);
-vector colorB = set(0.298, 0.788, 0.941);
-vector colorC = set(0.973, 0.976, 0.980);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.6157, 0.3059, 0.8667); vector colB = set(0.2980, 0.7882, 0.9412); vector colC = set(0.9725, 0.9765, 0.9804);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float e = 0.012;
+float seedC = smooth(0.62, 0.78, noise2(uv * 7.0));
+float seedX = smooth(0.62, 0.78, noise2((uv + set(e, 0.0)) * 7.0))
+            + smooth(0.62, 0.78, noise2((uv - set(e, 0.0)) * 7.0));
+float seedY = smooth(0.62, 0.78, noise2((uv + set(0.0, e)) * 7.0))
+            + smooth(0.62, 0.78, noise2((uv - set(0.0, e)) * 7.0));
+float lapV = (seedX + seedY - 4.0 * seedC);                // 5点ラプラシアン
+float U = 1.0 - seedC * 0.5; float V = seedC * 0.5;
+float F = 0.037; float K = 0.060;                          // 斑点が分裂する領域
+float Du = 0.16; float Dv = 0.08;
+for (int i = 0; i < 16; i++) {                             // 反応項のサブステップ
+  float uvv = U * V * V;
+  U += (Du * (-lapV) - uvv + F * (1.0 - U)) * 0.35;
+  V += (Dv * lapV + uvv - (F + K) * V) * 0.35;
+  U = clamp(U, 0.0, 1.0); V = clamp(V, 0.0, 1.0);
+}
+float grown = clamp(V * (0.7 + 0.6 * ph) * amt, 0.0, 1.0);
+float shown = lerp(0.18, grown, on);                        // off: 均一な濃度
+col = lerp(colA, colB, shown);
+col = lerp(col, colC, smooth(0.45, 0.75, shown));
+value = shown;
+disp = set(0.0, 0.0, shown * 0.05);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

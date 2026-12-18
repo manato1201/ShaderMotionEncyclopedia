@@ -1,0 +1,54 @@
+// 魂の炎(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ fx を書く。
+// 台座の上に青い魂の炎が浮かび、火の粉が昇る。off はろうそくの小さな橙の炎。
+// on = 0 では比較の off。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・intensity は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d; py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x); float iy = floor(y);
+    float fx = frac(x); float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    float a = lerp(hash21(ix, iy), hash21(ix + 1, iy), ux);
+    float b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), ux);
+    return lerp(a, b, uy);
+}
+float vfbm(float x; float y)
+{
+    float v = 0.0; float a = 0.5; float px = x; float py = y;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(px, py); px = px * 2.03 + 11.7; py = py * 2.03 + 11.7; a *= 0.5; }
+    return v;
+}
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float intensity = chf("intensity");
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float size = lerp(0.42, 1.0, on);
+float y = uy / size;
+float sway = (sin(phase * 2.0 + y * 4.5) * 0.045 + sin(phase * 3.0 + y * 7.0) * 0.02) * y;
+float x = (ux - 0.5) - sway;
+float wob = vfbm(ux * 4.0, uy * 4.0 - sin(phase) * 0.8);
+float width = 0.30 * pow(max(1.0 - y, 0.0), 0.65) * (0.85 + 0.3 * wob) + 0.015;
+float d = abs(x) / width;
+float body = (1.0 - smooth(0.25, 1.0, d)) * smooth(0.0, 0.10, y) * (1.0 - smooth(0.72, 1.05, y));
+float core = (1.0 - smooth(0.0, 0.55, d)) * smooth(0.02, 0.22, y) * (1.0 - smooth(0.35, 0.78, y));
+float fx = on * (body + core) * intensity;
+vector outer = lerp({1.0, 0.42, 0.08}, {0.02, 0.20, 1.0}, on);
+vector inner = lerp({1.0, 0.85, 0.45}, {0.75, 0.92, 1.0}, on);
+vector col = (outer * body * 1.5 + inner * core * 2.2) * intensity;
+
+v@Cd = col;
+f@fx = fx;

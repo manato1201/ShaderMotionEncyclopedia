@@ -1,56 +1,56 @@
-/* 輝度キーによる出現(明るさの順)。比較の off は「全体が一様に現れる面」。 */
+/* 明るい所から現れる出現。大きな満月を背にした人物が、月やランタンなど
+   明るい所から順に浮かぶかどうかを見る。月と重なった上半身はシルエットで
+   読め、月の縁を越えた腕や暗部の脚は闇に消える。
+   比較の off は「全体が一様に現れる」、on は「明るい所から順に現れる」。 */
 import * as THREE from "three";
-import { addDiagram } from "../../kit/diagram";
 import { fmt } from "../../kit/hud";
-import { createLuminanceKeyRevealMaterial } from "./three";
+import { LOOP, createLuminanceMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "luminance-key-reveal",
-  still: 3.50,
+  still: 2.6,   // 出現約57%。月・顔・帯・ランタン・月明かりの地面が現れ、暗部は闇に消える中間状態
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createLuminanceKeyRevealMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
+    S.studio({ floor: "plain", keyIntensity: 1.2, focus: new THREE.Vector3(0, 1.6, 0) });
+    const mat = S.track(createLuminanceMaterial());
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "輝度キーで出現", kind: "bars", off: "全体が一様に現れる", on: "明暗の順に現れる", note: "輝度が閾値を超え出現", seed: 2443 }, [-3.95, 2.55, -1.3], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.95;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.38));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 3.31), mat);
+    plate.position.y = 1.72;
+    S.scene.add(plate);
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(5.46, 3.47, 0.06),
+      S.mat.matte("graphite"),
+    );
+    frame.position.set(0, 1.72, -0.05);
+    S.scene.add(frame);
+
+    S.camera.fov = 36;
+    S.camera.position.set(0, 1.75, 5.45);
+    S.target.set(0, 1.68, 0);
+
+    const smooth = (a: number, b: number, x: number): number => {
+      const v = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return v * v * (3 - 2 * v);
+    };
+    let progress = 0;
     return {
       update(t, on) {
-        u.uTime!.value = t;
+        const ph = ((t / LOOP) % 1 + 1) % 1;
+        progress = smooth(0.03, 0.45, ph) * (1 - smooth(0.65, 0.98, ph));
+        u.uProgress!.value = progress;
         u.uOn!.value = on ? 1 : 0;
       },
       hud(t, on) {
+        const threshold = 1.05 - 1.1 * progress;
         return {
-          tag: on ? "明暗の順に現れる面" : "全体が一様に現れる面",
+          tag: on ? "明るい所から順に現れる" : "全体が一様に現れる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · 出現 ${fmt.pct(progress)}`,
+            on ? `輝度のしきい値 ${fmt.num(Math.max(threshold, 0))}` : "輝度を見ない",
           ],
         };
       },
       select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 15, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.33, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
     };
   },
 };

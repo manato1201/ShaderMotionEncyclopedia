@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "ssr-screen-space-reflections",
-  cat: "screen",
+  cat: "shader-light",
   kind: "shader",
-  order: 2170,
+  order: 610,
   title: "スクリーンスペース反射(SSR)",
-  aka: ["Screen Space Reflections"],
-  summary: "反射方向へ画面内の深度を辿り、当たった場所の色を映り込みとして使う。デモでは波打つ面の要素として、周囲の色が映る考え方をなぞらえる。",
+  aka: ["SSR"],
+  summary: "反射方向へ画面内の深度を辿り、当たった場所の色を映り込みとして使う手法。画面外の物は映らないのが制約。デモでは濡れた床への映り込みの見え方を、床下へ反転した複製で近似する。",
   loop: 5,
-  uses: ["film", "game"],
+  uses: ["game", "film"],
   impressions: ["explanatory", "immersive"],
-  compare: { off: "映り込みが無い", on: "画面内の物体が映り込む" },
-  values: ["loop 5s", "count 64 · freq 5", "cycles 1 / loop · amp 0.5", "#3d405b → #81b29a → #f2cc8f"],
+  compare: { off: "乾いた床・映り込みなし", on: "濡れた床にネオンと人物が映る" },
+  values: ["loop 5s", "ネオン看板 4 枚"],
 };
 export default meta;

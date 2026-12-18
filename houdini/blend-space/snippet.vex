@@ -1,0 +1,99 @@
+// ブレンドスペース(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 速度に合わせて歩幅と腕の振りと傾きが増える走り手の影絵と、流れる地面の縞を描く。
+// on = 0 が「速度で切り替わる動き」、on = 1 が「滑らかに混ざる動き」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・max_speed・blend_width は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float maxSpeed; float blendWidth)
+{
+    vector2 p = uv;
+    float speedN = 0.5 - 0.5 * cos(ph * TAU);
+    float speed = speedN * maxSpeed;
+    float quantized = speedN < 0.28 ? 0.0 : (speedN < 0.72 ? 0.45 : 1.0);
+    float blendN = lerp(quantized, speedN, on);
+    float stride = blendN * 0.16;
+    float lean = blendN * 0.10;
+    float gait = ph * 8.0 * TAU - 1.1 * sin(ph * TAU) * 3.0;
+    vector col = lerp(set(0.13, 0.15, 0.20), set(0.30, 0.38, 0.48), p.y);
+    col = lerp(col, set(0.20, 0.19, 0.17), 1.0 - smooth(0.16, 0.18, p.y));
+    // 流れる地面の縞(距離と同期)
+    float dist = ph * 12.8 - 2.04 * sin(ph * TAU);
+    float stripe = smooth(0.42, 0.5, frc((p.x * 6.0 + dist * 0.55)));
+    col = lerp(col, set(0.42, 0.40, 0.36), stripe * (1.0 - smooth(0.16, 0.18, p.y)) * 0.7);
+    // 走り手
+    float bob = abs(sin(gait)) * blendN * 0.035;
+    vector2 hip = set(0.5, 0.42 + bob);
+    vector2 shoulder = hip + set(lean, 0.26);
+    vector suit = set(0.85, 0.48, 0.22);
+    float legSwing = sin(gait) * stride;
+    float legSwing2 = sin(gait + 3.14159) * stride;
+    float shape = capsule(p, hip, shoulder, 0.052);
+    shape = min(shape, circle(p, shoulder + set(lean * 0.4, 0.11), 0.058));
+    shape = min(shape, capsule(p, hip, hip + set(legSwing, -0.24), 0.040));
+    shape = min(shape, capsule(p, hip, hip + set(legSwing2, -0.24), 0.040));
+    shape = min(shape, capsule(p, shoulder, shoulder + set(-legSwing * 0.9, -0.20), 0.034));
+    shape = min(shape, capsule(p, shoulder, shoulder + set(-legSwing2 * 0.9, -0.20), 0.034));
+    col = lerp(col, suit, 1.0 - smooth(0.0, 0.006, shape));
+    // 速度の目安: 後ろへ流れる風の線
+    float wind = 0.0;
+    float fi = 0.0;
+    for (int i = 0; i < 6; i++) {
+      fi += 1.0;
+      float wy = 0.30 + fi * 0.09;
+      float wx = frc(p.x * 1.4 + dist * 0.35 + fi * 0.37);
+      wind += exp(-abs(p.y - wy) * 90.0) * smooth(0.0, 0.25, wx) * (1.0 - smooth(0.25, 0.55, wx));
+    }
+    col += set(0.75, 0.82, 0.90) * wind * blendN * blendWidth * 0.35;
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float max_speed = chf("max_speed");
+float blend_width = chf("blend_width");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, max_speed, blend_width);
+vector col_off = shade(uv, ph, 0.0, max_speed, blend_width);
+v@Cd = col;
+f@effect = length(col - col_off);

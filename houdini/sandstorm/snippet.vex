@@ -1,0 +1,21 @@
+// 砂嵐(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は点列(Line など)。@ptnum のハッシュから砂粒の位置を決め、風で横へ流す。
+// 風速 3.5 × ループ 8 秒 = 28 = 幅 14 の 2 倍なので、time 0 と time 8 で位置が一致する。
+// effect_on = 0 では value が 0 になり、粒は地面に沈む。Copy to Points で小さな球や箱を置くと筋に見える。
+// パラメータ time・loop・wind・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float time = chf("time");
+float loop = chf("loop");
+float wind = chf("wind");
+float effect_on = chf("effect_on");
+float i = float(@ptnum);
+float s1 = rand(i * 1.37);
+float s2 = rand(i * 2.91 + 13.0);
+float s3 = rand(i * 4.53 + 27.0);
+float phase = time / loop * TAU;
+float x = -7.0 + ((s1 * 14.0 + time * wind) % 14.0);
+float y = (0.08 + s2 * 3.1 + 0.16 * sin(phase * 2.0 + s1 * TAU)) * effect_on;
+float z = -3.2 + s3 * 5.4;
+v@P = set(x, y, z);
+f@value = effect_on * (0.55 + 0.45 * sin(phase * 2.0));   // 突風のうねり
+v@Cd = lerp(set(0.30, 0.21, 0.11), set(0.48, 0.35, 0.20), s2);

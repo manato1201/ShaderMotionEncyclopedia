@@ -1,18 +1,18 @@
-/* ポーズ空間補正の組合せと干渉 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 関節補正ブレンドシェイプ(肘と肩の膨らみ) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "pose-space-corrective-blendshape",
-  cat: "deform",
-  kind: "shader",
-  order: 2060,
-  title: "ポーズ空間補正の組合せと干渉",
-  aka: ["Pose-Space Corrective Combination"],
-  summary: "複数関節の補正形状を関節角度の駆動量で重み付けして加算し、同時適用時の二重補正や干渉を抑える。デモでは肘と肩を同時に曲げても、補正が重なりすぎず形が保たれる様子として見せる。",
+  cat: "motion-blend",
+  kind: "motion",
+  order: 260,
+  title: "関節補正ブレンドシェイプ(肘と肩の膨らみ)",
+  aka: ["Corrective Blendshape", "ポーズ空間補正"],
+  summary: "関節を曲げたときの筋肉の膨らみを補正形状で足すとき、肩と肘の補正を単純に加算すると膨らみすぎる。腕を曲げる動作で、onでは合計に上限を設けて自然な力こぶになり、offでは上腕が不自然に太くなる。",
   loop: 8,
-  uses: ["diagram", "product"],
+  uses: ["game", "product"],
   impressions: ["brisk", "explanatory"],
-  compare: { off: "補正が二重にかかる関節", on: "干渉を抑えて合成された補正" },
-  values: ["loop 8s", "count 72 · freq 11", "cycles 1 / loop · amp 0.18", "#2ec4b6 → #f4f1de → #e07a5f"],
+  compare: { off: "補正が二重にかかって膨らみすぎる", on: "干渉を抑えた自然な力こぶ" },
+  values: ["loop 8s", "肩駆動+肘駆動に上限", "膨らみ量の上限 0.28"],
 };
 export default meta;

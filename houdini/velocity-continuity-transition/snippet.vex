@@ -1,25 +1,38 @@
-// 速度ベクトルの連続性でつなぐ遷移(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 速度を保つマッチ遷移(VEX / Attribute Wrangle, Run Over: Points)
+// 放物線の位置・速度をカットの前後で連続させる。背景だけが替わる。
+// off はカットで水平速度を反転・増幅する。
+// on = 1 が技法側、0 が比較側(カットで速度が跳んで切れる)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float speed_x = chf("speed_x");  // 水平速度 (既定 3.1)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.024, 0.839, 0.627);
-vector colorB = set(0.067, 0.541, 0.698);
-vector colorC = set(0.027, 0.231, 0.298);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float tSec = ph * 4.0;
+float night = tSec >= 2.0 ? 1.0 : 0.0;
+vector col = lerp(lerp(set(0.55, 0.78, 0.92), set(0.85, 0.92, 0.98), uv.y),
+               lerp(set(0.05, 0.07, 0.16), set(0.12, 0.16, 0.32), uv.y), night);
+float ground = (1.0 - smooth(0.19, 0.20, uv.y));
+col = lerp(col, lerp(set(0.35, 0.60, 0.35), set(0.16, 0.17, 0.22), night), ground);
+float value = 0.0;
+for (int k = 8; k >= 0; k--) {
+  float bt = tSec - float(k) * 0.09;
+  float lt = bt - floor(bt / 4.0) * 4.0;
+  float segT = frac(lt);
+  float by = 0.24 + 0.52 * 4.0 * segT * (1.0 - segT);
+  float bx = 0.08 + speed_x * 0.068 * lt;
+  if (on < 0.5 && lt >= 2.0) {
+    float after = lt - 2.0;
+    bx = 0.08 + speed_x * 0.068 * 2.0 - speed_x * 0.05 * after;
+    float seg2 = frac(2.0 + after * 1.6);
+    by = 0.24 + 0.52 * 4.0 * seg2 * (1.0 - seg2);
+  }
+  float d = length(set((uv.x - bx) * 1.55, uv.y - by)) - (k == 0 ? 0.055 : 0.040);
+  float mask = (1.0 - smooth(-0.012, 0.012, d));
+  vector ballCol = k == 0 ? set(0.88, 0.32, 0.26) : set(0.95, 0.62, 0.35);
+  col = lerp(col, ballCol, mask * (k == 0 ? 1.0 : 0.45));
+  if (k == 0) value = mask;
+}
+@Cd = col;
+f@value = value;

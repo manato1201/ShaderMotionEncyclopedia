@@ -1,39 +1,41 @@
-/* 弧長パラメータ化(形はそのまま等速に)。比較の off は「曲がりで詰まる移動」。 */
+/* 曲線を等速で進む（弧長パラメータ化）。比較の off は「カーブで詰まって速度が波打つ」、on は「弧長で引き直して等速」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createArcLengthReparameterization } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "arc-length-reparameterization",
-  still: 2.10,
+  still: 1.5,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createArcLengthReparameterization();
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.35, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-4.55, 3.97, 7.02);
-    S.target.set(-0.9, 1.2, 0);
-    addDiagram(S.scene, { title: "弧長パラメータ化", kind: "path", off: "曲がりで詰まる移動", on: "等間隔で進む移動", note: "ds=|p'(t)|dt, equal ds", seed: 32 }, [-2.35, 2.0, -1.1], 0.38);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 4.6, 6.4);
+    S.target.set(0, 0.35, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "等間隔で進む移動" : "曲がりで詰まる移動",
+          tag: on ? "弧長で引き直して等速" : "カーブで詰まって速度が波打つ",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 27 · freq 13 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "bounce-decay",
-  cat: "physics",
+  cat: "motion-physics",
   kind: "motion",
-  order: 10,
+  order: 20,
   title: "弾んで止まる(反発係数)",
   aka: ["Bounce", "反発係数", "Coefficient of Restitution", "減衰するバウンド"],
   summary: "落とした球が弾むたびに、跳ね返る速さを反発係数 e 倍にする。頂点の高さは e² 倍、空中の時間は e 倍ずつ縮み、弾みは有限の時間で止まる。区間を時間から求める閉じた式なので、物理演算なしで決まった動きになる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "空中 2 · t0 · e^n",
     "止まるまで t0 · (1 + 2e/(1−e)) ≈ 2.44s",
   ],
-  related: ["squash-stretch", "spring-settle", "domino-chain", "shatter-burst"],
+  related: ["squash-stretch", "spring-settle", "domino-chain", "shatter-burst"]
 };
 export default meta;

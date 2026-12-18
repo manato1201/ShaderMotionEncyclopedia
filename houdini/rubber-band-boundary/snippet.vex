@@ -1,25 +1,38 @@
 // 境界のゴム抵抗(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に放射の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 行き過ぎ量にゴム抵抗の関数 f(x)=(1-1/(cx/d+1))d を掛け、離すと
+// 減衰振動で戻る。off は端で急停止する。
+// on = 1 が技法側、0 が比較側(端で急に止まる)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float resistance = chf("resistance");  // ゴム抵抗の係数 (既定 0.55)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin(ang * freq + ph * cycles * M_TWO_PI); v *= (1.0 - smooth(0.25, 1.15, r));
-vector colorA = set(0.059, 0.463, 0.431);
-vector colorB = set(0.369, 0.918, 0.831);
-vector colorC = set(0.980, 0.800, 0.082);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float drag = 0.0;
+float offset = 0.0;
+if (ph < 0.45) {
+  drag = sin(ph / 0.45 * 1.5707963) * 0.85;
+  float rb = (1.0 - 1.0 / (drag * resistance / 1.6 + 1.0)) * 1.6;
+  offset = on > 0.5 ? rb : 0.0;
+} else {
+  float lt = (ph - 0.45) * 6.0;
+  float start = (1.0 - 1.0 / (0.85 * resistance / 1.6 + 1.0)) * 1.6;
+  offset = on > 0.5 ? start * exp(-lt * 2.6) * cos(lt * 9.0) : 0.0;
+}
+vector col = set(0.10, 0.11, 0.15);
+float phone = (1.0 - smooth(-0.012, 0.012, max(abs(uv.x - 0.5) - 0.27, abs(uv.y - 0.5) - 0.44)));
+col = lerp(col, set(0.16, 0.17, 0.22), phone);
+float value = offset;
+for (int k = 0; k < 7; k++) {
+  float rowY = 0.88 - float(k) * 0.135 - offset * 0.28;
+  float row = (1.0 - smooth(-0.008, 0.008, max(abs(uv.x - 0.5) - 0.23, abs(uv.y - rowY) - 0.052)));
+  vector rowCol = k - (k / 2) * 2 == 0 ? set(0.91, 0.93, 0.95) : set(0.79, 0.84, 0.91);
+  col = lerp(col, rowCol, row * phone);
+  float thumb = (1.0 - smooth(-0.006, 0.006, max(abs(uv.x - 0.36) - 0.055, abs(uv.y - rowY) - 0.036)));
+  col = lerp(col, lerp(set(0.30, 0.55, 0.85), set(0.90, 0.60, 0.30), float(k) / 6.0), thumb * phone);
+}
+float edgeLine = (1.0 - smooth(0.002, 0.006, abs(uv.y - 0.945))) * phone;
+col = lerp(col, set(0.95, 0.65, 0.30), edgeLine * 0.8);
+@Cd = col;
+f@value = value;

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "ridged-mountains",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 110,
+  order: 430,
   title: "稜線の山脈(リジッドノイズ)",
   aka: ["Ridged Noise", "リッジノイズ"],
   summary: "ノイズ n を (1 − |2n − 1|)² と折り返すと、値が最大になる所が尖った尾根になる。層を重ねて板を押し上げると、なめらかな丘とは違う、稜線の立った山脈の地形ができる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "ridge = (1 − |2n − 1|)²",
     "模様の流れ 8s で 1 周",
   ],
-  related: ["domain-warp", "worley-cracks"],
+  related: ["domain-warp", "worley-cracks"]
 };
 export default meta;

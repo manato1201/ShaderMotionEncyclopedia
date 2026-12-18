@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "weight-lift",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 120,
+  order: 360,
   title: "重さの表現(重い物と軽い物)",
   aka: ["重さの演技", "持ち上げの沈み", "加速の違い"],
   summary:
@@ -22,6 +22,6 @@ const meta: ItemMeta = {
     "最高速度 軽い 4.13 · 重い 1.15",
     "off どちらも 1.6s で上昇 · 2.2s 到達",
   ],
-  related: ["squash-stretch", "follow-through", "spring-settle"],
+  related: ["squash-stretch", "follow-through", "spring-settle"]
 };
 export default meta;

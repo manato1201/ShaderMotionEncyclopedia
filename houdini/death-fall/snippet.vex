@@ -1,0 +1,20 @@
+// 倒れるモーション(Houdini / Attribute Wrangle・Run Over: Points)
+// 倒れ具合 value を書き、主役の点を倒れる頭の位置へ運ぶ。
+// 入力は 2 点(0 番 = 主役、1 番 = 目標や基準)。@Time だけで決まるので、どのフレームから再生しても同じ姿になる。
+// 後ろに Copy to Points で球を置くと、主役と基準の位置が見える。
+float loop = chf("loop");
+float ph = (@Time % loop) / loop;
+float tt = ph * loop;
+float value = 0;
+if (tt < 1.0) value = 0;
+else if (tt < 1.9) { float u = (tt - 1.0) / 0.9; value = u * u; }
+else if (tt < 4.2) {
+    float u = tt - 1.9;
+    float bounce = 0.102 * exp(-2.6 * u) * sin(u * 13.0);
+    value = 1.0 - max(bounce, 0.0);
+}
+else if (tt < 5.4) { float u = (tt - 4.2) / 1.2; value = 1.0 - u * u * (3 - 2 * u); }
+else value = 0;
+f@value = value;
+if (@ptnum == 0) v@P = set(0, 1.6 * cos(value * 1.5359), 1.6 * sin(value * 1.5359));
+else v@P = set(0, 0.05, 1.55);

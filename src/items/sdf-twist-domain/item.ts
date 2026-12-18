@@ -1,18 +1,18 @@
-/* ドメインのねじり — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* ねじれた塔(ドメインのねじり) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "sdf-twist-domain",
-  cat: "sdf",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2210,
-  title: "ドメインのねじり",
+  order: 490,
+  title: "ねじれた塔(ドメインのねじり)",
   aka: ["SDF Twist Domain"],
-  summary: "断面の向きが高さとともに回り、稜が螺旋を描く。デモでは回転体の羽根の回転として、高さごとに座標を回す考え方をなぞらえる。",
+  summary: "座標を高さごとに回すと、まっすぐな塔が螺旋にねじれる。メッシュを直接ねじるのと違い、窓や稜の細部が潰れずに回っていく。",
   loop: 5,
   uses: ["ui", "product"],
   impressions: ["bold", "brisk"],
-  compare: { off: "メッシュをねじって細部が歪む", on: "座標を回して形をねじる" },
-  values: ["loop 5s", "count 63 · freq 10", "cycles 2 / loop · amp 0.315", "#3d405b → #81b29a → #f2cc8f"],
+  compare: { off: "まっすぐな塔", on: "階ごとに回って螺旋になる" },
+  values: ["loop 5s", "twist 165deg", "floors 26"],
 };
 export default meta;

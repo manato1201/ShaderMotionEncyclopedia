@@ -1,43 +1,37 @@
-/* スポットノイズ(核の形を散らす)。比較の off は「均一な面」。 */
+/* 斑点模様のスポットノイズ。陶器の花瓶と湯呑みに、葉っぱ状の核を
+   ランダムに散らした斑点模様が焼き付く。off は模様のない均一な釉薬。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSpotNoise } from "./three";
+import { createSpotVase, SPOT_DENSITY } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 8;
 const demo: Demo = {
   id: "spot-noise",
-  still: 2.80,
+  still: 1.6,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createSpotNoise();
-    subject.group.scale.setScalar(1.12);
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "スポットノイズ", kind: "distribution", off: "均一な面", on: "核の形が散る", note: "核をPoisson散布し加算", seed: 126 }, [-2.6, 2.0, -1.2], 0.38).scale.setScalar(0.9);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 0.9;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.18));
+    S.studio({ focus: new THREE.Vector3(0, 1.3, 0), floor: "plain" });
+    const pedestal = S.props.pedestal(1.15, 0.36, "teal");
+    S.scene.add(pedestal);
+    const vase = createSpotVase();
+    vase.group.position.y = pedestal.userData.top as number;
+    S.scene.add(vase.group);
+    S.camera.fov = 38;
+    S.camera.position.set(2.4, 2.3, 5.0);
+    S.target.set(0, 1.55, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        vase.update(t, on);
       },
-      hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+      hud(_t, on) {
         return {
-          tag: on ? "核の形が散らばる面" : "均一な面",
+          tag: on ? "核の形が散らばる斑点模様" : "均一な釉薬の面",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 37 · freq 4 · cycles 4`,
+            `核の密度 ${SPOT_DENSITY} × 15 格子 · 欠け率 ${fmt.pct(0.32)}`,
+            "核の形 葉っぱ状の楕円 · 向きはランダム",
           ],
         };
       },
-      select: [subject.group],
+      select: [vase.group],
     };
   },
 };

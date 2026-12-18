@@ -1,53 +1,45 @@
-/* 距離場の環境遮蔽。比較の off は「窪みも開けた面も同じ明るさ」。 */
+/* 環境遮蔽(AO)。部屋の隅に積んだ箱と樽の、隅や接地部の暗さを見る。
+   比較の off は「隅まで一様に明るい」、on は「窪みや接地部が暗く締まる」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSdfAmbientOcclusionMaterial } from "./three";
+import { LOOP, createSdfAo } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "sdf-ambient-occlusion",
-  still: 2.10,
+  still: 1.5,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createSdfAmbientOcclusionMaterial());
-    const plate = new THREE.Mesh(new THREE.SphereGeometry(1.48, 64, 44), mat);
-    plate.position.set(0, 1.75, -0.2);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.98, 2.46, 8.07);
-    S.target.set(-0.9, 1.85, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "距離場の環境遮蔽", kind: "arrows", off: "窪みも開けた面も同じ明るさ", on: "窪みほど暗くなる", note: "march d along normal n", seed: 410 }, [-2.55, 2.2, 0.05], 0.16).scale.setScalar(0.92);
+    S.studio({
+      floor: "none",
+      keyAzimuth: 28,
+      keyElevation: 52,
+      keyIntensity: 2.2,
+      fogNear: 10,
+      fogFar: 28,
+      focus: new THREE.Vector3(-0.2, 1.0, -0.4),
+      shadowExtent: 6,
+    });
+    const subject = createSdfAo();
+    S.scene.add(subject.group);
+
+    S.camera.fov = 38;
+    S.camera.position.set(2.7, 2.6, 5.6);
+    S.target.set(-0.25, 1.0, -0.5);
+
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
-          tag: on ? "窪みほど暗くなる" : "窪みも開けた面も同じ明るさ",
+          tag: on ? "窪みや接地部が暗く締まる" : "隅まで一様に明るい",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · 遮蔽物 8 個`,
+            on ? `最も暗い隅の明るさ ${fmt.pct(subject.state.darkest)}` : "環境遮蔽なし",
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 12, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.54, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: [subject.group],
     };
   },
 };

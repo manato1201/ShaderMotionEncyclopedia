@@ -1,63 +1,55 @@
-// 燐光の残光(GLSL)
-// 勾配の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 蓄光(消灯後の残光)(GLSL)
+// 充電中は明るく、消灯後は exp(-t/τ) で指数減衰する残光。
+// 星・月・石の形はSDFで切り抜く。
+// uOn = 1 が技法側、0 が比較側(消灯で即座に暗い)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
   vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 4
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 4
-uniform float uCycles; // @default 4
-uniform float uAmp; // @default 0.5
-uniform vec3 uColorA; // @default 1.0000, 0.8196, 0.4000
-uniform vec3 uColorB; // @default 0.4941, 0.7843, 1.0000
-uniform vec3 uColorC; // @default 0.1686, 0.2275, 0.3333
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uTau; // @default 1.05  残光の時定数(秒)
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  float v = clamp(uv.y + sin((uv.x * 2.0 + ph * uCycles) * TAU) * uAmp * 0.5, 0.0, 1.0);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  vec2 p = vec2((uv.x - 0.5) * 1.8, uv.y * 1.4 - 0.1);
+  float tSec = ph * 4.0;
+  float lightsOn = tSec < 1.25 ? 1.0 : 0.0;
+  float after = max(tSec - 1.25, 0.0);
+  float glow = uOn > 0.5 ? exp(-after / uTau) : 0.0;
+  float star = 10.0;
+  for (int k = 0; k < 6; k++) {
+    vec2 sc = vec2(-0.72 + float(k) * 0.29, 0.92 + 0.16 * sin(float(k) * 2.4));
+    vec2 sp = p - sc;
+    float ang = atan(sp.y, sp.x);
+    float rr = length(sp);
+    float starR = 0.085 * (0.62 + 0.38 * cos(ang * 5.0));
+    star = min(star, rr - starR);
+  }
+  float moon = max(length(p - vec2(0.55, 0.55)) - 0.20, -(length(p - vec2(0.66, 0.62)) - 0.17));
+  float stones = 10.0;
+  for (int k = 0; k < 8; k++) {
+    vec2 sc = vec2(-0.78 + float(k) * 0.22, 0.10 + 0.03 * sin(float(k) * 3.1));
+    stones = min(stones, length(vec2((p.x - sc.x) * 1.4, p.y - sc.y)) - 0.075);
+  }
+  float shape = min(min(star, moon), stones);
+  float mask = (1.0 - smoothstep(-0.012, 0.012, shape));
+  vec3 room = mix(vec3(0.55, 0.58, 0.66), vec3(0.78, 0.80, 0.86), uv.y);
+  vec3 dark = vec3(0.03, 0.04, 0.08);
+  vec3 col = mix(dark, room, lightsOn);
+  vec3 phosphor = vec3(0.45, 0.95, 0.55);
+  col = mix(col, phosphor * (0.25 + 0.75 * lightsOn), mask * max(lightsOn, glow));
+  col += phosphor * exp(-max(shape, 0.0) * 7.0) * glow * (1.0 - lightsOn) * 0.55;
+  float value = mask * glow;
   gl_FragColor = vec4(col, 1.0);
 }

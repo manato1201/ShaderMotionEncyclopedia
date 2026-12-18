@@ -1,49 +1,35 @@
-/* ヒットストップ(一瞬の時間停止)(Three.js)
-   放射の開閉を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* ヒットストップ(当たった瞬間の静止)(Three.js)
+   接触時刻の直後だけ素材時刻の進みを止める時間写像(ヒットストップ)の芯。凍結区間では姿勢が同じ値に張り付く。
+   update(t, on) の t は秒、on=false が比較の off。ループ 6s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 62;
-export const FREQ = 15;
-export const CYCLES = 2;
-export const AMP = 0.27;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type HitStopFreezeImpact = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createHitStopFreezeImpact(): HitStopFreezeImpact {
   const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#ef476f", "#ffd166", "#06d6a0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 36, 26), mats[1]);
-  core.position.y = 1.3; core.castShadow = true; group.add(core);
-  const petals: THREE.Group[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.position.y = 1.3;
-    pivot.rotation.y = (i / COUNT) * TAU;
-    const petal = new THREE.Mesh(new THREE.ConeGeometry(size * 0.62, size * 1.5, 24), mats[i % 3]);
-    petal.scale.set(0.8, 2.4, 0.8);
-    petal.position.set(0, 0.62, 0);
-    petal.castShadow = true;
-    pivot.add(petal); group.add(pivot); petals.push(pivot);
-  }
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18),
+    new THREE.MeshStandardMaterial({ color: "#ffd166", roughness: 0.35 }));
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, 1.2),
+    new THREE.MeshStandardMaterial({ color: "#118ab2", roughness: 0.5 }));
+  wall.position.set(1.15, 0.9, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 10, 40),
+    new THREE.MeshBasicMaterial({ color: "#fff3c4", transparent: true, opacity: 0 }));
+  ring.position.set(0.85, 0.95, 0);
+  group.add(ball, wall, ring);
   return { group, update(t, on) {
     const ph = phase(t);
-    const open = on ? 0.5 + pingpong(ph) * (0.45 + AMP) : 0.12;
-    for (let i = 0; i < COUNT; i++) {
-      petals[i]!.rotation.z = open;
-      petals[i]!.rotation.y = (i / COUNT) * TAU + (on ? ph * TAU : 0);
-    }
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.45 : 1);
+    const impact = 0.45; const freeze = 0.13;
+    // 接触直後だけ素材時刻を止める時間写像
+    const frozen = on ? clamp((ph - impact) / freeze) * freeze : 0;
+    const src = ph - frozen;
+    ball.position.set(-1.5 + src * 2.35, 0.95 + Math.sin(src * Math.PI) * 0.25, 0);
+    const inFreeze = on && ph >= impact && ph < impact + freeze;
+    (ring.material as THREE.MeshBasicMaterial).opacity = inFreeze ? 0.95 : 0;
+    ring.scale.setScalar(inFreeze ? 1 + (ph - impact) / freeze * 0.7 : 1);
   } };
-
 }

@@ -1,25 +1,87 @@
-// 接続関係を辿る出現(つながりの順序)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// つながる順に組み上がる橋(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 接続関係の順序(支える部品から)で部品を現し、組み立ての理屈を見せる。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「橋脚から主塔・ケーブル・橋桁・照明の順に組み上がる」、on = 0 が「全部が一斉にフェードインする」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 接続グラフの走査そのものではなく、依存順序のレベル(0〜4)を部品に割り当てて順に現す最小形。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+float revealAt(float progress; float level; float on) {
+  return clamp(progress - level * on, 0.0, 1.0);
+}
+float partMask(vector2 p; float level) {
+  if (level < 0.5) {
+    float m = (1.0 - smooth(-0.01, 0.01, abs(p.x + 0.45) - 0.06)) * ((-0.05) >= (p.y) ? 1.0 : 0.0);
+    m = max(m, (1.0 - smooth(-0.01, 0.01, abs(p.x - 0.45) - 0.06)) * ((-0.05) >= (p.y) ? 1.0 : 0.0));
+    return m;
+  }
+  if (level < 1.5) return (1.0 - smooth(-0.01, 0.01, abs(p.x) - 0.045)) * ((p.y) >= (-0.05) ? 1.0 : 0.0) * ((0.42) >= (p.y) ? 1.0 : 0.0);
+  if (level < 2.5) {
+    float m = (1.0 - smooth(0.006, 0.012, segd(p, set(0.0, 0.42), set(-0.72, -0.02))));
+    m = max(m, (1.0 - smooth(0.006, 0.012, segd(p, set(0.0, 0.42), set(0.72, -0.02)))));
+    m = max(m, (1.0 - smooth(0.005, 0.010, segd(p, set(0.0, 0.30), set(-0.45, -0.02)))));
+    m = max(m, (1.0 - smooth(0.005, 0.010, segd(p, set(0.0, 0.30), set(0.45, -0.02)))));
+    return m;
+  }
+  if (level < 3.5) return (1.0 - smooth(-0.01, 0.01, abs(p.y + 0.04) - 0.035)) * ((0.80) >= (abs(p.x)) ? 1.0 : 0.0);
+  float m = exp(-length(p - set(-0.60, 0.05)) * 22.0);
+  m += exp(-length(p - set(-0.30, 0.05)) * 22.0);
+  m += exp(-length(p - set(0.30, 0.05)) * 22.0);
+  m += exp(-length(p - set(0.60, 0.05)) * 22.0);
+  return clamp(m, 0.0, 1.0);
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float progress = lerp(tri * 1.2, tri * 5.4, on);
+    vector col = lerp(set(0.50, 0.66, 0.86), set(0.82, 0.88, 0.94), uv.y);
+    col = lerp(col, set(0.22, 0.42, 0.60), ((0.20) >= (uv.y) ? 1.0 : 0.0));
+    float pier = partMask(p, 0.0);
+    float tower = partMask(p, 1.0);
+    float cable = partMask(p, 2.0);
+    float deck = partMask(p, 3.0);
+    float lamp = partMask(p, 4.0);
+    col = lerp(col, set(0.45, 0.44, 0.42), pier * revealAt(progress, 0.0, on));
+    col = lerp(col, set(0.72, 0.36, 0.28), tower * revealAt(progress, 1.0, on));
+    col = lerp(col, set(0.92, 0.90, 0.86), cable * revealAt(progress, 2.0, on));
+    col = lerp(col, set(0.30, 0.34, 0.40), deck * revealAt(progress, 3.0, on));
+    col += set(1.0, 0.85, 0.45) * lamp * revealAt(progress, 4.0, on);
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.937, 0.278, 0.435);
-vector colorB = set(1.000, 0.820, 0.400);
-vector colorC = set(0.067, 0.541, 0.698);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

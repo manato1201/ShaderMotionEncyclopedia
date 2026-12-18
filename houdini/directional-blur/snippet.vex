@@ -1,0 +1,32 @@
+// 方向ブラー(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・length_px・amount は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float band = floor(u * 5.0);
+        vector base = {0.84, 0.23, 0.18};
+        if (band > 3.5) base = {0.91, 0.78, 0.20};
+        else if (band > 2.5) base = {0.48, 0.31, 0.82};
+        else if (band > 1.5) base = {0.18, 0.68, 0.45};
+        else if (band > 0.5) base = {0.94, 0.55, 0.12};
+        float shade = 0.55 + 0.45 * sin(v * 3.14159);
+        base *= shade;
+        // 横方向の平均: 帯の境界が混ざる量を解析的に近似する
+        float edge = abs(frac(u * 5.0) - 0.5);
+        float mix_amt = on * chf("amount") * (1.0 - smooth(0.18, 0.5, edge)) * clamp(chf("length_px") / 36.0, 0.0, 1.0);
+        vector cd = lerp(base, {0.55, 0.5, 0.45} * shade, mix_amt * 0.8);
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

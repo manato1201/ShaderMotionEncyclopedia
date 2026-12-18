@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "contact-shadow-cue",
-  cat: "depth",
-  kind: "motion",
-  order: 30,
+  cat: "shader-light",
+  kind: "shader",
+  order: 160,
   title: "接地の影で高さを読む",
   aka: ["Contact Shadow", "ブロブシャドウ", "足元の影"],
   summary: "物の真下の床に柔らかい丸い影を置き、床から離れるほど大きく・薄くする。影がないと浮いているのか奥へ動いたのか区別がつかないが、影と物のすき間で高さがすぐに読める。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["soft", "explanatory"],
   compare: { off: "影なし", on: "高さで変わる接地の影" },
   values: ["r = 0.42 · (1 + 1.6·h/H)", "α = 0.9 · (1 − 0.7·h/H)", "H 1.2", "6s · 球と箱は半周期ずれ"],
-  related: ["aerial-perspective", "parallax-layers", "sun-arc-shadow", "bounce-decay"],
+  related: ["aerial-perspective", "parallax-layers", "sun-arc-shadow", "bounce-decay"]
 };
 export default meta;

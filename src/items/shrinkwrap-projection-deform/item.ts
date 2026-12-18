@@ -1,18 +1,18 @@
-/* シュリンクラップ投影 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 凹凸に吸着するシート — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "shrinkwrap-projection-deform",
-  cat: "deform",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2050,
-  title: "シュリンクラップ投影",
+  order: 510,
+  title: "凹凸に吸着するシート",
   aka: ["Shrinkwrap Projection"],
-  summary: "頂点を対象表面の最近点や法線方向へ投影して張り付け、別の形の表面に沿わせる。デモでは平らなシートが対象の凹凸に吸い付いて形を写し取る様子として見せる。",
+  summary: "シートの各頂点を地形の表面へ投影すると、布が丘の斜面へ張り付いて形を写し取る。地形に沿わせる配置やシュリンクラップ変形に使う。",
   loop: 6,
-  uses: ["film", "game"],
+  uses: ["game", "film"],
   impressions: ["explanatory", "calm"],
-  compare: { off: "平らなシート", on: "表面に張り付いたシート" },
-  values: ["loop 6s", "count 65 · freq 10", "cycles 4 / loop · amp 0.53", "#606c38 → #dda15e → #fefae0"],
+  compare: { off: "平らなシートが丘に食い込む", on: "地形の凹凸へ吸着する" },
+  values: ["loop 6s", "シート 72×48 分割", "隙間 0.045"],
 };
 export default meta;

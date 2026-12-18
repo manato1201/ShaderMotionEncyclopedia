@@ -1,8 +1,10 @@
-# 距離場による衝突の押し戻しのノードを組んで cook し、結果を確かめる(hython で実行)。
+# 形にめり込まない粒子の押し戻し(SDF 衝突)のノードを組んで cook し、結果を確かめる(hython で実行)。
 #   hython houdini/sdf-collision-pushout/build.py
+# 組むもの: /obj/sdf_collision_pushout(geo)の中に grid(XY・4x2.25・45x80)-> attribwrangle(Points・snippet.vex)
 import os
 import hou
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOOP = 6.0
 
 def add_float(node, name, label, default):
     ptg = node.parmTemplateGroup()
@@ -15,20 +17,18 @@ def run(here=HERE):
     geo = hou.node("/obj").createNode("geo", "sdf_collision_pushout")
     grid = geo.createNode("grid")
     grid.parm("orient").set("xy")
-    grid.parm("sizex").set(8.0)
-    grid.parm("sizey").set(4.5)
+    grid.parm("sizex").set(4.0)
+    grid.parm("sizey").set(2.25)
     grid.parm("rows").set(45)
     grid.parm("cols").set(80)
     w = geo.createNode("attribwrangle", "sdf_collision_pushout")
     w.setInput(0, grid)
     w.parm("class").set("point")
     w.parm("snippet").set(vex)
-    add_float(w, "time", "Time", 0.0)
-    add_float(w, "loop", "Loop", 6.0)
+    add_float(w, "time", "Time", LOOP * 0.37)
+    add_float(w, "loop", "Loop", LOOP)
     add_float(w, "on", "On", 1.0)
-    add_float(w, "freq", "Freq", 14.0)
-    add_float(w, "cycles", "Cycles", 4.0)
-    add_float(w, "amp", "Amp", 0.18)
+    add_float(w, "amount", "Amount", 1.0)
     w.setDisplayFlag(True)
 
     def cook(time, on):
@@ -40,18 +40,23 @@ def run(here=HERE):
         names = [a.name() for a in g.pointAttribs()]
         assert "Cd" in names and "value" in names, names
         pts = g.points()
+        assert len(pts) > 1000, len(pts)
         vals = [p.attribValue("value") for p in pts]
         colors = [p.attribValue("Cd") for p in pts]
-        return max(vals), colors
+        assert all(v == v and abs(v) < 1e6 for v in vals), "value に有限でない値がある"
+        return vals, colors
 
-    on_max, colors0 = cook(0.0, 1.0)
-    off_max, _ = cook(0.0, 0.0)
-    _, colors_loop = cook(6.0, 1.0)
-    assert on_max > 0.3, f"模様の値が小さい ({on_max})"
-    assert off_max < 1e-6, f"on 0 で模様が残った ({off_max})"
-    diff = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors_loop) for i in range(3))
-    assert diff < 1e-4, f"ループの頭と尻で色がずれた ({diff})"
-    return [f"value 最大 on {on_max:.3f} / off {off_max:.6f}・time 0 と 6 の Cd の差 {diff:.2e}"]
+    _, colors0 = cook(LOOP * 0.37, 1.0)
+    diff_onoff = 0.0
+    for frac_t in (0.37, 0.5, 0.9):
+        on_v, _ = cook(LOOP * frac_t, 1.0)
+        off_v, _ = cook(LOOP * frac_t, 0.0)
+        diff_onoff = max(diff_onoff, max(abs(a - b) for a, b in zip(on_v, off_v)))
+    _, colors1 = cook(LOOP * 0.37 + LOOP, 1.0)
+    assert diff_onoff > 0.02, f"on/off で value が変わらない ({diff_onoff})"
+    diff_loop = max(abs(a[k] - b[k]) for a, b in zip(colors0, colors1) for k in range(3))
+    assert diff_loop < 1e-4, f"ループの頭と尻で色がずれた ({diff_loop})"
+    return [f"value の on/off 最大差 {diff_onoff:.3f}・属性 Cd/value あり・loop 前後の Cd の差 {diff_loop:.2e}"]
 
 if __name__ == "__main__":
     for line in run():

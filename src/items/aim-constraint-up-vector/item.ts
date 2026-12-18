@@ -1,18 +1,18 @@
-/* エイム拘束とアップベクター — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 目標を向き続けるエイム拘束 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "aim-constraint-up-vector",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2090,
-  title: "エイム拘束とアップベクター",
+  order: 20,
+  title: "目標を向き続けるエイム拘束",
   aka: ["Aim Constraint"],
-  summary: "目や砲塔が目標を向き続け、上方向の指定で裏返りを防ぐ。デモでは周回する要素の向きの変化を、目標への追従の模式として見せる。",
+  summary: "砲塔や目が目標を向き続け、上方向の指定で裏返りを防ぐ。デモでは周回するドローンを砲塔がヨーとピッチだけで追い、背びれが常に真上を保つ。",
   loop: 8,
   uses: ["game", "film"],
   impressions: ["soft", "explanatory"],
-  compare: { off: "向きを手で合わせ続ける", on: "目標へ向きが自動追従" },
-  values: ["loop 8s", "count 68 · freq 11", "cycles 1 / loop · amp 0.18", "#2563eb → #93c5fd → #f59e0b"],
+  compare: { off: "正面で固定・目標を見失う", on: "目標へ自動で向き続ける" },
+  values: ["loop 8s", "ヨー・ピッチのみ · ロール 0°", "ドローン 1 周 / loop"],
 };
 export default meta;

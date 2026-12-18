@@ -1,0 +1,25 @@
+// 魔法陣(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(ただの石の円盤)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float px = ux * 2.0 - 1.0; float py = uy * 2.0 - 1.0;
+ float r = sqrt(px*px + py*py);
+ float ang = atan2(py, px);
+ float glow = (1.0 - smooth(0.0, 0.035, abs(r - 0.92))) + (1.0 - smooth(0.0, 0.025, abs(r - 0.78)))
+   + (1.0 - smooth(0.0, 0.03, abs(r - 0.45)));
+ float a6 = (ang - phase * 2.0) - floor((ang - phase * 2.0) / 1.0471976) * 1.0471976 - 0.5235988;
+ glow += (1.0 - smooth(0.0, 0.028, abs(cos(a6) * r - 0.60)));
+ vector stone = {0.12, 0.13, 0.15};
+ v@Cd = stone + {0.25, 0.95, 0.85} * glow * 2.2 * on;
+ f@effect = glow * on;

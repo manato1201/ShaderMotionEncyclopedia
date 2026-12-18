@@ -1,43 +1,45 @@
-/* 腕振りと体幹の反回旋。比較の off は「腕と同側の脚が前に出る」。 */
+/* 歩行の腕振りと体幹の反回旋。ベルトの上をその場歩行するマネキンで、
+   on は反対側の腕と脚が前に出て肩と骨盤が逆に回る。
+   off は同側の腕と脚が同時に出て、体幹が引きずられて大きく揺れる。 */
 import * as THREE from "three";
-import { addDiagram } from "../../kit/diagram";
 import { fmt } from "../../kit/hud";
-import { createArmSwingCounterRotation } from "./three";
+import { createWalker, walkState } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "arm-swing-counter-rotation",
-  still: 3.50,
+  still: 0.32,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createArmSwingCounterRotation();
-    subject.group.scale.setScalar(1.12);
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
+    S.studio({ focus: new THREE.Vector3(0, 1, 0), floor: "plain" });
+    const belt = S.props.block(1.7, 0.06, 7.2, S.mat.matte("ink"));
+    belt.position.set(0, 0, 0);
+    S.scene.add(belt);
+    const walker = createWalker();
+    walker.group.position.y = 0.06;
+    S.scene.add(walker.group);
+    for (const x of [-2.6, 2.6]) {
+      const c = S.props.column(3.0, 0.2);
+      c.position.set(x, 0, -2.8);
+      S.scene.add(c);
+    }
     S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
+    S.camera.position.set(2.9, 1.9, 4.4);
     S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "腕振りと反回旋", kind: "cycle", off: "同側の腕脚が前へ", on: "対側の腕脚が前へ", note: "腕と対側脚が同位相", seed: 1148 }, [-3.25, 2.2, -1.3], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
     return {
       update(t, on) {
-        subject.update(t, on);
+        walker.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const w = walkState(t, on);
         return {
-          tag: on ? "反対側の腕と脚が前に出る" : "腕と同側の脚が前に出る",
+          tag: on ? "反対側の腕と脚が前に出る" : "同側の腕と脚が同時に出る",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 40 · freq 11 · cycles 1`,
+            `歩調 ${fmt.num(w.cadence, 0)} 歩/分 · 腕振り ${fmt.deg(Math.abs(w.armDeg))}`,
+            `骨盤の回旋 ${fmt.deg(w.pelvisDeg)} · 肩の回旋 ${fmt.deg(w.torsoDeg)}`,
           ],
         };
       },
-      select: [subject.group],
+      select: [walker.group],
     };
   },
 };

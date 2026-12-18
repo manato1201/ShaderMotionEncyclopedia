@@ -1,49 +1,76 @@
-/* パーケット変形(タイルの漸進的変化)(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+/* 少しずつ姿を変えるタイル床=パーケット変形(Three.js)
+   床に敷き詰めたタイルが、左から右へ少しずつ回転し、色も移り変わっていく。
+   隙間なく敷き詰めたまま模様だけが別の模様へ姿を変えるのがパーケット変形。
+   on では変形の波が床を横切って進み、off は一様な市松のまま。 */
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-export const TAU = Math.PI * 2;
 export const LOOP = 5;
-export const COUNT = 81;
-export const FREQ = 4;
-export const CYCLES = 4;
-export const AMP = 0.22;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+const COLS = 15;
+const ROWS = 9;
+const TILE = 0.42;
 
-export type ParquetDeformation = { group: THREE.Group; update(t: number, on: boolean): void };
+export type Parquet = {
+  group: THREE.Group;
+  state: { waveX: number };
+  update(t: number, on: boolean): void;
+};
 
-export function createParquetDeformation(): ParquetDeformation {
+export function createParquet(): Parquet {
   const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#9d4edd", "#4cc9f0", "#f8f9fa"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.CapsuleGeometry(size * 0.42, size * 0.8, 6, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
+  const state = { waveX: 0 };
+  const geo = new RoundedBoxGeometry(TILE * 0.94, 0.05, TILE * 0.94, 2, 0.015);
+  const tiles: { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; cx: number; cz: number; checker: number }[] = [];
+  const colA = new THREE.Color("#e8dfca"); // 生成りのタイル
+  const colB = new THREE.Color("#33555e"); // 深緑のタイル
+  const colC = new THREE.Color("#c96f3b"); // 変形後の煉瓦色
+  const colD = new THREE.Color("#e8b64c"); // 変形後の山吹色
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const mat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.55 });
+      const mesh = new THREE.Mesh(geo, mat);
+      const cx = (c - (COLS - 1) / 2) * TILE;
+      const cz = (r - (ROWS - 1) / 2) * TILE;
+      mesh.position.set(cx, 0.025, cz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      tiles.push({ mesh, mat, cx, cz, checker: (r + c) % 2 });
     }
-  } };
+  }
+  // 床の縁の枠
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(COLS * TILE + 0.24, 0.07, ROWS * TILE + 0.24),
+    new THREE.MeshStandardMaterial({ color: "#2c2f36", roughness: 0.85 }),
+  );
+  frame.position.y = -0.015;
+  frame.receiveShadow = true;
+  group.add(frame);
 
+  const tmp = new THREE.Color();
+  return {
+    group,
+    state,
+    update(t, on) {
+      const ph = ((t / LOOP) % 1 + 1) % 1;
+      // 変形の波は左端から右端へ進み、後半で戻る(頭と尻は一様な市松)
+      const wave = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); // 0→1→0
+      const waveX = -COLS * TILE * 0.62 + wave * COLS * TILE * 1.24;
+      state.waveX = waveX;
+      for (const tile of tiles) {
+        // 波の位置に対する進み具合(場所ごとに少しずつ姿が変わる)
+        const local = on
+          ? Math.min(1, Math.max(0, (waveX - tile.cx) / (TILE * 3.2) + 0.5))
+          : 0;
+        const eased = local * local * (3 - 2 * local);
+        // 回転: 市松(0°)から菱形(45°)へ。市松の色で回す向きを変えると模様が編まれる
+        tile.mesh.rotation.y = eased * Math.PI * 0.25 * (tile.checker === 0 ? 1 : -1);
+        tile.mesh.position.y = 0.025 + Math.sin(eased * Math.PI) * 0.035;
+        const from = tile.checker === 0 ? colA : colB;
+        const to = tile.checker === 0 ? colC : colD;
+        tmp.copy(from).lerp(to, eased);
+        tile.mat.color.copy(tmp);
+      }
+    },
+  };
 }

@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "rubber-band-boundary",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2180,
+  order: 360,
   title: "境界のゴム抵抗",
-  aka: ["Rubber Band Boundary"],
-  summary: "端まで来ると動きが重くなり離すと戻るため、行き止まりであることが言葉なしに分かる。デモでは曲線の波の端の弱まりを、境界の抵抗になぞらえた模式として見せる。",
+  aka: ["ラバーバンド", "Rubber banding"],
+  summary: "リストの端を越えて引っ張ると動きが重くなり、離すと弾んで戻る。行き止まりであることが言葉なしに分かる、スクロールの定番フィードバック。",
   loop: 6,
-  uses: ["ui", "diagram"],
+  uses: ["ui"],
   impressions: ["tense", "explanatory"],
-  compare: { off: "端で突然止まるか無限に動く", on: "端を超えると抵抗が増える" },
-  values: ["loop 6s", "count 59 · freq 8", "cycles 2 / loop · amp 0.23", "#0f766e → #5eead4 → #facc15"],
+  compare: { off: "端で急に止まる", on: "端を越えると重くなり、離すと戻る" },
+  values: ["loop 6s", "行き過ぎ 最大 0.41 m"],
 };
 export default meta;

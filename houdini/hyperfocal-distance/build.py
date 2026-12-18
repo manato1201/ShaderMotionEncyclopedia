@@ -1,5 +1,6 @@
-# 過焦点距離で無限遠まで入れるのノードを組んで cook し、結果を確かめる(hython で実行)。
+# 過焦点距離(近景から遠景までピント)のノードを組んで cook し、結果を確かめる(hython で実行)。
 #   hython houdini/hyperfocal-distance/build.py
+# 確認内容: on/off で色が変わること、value に幅があること、time 0 と loop で色が一致すること。
 import os
 import hou
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,9 +27,7 @@ def run(here=HERE):
     add_float(w, "time", "Time", 0.0)
     add_float(w, "loop", "Loop", 5.0)
     add_float(w, "on", "On", 1.0)
-    add_float(w, "freq", "Freq", 6.0)
-    add_float(w, "cycles", "Cycles", 2.0)
-    add_float(w, "amp", "Amp", 0.18)
+    add_float(w, "hyperfocal", "Hyperfocal", 2.4)
     w.setDisplayFlag(True)
 
     def cook(time, on):
@@ -42,16 +41,26 @@ def run(here=HERE):
         pts = g.points()
         vals = [p.attribValue("value") for p in pts]
         colors = [p.attribValue("Cd") for p in pts]
-        return max(vals), colors
+        positions = [p.position() for p in pts]
+        return vals, colors, positions
 
-    on_max, colors0 = cook(0.0, 1.0)
-    off_max, _ = cook(0.0, 0.0)
-    _, colors_loop = cook(5.0, 1.0)
-    assert on_max > 0.3, f"模様の値が小さい ({on_max})"
-    assert off_max < 1e-6, f"on 0 で模様が残った ({off_max})"
-    diff = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors_loop) for i in range(3))
-    assert diff < 1e-4, f"ループの頭と尻で色がずれた ({diff})"
-    return [f"value 最大 on {on_max:.3f} / off {off_max:.6f}・time 0 と 5 の Cd の差 {diff:.2e}"]
+    spread = 0.0
+    diff_onoff = 0.0
+    for frac in (0.23, 0.53, 0.83):
+        vals_on, colors_on, pos_on = cook(5.0 * frac, 1.0)
+        _, colors_off, pos_off = cook(5.0 * frac, 0.0)
+        spread = max(spread, max(vals_on) - min(vals_on))
+        d_col = sum(abs(a[i] - b[i]) for a, b in zip(colors_on, colors_off) for i in range(3)) / len(colors_on)
+        d_pos = sum(abs(a[i] - b[i]) for a, b in zip(pos_on, pos_off) for i in range(3)) / len(pos_on)
+        diff_onoff = max(diff_onoff, d_col + d_pos)
+    _, colors0, pos0 = cook(0.0, 1.0)
+    _, colors_loop, pos_loop = cook(5.0, 1.0)
+    assert spread > 0.02, f"value の幅が小さい ({spread})"
+    assert diff_onoff > 0.005, f"on/off で色・位置が変わらない ({diff_onoff})"
+    diff_loop = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors_loop) for i in range(3))
+    diff_loop = max(diff_loop, max(abs(a[i] - b[i]) for a, b in zip(pos0, pos_loop) for i in range(3)))
+    assert diff_loop < 1e-4, f"ループの頭と尻で色・位置がずれた ({diff_loop})"
+    return [f"value 幅 {spread:.3f}・on/off差 {diff_onoff:.4f}・time 0 と 5 の Cd の差 {diff_loop:.2e}"]
 
 if __name__ == "__main__":
     for line in run():

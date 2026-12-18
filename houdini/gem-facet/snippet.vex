@@ -1,0 +1,24 @@
+// 宝石のファセット(Houdini / Attribute Wrangle・Run Over: Points)
+// 宝石のジオメトリ(面の法線が効く形)の各点に、ファセットの色 Cd と閃光 glint を書く。
+// 面の法線は @N を量子化して面の ID とし、GLSL 版と同じ閃光の明滅を付ける。
+// effect_on = 0 ではくすんだ石の色になる。レンダーでは Cd を発光寄りに回すと閃光が立つ。
+// パラメータ time・loop・sparkle・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float time = chf("time");
+float loop = chf("loop");
+float sparkle = chf("sparkle");
+float effect_on = chf("effect_on");
+float phase = time / loop * TAU;
+vector N = normalize(@N);
+vector L = normalize(set(-0.4, 0.75, 0.5));
+float ndl = max(dot(N, L), 0.0);
+vector gem = set(0.05, 0.35, 0.85);          // サファイアの青(線形)
+vector body = gem * (0.25 + 0.75 * ndl);
+// 面の ID: 法線を量子化してハッシュ
+vector fid = set(floor(N.x * 6.0), floor(N.y * 6.0), floor(N.z * 6.0));
+float tw = rand(fid.x * 12.9898 + fid.y * 78.233 + fid.z * 37.719);
+float glint = pow(0.5 + 0.5 * sin(phase * 3.0 + tw * TAU), 24.0) * ((tw >= 0.55) ? 1.0 : 0.0);
+vector col = body + set(1.0, 1.0, 1.0) * glint * sparkle * effect_on * 1.4;
+col = lerp(col * 0.45 + set(0.03, 0.03, 0.03), col, effect_on);
+v@Cd = col;
+f@glint = glint * effect_on;

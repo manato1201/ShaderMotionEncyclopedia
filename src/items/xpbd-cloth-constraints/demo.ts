@@ -1,39 +1,24 @@
-/* XPBD布拘束のコンプライアンス配分。比較の off は「反復回数で硬さが変わる布」。 */
+/* 布シミュレーションの硬さ(伸びにくく曲がりやすい)。比較の off は「ゴムのように伸びて垂れる布」、on は「長さを保って折り目が波打つ布」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createXpbdClothConstraints } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "xpbd-cloth-constraints",
-  still: 2.10,
+  still: 2.4,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createXpbdClothConstraints();
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.1, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-4.55, 3.97, 7.02);
-    S.target.set(-0.9, 1.2, 0);
-    addDiagram(S.scene, { title: "XPBD布拘束", kind: "grid", off: "反復回数で硬さが変わる布", on: "種別ごとに硬さを配分した布", note: "alpha_tilde=alpha/dt^2", seed: 536 }, [-2.35, 2.0, -1.1], 0.38);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0.8, 2.0, 6.2);
+    S.target.set(0, 1.6, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        subject.update(t, on);
-      },
-      hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
-        return {
-          tag: on ? "種別ごとに硬さを配分した布" : "反復回数で硬さが変わる布",
-          lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 55 · freq 6 · cycles 2`,
-          ],
-        };
-      },
-      select: [subject.group],
+      update(t, on) { subject.update(t, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

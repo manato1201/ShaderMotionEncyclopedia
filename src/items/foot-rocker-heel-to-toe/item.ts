@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "foot-rocker-heel-to-toe",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 2040,
+  order: 120,
   title: "かかとからつま先への転がり",
   aka: ["Foot Rocker Sequence"],
-  summary: "足は平らに着いて平らに離れるのではなく、転がるように接地する。デモでは曲線の波の進みを、支点が後ろから前へ移る転がりになぞらえた模式として見せる。",
+  summary: "歩く足は平らに着いて平らに離れるのではなく、かかとで着いて足裏を転がし、つま先で蹴って離れる。接地点の移動が歩行の自然さを作る。",
   loop: 8,
   uses: ["game", "film"],
-  impressions: ["soft", "calm"],
-  compare: { off: "足裏全体が同時に接地する", on: "支点が前へ移り転がる" },
-  values: ["loop 8s", "count 32 · freq 9", "cycles 4 / loop · amp 0.36", "#f4a261 → #264653 → #e9c46a"],
+  impressions: ["calm", "soft"],
+  compare: { off: "足裏全体が平らに着く", on: "接地点がかかとからつま先へ移る" },
+  values: ["loop 8s", "歩幅 1.5", "足の傾き +24°→−36°"],
 };
 export default meta;

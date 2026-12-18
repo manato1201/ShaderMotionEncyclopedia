@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "arc-motion",
-  cat: "body",
+  cat: "motion-basic",
   kind: "motion",
-  order: 100,
+  order: 30,
   title: "弧を描く動き",
   aka: ["Arc Motion", "アーク", "円弧の軌跡"],
   summary:

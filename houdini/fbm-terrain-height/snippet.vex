@@ -31,7 +31,7 @@ float gnoise(vector p) {
                 lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y), u.z) * 1.4;
 }
 
-float fbm(vector p) {
+float fbm(vector pIn) { vector p = pIn;
     float v = 0.0;
     float amp = 0.5;
     for (int i = 0; i < 5; i++) {

@@ -1,0 +1,66 @@
+// 金属の傷(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッド(2.2 × 1.5)を金属板とみなし、各点に色 Cd と傷の量 scratch、粗さ rough を書く。
+// 傷は方向の違う 3 組の細線で、GLSL 版と同じ式。effect_on = 0 では傷のない金属。
+// パラメータ time・loop・scratch_amt・effect_on は「スペアパラメータを作る」ボタンで出す。
+
+float hash21(float x; float y)
+{
+    float px = frac(x * 123.34);
+    float py = frac(y * 345.45);
+    float d = px * (px + 34.345) + py * (py + 34.345);
+    px += d;
+    py += d;
+    return frac(px * py);
+}
+float vnoise(float x; float y)
+{
+    float ix = floor(x);
+    float iy = floor(y);
+    float fx = frac(x);
+    float fy = frac(y);
+    float ux = fx * fx * (3.0 - 2.0 * fx);
+    float uy = fy * fy * (3.0 - 2.0 * fy);
+    return lerp(lerp(hash21(ix, iy), hash21(ix + 1.0, iy), ux),
+                lerp(hash21(ix, iy + 1.0), hash21(ix + 1.0, iy + 1.0), ux), uy);
+}
+float fbm(float xIn; float yIn) { float x = xIn; float y = yIn;
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * vnoise(x, y);
+        x = x * 2.03 + 11.7;
+        y = y * 2.03 + 5.3;
+        a *= 0.5;
+    }
+    return v;
+}
+
+float scratch_set(float ux; float uy; float dx; float dy; float freq; float seed; float amt)
+{
+    float across = (-dy * ux + dx * uy) * freq;
+    float along = dx * ux + dy * uy;
+    float row = floor(across);
+    float f = frac(across);
+    float rnd = hash21(row, seed);
+    float present = (rnd >= 1.0 - amt * 0.85) ? 1.0 : 0.0;
+    float line = (1.0 - smooth(0.02, 0.10, abs(f - 0.5)));
+    float breaks = smooth(0.35, 0.65, vnoise(along * 7.0, row * 0.37 + seed));
+    return line * present * breaks * (0.4 + 0.6 * frac(rnd * 7.31));
+}
+float scratch_amt = chf("scratch_amt");
+float effect_on = chf("effect_on");
+float ux = @P.x / 2.2 + 0.5;
+float uy = @P.y / 1.5 + 0.5;
+float px = ux * 2.2;
+float py = uy * 1.5;
+float hair = vnoise(px * 6.0, py * 260.0);
+float s1 = scratch_set(px, py, 0.998, 0.060, 90.0, 3.1, scratch_amt);
+float s2 = scratch_set(px, py, 0.722, -0.692, 46.0, 7.7, scratch_amt) * 1.4;
+float s3 = scratch_set(px, py, 0.100, 0.995, 70.0, 12.3, scratch_amt) * 0.8;
+float scratch = clamp(s1 + s2 + s3, 0.0, 1.5) * effect_on;
+vector col = set(0.20, 0.22, 0.26) * (0.45 + 0.3 * hair);
+col *= 1.0 - clamp(scratch, 0.0, 1.0) * 0.55;
+col += set(0.30, 0.30, 0.30) * scratch * 0.12;
+v@Cd = col;
+f@scratch = scratch;
+f@rough = lerp(0.16, 0.55, clamp(scratch, 0.0, 1.0)) + hair * 0.05;

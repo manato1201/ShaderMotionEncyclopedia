@@ -1,0 +1,11 @@
+// タイミングとスペーシング(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 到達点)。@Time だけで決まる。
+float loop = chf("loop");
+float on = chf("on");
+float ph = (@Time % loop) / loop;
+float tri = ph < 0.5 ? ph * 2.0 : 2.0 - ph * 2.0;
+float eased = tri * tri * (3.0 - 2.0 * tri);
+float x = fit(on, 0.0, 1.0, tri, eased);
+f@value = x;
+if (@ptnum == 0) v@P = set(x * 2.4 - 1.2, 0.86 + 0.25 * sin(x * PI), 0);
+else v@P = set(1.2, 0.86, 0);

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "rotate-through-transition",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1100,
+  order: 350,
   title: "回転板(裏返して替わる)",
   aka: ["Rotate Through", "カードフリップ", "裏返し"],
   summary: "場面を貼った板が縦軸で回転し、真横を向いて細くなった瞬間に裏側の次の場面が現れるつなぎ方。カードを裏返す比喩で、表と裏の対比を見せるのに向く。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "入れ替えは真横の 3.0s / 8.0s",
     "ease inOutCubic",
   ],
-  related: ["spin-transition", "fold-transition", "page-curl-turn"],
+  related: ["spin-transition", "fold-transition", "page-curl-turn"]
 };
 export default meta;

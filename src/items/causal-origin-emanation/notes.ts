@@ -9,17 +9,17 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "放射の開閉を時間 t と比較の on だけで決める。位相は t / 5 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "起点からの距離を伝播速度で割った遅延で格子の各要素を順に反応させる最小再現。offでは一斉に反応する。デモ本体は demo.ts 側。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "同心円の計算を位相で進める。freq 14・cycles 4・amp 0.33 がデモとそろう。",
+      notes: "板のuvだけを使う最小再現で、起点からの距離を伝播速度で割った遅延で、各要素の反応開始をずらす。on=1が「触れた場所から近い順に反応が広がる」、on=0が「起点と無関係に全要素が一斉に反応する」。デモの実景そのものではなく、技法の芯の計算だけを取り出した版。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算(起点からの距離を伝播速度で割った遅延で、各要素の反応開始をずらす)を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。板のuvの最小再現。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd がそのまま絵になる。レンダーでは発光(エミッション)に回すと板の絵として光る",
       ],
-      notes: "グリッドの各点に同心円の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点を板のuvとみなす最小再現で、起点からの距離を伝播速度で割った遅延で、各要素の反応開始をずらす。Cdに絵の色、value/effectにon/offの色の差の大きさを書く。on=0では「起点と無関係に全要素が一斉に反応する」になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

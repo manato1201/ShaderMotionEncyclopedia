@@ -7,7 +7,7 @@
 <meta name="description" content="シェーダーの表現と 3D の動き・カメラワークを、動くデモと Three.js・GLSL・HLSL・Houdini の検証済みの作り方で引く参考資料。">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0d10">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d10'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%233fd8c7' stroke-width='2.4'/%3E%3Cpath d='M7 21c4-6 14-6 18 0' fill='none' stroke='%23ffb056' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%278%27%20fill%3D%27%230b0d10%27%2F%3E%3Cg%20transform%3D%27translate%282%202%29%20scale%281.1667%29%27%20fill%3D%27none%27%20stroke-width%3D%271.75%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%278.25%27%20stroke%3D%27%233fd8c7%27%2F%3E%3Cpath%20d%3D%27M4.7%2010.1C6.9%208.3%208.7%2011.9%2010.9%2010.1C13.1%208.3%2014.9%2011.9%2017.1%2010.1C18%209.4%2018.8%209.5%2019.3%2010%27%20stroke%3D%27%233fd8c7%27%2F%3E%3Cpath%20d%3D%27M5.3%2014.7C7.3%2013.1%208.9%2016.5%2010.9%2014.9C12.9%2013.3%2014.5%2016.7%2016.5%2015C17.4%2014.3%2018.1%2014.3%2018.7%2014.8%27%20stroke%3D%27%23ffb056%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <script>
   /* 初回の描画の前にテーマを決める(既定はダーク)。保存が読めなくても続ける */
   try { if (localStorage.getItem("sme.theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) { /* 無視 */ }
@@ -21,10 +21,10 @@
       <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
     <a class="brand" href="#/">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-        <circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
-        <path d="M6.5 21c4.5-6.5 14.5-6.5 19 0" fill="none" stroke="var(--warm)" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="16" cy="16" r="2.2" fill="currentColor"/>
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+        <path class="wave" pathLength="100" d="M4.7 10.1C6.9 8.3 8.7 11.9 10.9 10.1C13.1 8.3 14.9 11.9 17.1 10.1C18 9.4 18.8 9.5 19.3 10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="wave wave-2" pathLength="100" d="M5.3 14.7C7.3 13.1 8.9 16.5 10.9 14.9C12.9 13.3 14.5 16.7 16.5 15C17.4 14.3 18.1 14.3 18.7 14.8" fill="none" stroke="var(--warm)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <span class="brand-text">
         <span class="brand-name">シェーダー・3Dモーション図鑑</span>

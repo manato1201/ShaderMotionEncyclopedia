@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "anamorphic-flare-streak",
-  cat: "screen",
+  cat: "shader-light",
   kind: "shader",
-  order: 2110,
+  order: 30,
   title: "アナモルフィックフレアの横筋",
   aka: ["Anamorphic Flare Streak"],
-  summary: "アナモルフィックレンズでは強い光が横一文字の筋になって伸びる。デモでは縞模様の板として、一方向へだけ伸びる筋の考え方をなぞらえる。",
+  summary: "アナモルフィックレンズでは強い光が横一文字の青い筋になって伸びる。夜の街で街灯と車のヘッドライトから水平の筋が画面を横切る。",
   loop: 4,
   uses: ["film", "ui"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "光源が点のまま", on: "水平の筋が画面を横切る" },
-  values: ["loop 4s", "count 66 · freq 14", "cycles 3 / loop · amp 0.48", "#4361ee → #f72585 → #ffd60a"],
+  compare: { off: "光源が丸くにじむだけ", on: "水平の青い筋が画面を横切る" },
+  values: ["loop 4s", "streak up to 26x", "street lamps 3"],
 };
 export default meta;

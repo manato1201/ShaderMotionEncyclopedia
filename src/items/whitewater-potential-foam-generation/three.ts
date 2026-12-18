@@ -1,49 +1,50 @@
-/* ホワイトウォーター潜在量による泡生成(Three.js)
-   放射の開閉を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* 砕ける波頭の泡(Three.js)
+   波面の砕け具合(クレストの高さと急峻さ)から泡生成ポテンシャルを作り、流れで運ばれて残る泡にする芯。
+   update(t, on) の t は秒、on=false が比較の off。ループ 4s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 4;
-export const COUNT = 102;
-export const FREQ = 8;
-export const CYCLES = 2;
-export const AMP = 0.495;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type WhitewaterPotentialFoamGeneration = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createWhitewaterPotentialFoamGeneration(): WhitewaterPotentialFoamGeneration {
   const group = new THREE.Group();
-  const size = 0.2;
-  void size;
-  const mats = ["#2b2d42", "#8d99ae", "#edf2f4"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 36, 26), mats[1]);
-  core.position.y = 1.3; core.castShadow = true; group.add(core);
-  const petals: THREE.Group[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.position.y = 1.3;
-    pivot.rotation.y = (i / COUNT) * TAU;
-    const petal = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mats[i % 3]);
-    petal.scale.set(0.8, 2.4, 0.8);
-    petal.position.set(0, 0.62, 0);
-    petal.castShadow = true;
-    pivot.add(petal); group.add(pivot); petals.push(pivot);
-  }
+  const geo = new THREE.PlaneGeometry(4.4, 3.0, 64, 42);
+  const base = (geo.attributes.position as THREE.BufferAttribute).array.slice();
+  const sea = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: "#17708c", roughness: 0.4, flatShading: true }));
+  sea.rotation.x = -Math.PI / 2;
+  const foamGeo = new THREE.BufferGeometry();
+  const foamPos = new Float32Array(420 * 3);
+  foamGeo.setAttribute("position", new THREE.BufferAttribute(foamPos, 3));
+  const foamMat = new THREE.PointsMaterial({ color: "#f4fbff", size: 0.075, transparent: true, opacity: 0.95 });
+  const foam = new THREE.Points(foamGeo, foamMat);
+  group.add(sea, foam);
+  const height = (x: number, y: number, ph: number) =>
+    Math.sin((x * 0.85 + y * 0.35 - ph * 2) * TAU) * 0.20
+    + Math.sin((x * 1.45 - y * 0.6 - ph * 3) * TAU + 1.7) * 0.10;
   return { group, update(t, on) {
     const ph = phase(t);
-    const open = on ? 0.5 + pingpong(ph) * (0.45 + AMP) : 0.12;
-    for (let i = 0; i < COUNT; i++) {
-      petals[i]!.rotation.z = open;
-      petals[i]!.rotation.y = (i / COUNT) * TAU + (on ? ph * TAU : 0);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) {
+      pos.setZ(v, height(base[v * 3]!, base[v * 3 + 1]!, ph));
     }
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.45 : 1);
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    // クレストが急峻な場所(砕け具合の大きい所)へ泡を出す
+    let n = 0;
+    for (let k = 0; k < 420; k++) {
+      const x = -2.1 + (k % 42) * 0.1; const y = -1.4 + Math.floor(k / 42) * 0.3;
+      const h = height(x, y, ph);
+      const steep = Math.abs(height(x + 0.08, y, ph) - h) / 0.08;
+      const potential = h > 0.16 && steep > 0.55;
+      foamPos[n * 3] = x; foamPos[n * 3 + 1] = h + 0.05; foamPos[n * 3 + 2] = -y;
+      if (potential) n++;
+    }
+    foamGeo.setDrawRange(0, on ? n : 0);
+    (foamGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
   } };
-
 }

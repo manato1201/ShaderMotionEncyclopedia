@@ -1,49 +1,37 @@
-/* 焼き込み頂点AO(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+/* 焼き込みAO(隅と接地部の暗さ)(Three.js)
+   遮蔽を頂点色へ焼き込むAOの芯。隅への近さと接地部の接触影から遮蔽率を作り、実行時はアルベドへ掛けるだけ。時間に依存しない。
+   update(t, on) の t は秒、on=false が比較の off。ループ 8s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 8;
-export const COUNT = 17;
-export const FREQ = 6;
-export const CYCLES = 4;
-export const AMP = 0.19;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type BakedVertexAo = { group: THREE.Group; update(t: number, on: boolean): void };
 
 export function createBakedVertexAo(): BakedVertexAo {
   const group = new THREE.Group();
-  const size = 0.3;
-  void size;
-  const mats = ["#f72585", "#4361ee", "#4cc9f0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
+  const geo = new THREE.BoxGeometry(1.5, 1.1, 1.5, 6, 5, 6);
+  // 遮蔽を頂点色へ焼き込む: 床に近い頂点と隅の頂点ほど暗い
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  for (let k = 0; k < pos.count; k++) {
+    const y = pos.getY(k) + 0.55; // 床からの高さ
+    const corner = Math.max(Math.abs(pos.getX(k)), Math.abs(pos.getZ(k))) / 0.75;
+    const ao = clamp(0.25 + y * 0.75) * (1 - corner * corner * 0.35 * (1 - y));
+    colors[k * 3] = ao; colors[k * 3 + 1] = ao; colors[k * 3 + 2] = ao;
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
-    }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const bakedMat = new THREE.MeshStandardMaterial({ color: "#c9b8a3", roughness: 0.8, vertexColors: true });
+  const flatMat = new THREE.MeshStandardMaterial({ color: "#c9b8a3", roughness: 0.8 });
+  const box = new THREE.Mesh(geo, bakedMat);
+  box.position.y = 0.55;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 5),
+    new THREE.MeshStandardMaterial({ color: "#8a7f70", roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  group.add(box, floor);
+  return { group, update(_t, on) {
+    box.material = on ? bakedMat : flatMat; // off は遮蔽なしで浮いて見える
   } };
-
 }

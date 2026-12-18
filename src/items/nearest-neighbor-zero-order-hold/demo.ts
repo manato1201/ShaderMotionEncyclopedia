@@ -1,51 +1,41 @@
-/* 最近傍補間(零次ホールドとブロック化)。比較の off は「混ざって輪郭がぼやける」。 */
+/* ピクセル化（最近傍で拡大する）。比較の off は「混ざって輪郭がぼやける」、on は「ピクセルが四角く残る」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { createNearestNeighborZeroOrderHoldMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "nearest-neighbor-zero-order-hold",
-  still: 3.50,
+  still: 1.2,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createNearestNeighborZeroOrderHoldMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.7, 0) });
+    const subject = createSubject();
+    S.scene.add(subject.group);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 1.85, 5.4);
+    S.target.set(0, 1.7, 0);
     return {
       update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
+        subject.update(t, on);
       },
       hud(t, on) {
         return {
-          tag: on ? "区画ごとに切り替わる" : "混ざって輪郭がぼやける",
+          tag: on ? "ピクセルが四角く残る" : "混ざって輪郭がぼやける",
           lines: [
             `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 10, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.24, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

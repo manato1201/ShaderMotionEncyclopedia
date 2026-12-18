@@ -1,0 +1,26 @@
+// クレーンショット(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(低い位置で固定)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float ct = time - floor(time / 10.0) * 10.0;
+ float cu = (ct < 6.0) ? clamp((ct - 1.0) / 4.0, 0.0, 1.0) : 1.0 - clamp((ct - 6.0) / 4.0, 0.0, 1.0);
+ cu = (cu < 0.5) ? 4.0 * cu * cu * cu : 1.0 - pow(-2.0 * cu + 2.0, 3.0) / 2.0;
+ cu *= on;
+ float az = radians(-32.0 + cu * 64.0);
+ float px = @P.x; float pz = @P.z;
+ @P.x = px * cos(az) - pz * sin(az);
+ @P.z = px * sin(az) + pz * cos(az);
+ @P.y -= cu * 3.9;
+ v@Cd = lerp({0.85,0.82,0.78}, {1.0,0.85,0.55}, cu * 0.7);
+ f@effect = cu;

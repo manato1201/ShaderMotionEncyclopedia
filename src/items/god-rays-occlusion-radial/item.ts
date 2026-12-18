@@ -1,18 +1,18 @@
-/* ゴッドレイ(遮蔽マスクの放射集積) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* ゴッドレイ(木漏れ日の光の筋) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "god-rays-occlusion-radial",
-  cat: "screen",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2190,
-  title: "ゴッドレイ(遮蔽マスクの放射集積)",
+  order: 130,
+  title: "ゴッドレイ(木漏れ日の光の筋)",
   aka: ["God Rays"],
-  summary: "木漏れ日の筋は、遮蔽物の隙間を通った光だけが伸びることで生まれる。デモでは放射状に開く要素として、隙間の方向へ伸びる筋をなぞらえる。",
+  summary: "朝の森では、木々の隙間を通った太陽光だけが筋になって地面へ届く。筋は光源から放射し、遮蔽物の影の方向では途切れ、筋の中では塵が光る。",
   loop: 8,
   uses: ["film", "ui"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "光源の周りが均一に明るい", on: "隙間の方向へ筋が伸びる" },
-  values: ["loop 8s", "count 90 · freq 15", "cycles 3 / loop · amp 0.24", "#606c38 → #dda15e → #fefae0"],
+  compare: { off: "均一に明るいだけ", on: "隙間の方向へ光の筋が伸びる" },
+  values: ["loop 8s", "shafts 5", "dust 220"],
 };
 export default meta;

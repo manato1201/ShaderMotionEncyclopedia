@@ -1,18 +1,18 @@
-/* 挿入画で細部と時間をつなぐ — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 挿入画(手元の寄り) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "insert-cutaway-detail",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 2130,
-  title: "挿入画で細部と時間をつなぐ",
+  order: 150,
+  title: "挿入画(手元の寄り)",
   aka: ["Insert Shot"],
-  summary: "時計や手紙の寄りの画は、説明なしに情報を渡す。デモでは点群と中心の核として、全体の中の細部へ注意が集まる模式を見せる。",
+  summary: "部屋の全景の途中で机の上の懐中時計と鍵へカットして寄ると、細部と時刻が伝わり、時間の経過もつなげる。映像編集の基本の画のつなぎ方。",
   loop: 6,
-  uses: ["film", "ui"],
-  impressions: ["brisk", "bold"],
-  compare: { off: "細部が見えず情報が伝わらない", on: "細部の画が情報を補う" },
-  values: ["loop 6s", "count 24 · freq 14", "cycles 1 / loop · amp 0.48", "#b388ff → #651fff → #84ffff"],
+  uses: ["film"],
+  impressions: ["calm", "explanatory"],
+  compare: { off: "寄らないので細部が見えない", on: "挿入画で時計と鍵を見せる" },
+  values: ["loop 6s", "寄り 2.0–4.3s", "寄りで時計まで約1.5→1.3"],
 };
 export default meta;

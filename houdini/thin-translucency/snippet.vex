@@ -1,0 +1,87 @@
+// 薄い葉の透過光(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 葉の地色に葉脈の暗い線を引き、太陽の位置に近い薄い部分ほど黄緑に透かす。
+// on = 0 が「表から見た暗い葉」、on = 1 が「透けて光る葉」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・trans_amt・vein_amt は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float transAmt; float veinAmt)
+{
+    vector2 p = uv;
+    float ang = ph * TAU;
+    // 葉の地色: 深緑の濃淡
+    float mottling = fbm(p * 9.0);
+    vector leaf = lerp(set(0.045, 0.16, 0.05), set(0.10, 0.30, 0.09), mottling);
+    // 葉脈: 中央の主脈と斜めの側脈
+    float mainVein = exp(-abs(p.x - 0.5) * 42.0);
+    float sidePhase = abs(frc((p.y * 7.0 - abs(p.x - 0.5) * 2.6)) - 0.5);
+    float sideVein = exp(-sidePhase * 26.0) * smooth(0.02, 0.12, abs(p.x - 0.5));
+    float vein = clamp(mainVein + sideVein * 0.8, 0.0, 1.0);
+    leaf *= 1.0 - vein * veinAmt * 0.45;
+    // 太陽の位置(左右に揺れる)と、葉の薄さ
+    vector2 sunPos = set(0.5 + 0.22 * sin(ang), 0.72 + 0.08 * sin(ang * 2.0));
+    float sunDist = length((p - sunPos) * set(1.3, 1.0));
+    float backlight = exp(-sunDist * 2.1);
+    float thin = 1.0 - vein * 0.75;
+    thin *= 0.55 + 0.45 * mottling;
+    float edgeDark = smooth(0.0, 0.10, min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y)));
+    thin *= 0.35 + 0.65 * edgeDark;
+    // 透過光: 薄い所が黄緑に透ける
+    vector glowCol = lerp(set(0.35, 0.62, 0.12), set(0.78, 0.92, 0.35), backlight);
+    vector col = leaf + glowCol * backlight * thin * transAmt * on * 1.15;
+    // 表の光(off でも残る弱い陰影)
+    col += set(0.05, 0.08, 0.04) * (0.5 + 0.5 * sin(ang * 2.0 + p.y * 3.0));
+    // 葉脈は透けても暗く残る
+    col *= 1.0 - vein * veinAmt * 0.30 * on;
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float trans_amt = chf("trans_amt");
+float vein_amt = chf("vein_amt");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, trans_amt, vein_amt);
+vector col_off = shade(uv, ph, 0.0, trans_amt, vein_amt);
+v@Cd = col;
+f@effect = length(col - col_off);

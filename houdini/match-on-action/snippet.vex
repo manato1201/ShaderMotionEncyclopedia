@@ -1,25 +1,65 @@
-// 動作の途中で切ってつなぐ(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 動作の途中で切ってつなぐ(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 動作の位相を保ったまま背景だけを切り替え、継ぎ目を気づかれにくくする。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「跳躍の途中で画が変わっても動作が続いて見える」、on = 0 が「着地して止まってから切り替わり継ぎ目が目立つ」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 人物は模式図。芯は、切り替え時刻でも位置と速度(放物線の位相)を連続に保つこと。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float jumpPh = lerp(frac(ph * 2.0), frac(ph), on);
+    float x = lerp(-0.62, 0.62, frac(ph));
+    float y = -0.22 + 0.62 * 4.0 * jumpPh * (1.0 - jumpPh) * ((0.85) >= (jumpPh) ? 1.0 : 0.0);
+    float cut = ((ph) >= (0.5) ? 1.0 : 0.0);
+    vector indoor = lerp(set(0.62, 0.55, 0.46), set(0.78, 0.72, 0.62), uv.y);
+    vector rooftop = lerp(set(0.45, 0.62, 0.85), set(0.78, 0.86, 0.95), uv.y);
+    vector col = lerp(indoor, rooftop, cut);
+    col = lerp(col, set(0.36, 0.34, 0.32), ((0.20) >= (uv.y) ? 1.0 : 0.0));
+    vector2 hip = set(x, y);
+    vector2 shoulder = hip + set(0.06, 0.30);
+    col = lerp(col, set(0.22, 0.34, 0.62), (1.0 - smooth(0.066, 0.075, segd(p, hip, shoulder))));
+    col = lerp(col, set(0.96, 0.80, 0.66), (1.0 - smooth(0.086, 0.095, length(p - (shoulder + set(0.02, 0.14))))));
+    float legSwing = sin(jumpPh * TAU) * 0.18;
+    col = lerp(col, set(0.18, 0.20, 0.28), (1.0 - smooth(0.042, 0.05, segd(p, hip, hip + set(-0.16 + legSwing, -0.30)))));
+    col = lerp(col, set(0.18, 0.20, 0.28), (1.0 - smooth(0.042, 0.05, segd(p, hip, hip + set(0.18 - legSwing, -0.26)))));
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(1.000, 0.820, 0.400);
-vector colorB = set(0.937, 0.278, 0.435);
-vector colorC = set(0.067, 0.541, 0.698);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

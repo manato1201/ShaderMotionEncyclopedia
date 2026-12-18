@@ -1,0 +1,27 @@
+// 熱波のゆらぎ(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・strength は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float envelope = exp(-abs(y - 0.1) * 2.2);
+        float wobble = sin(y * 22.0 - ph * 18.8496 + sin(x * 4.0) * 2.0);
+        float qx = x + wobble * chf("strength") * 8.0 * envelope * on;
+        float building = ((y) >= (0.0) ? 1.0 : 0.0) * ((0.25 + 0.3 * abs(sin(floor(qx * 2.0) * 2.7))) >= (y) ? 1.0 : 0.0);
+        vector cd = lerp({0.2, 0.2, 0.22}, {0.6, 0.8, 0.95}, smooth(-0.1, 0.9, y));
+        cd = lerp(cd, {0.55, 0.58, 0.62}, building);
+        cd = lerp(cd, {0.18, 0.19, 0.21}, (1.0 - smooth(-0.3, 0.02, y)));
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

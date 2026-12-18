@@ -1,7 +1,57 @@
-// 層を剥がして前後を見せる(Houdini / Attribute Wrangle・Run Over: Points)
-// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
-float gap = 0.12 + 0.85 * (0.5 - 0.5 * cos(2 * PI * @Time / 8.0));
-f@cue = @ptnum / 6.0;
-v@P.z = -@ptnum * gap;
-v@P.x += (@ptnum - 2) * 0.35 * (gap - 0.12) / 0.85;
-v@Cd = lerp(set(0.05, 0.7, 0.62), set(1.0, 0.55, 0.15), f@cue);
+// 半透明レイヤーの分解(深度ピーリング)(Houdini / Attribute Wrangle・Run Over: Points)
+// 前回抜いた深度より奥で最も手前の層を1枚ずつ剥がし、前から後ろへ透過率を更新しながら合成する深度ピーリングの芯。offは提出順のまま合成して前後が崩れる。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
+vector2 p = uv - 0.5;
+float ph = frac(time / loop);
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float transmittance = 1.0;
+vector accum = set(0.0, 0.0, 0.0);
+float prevDepth = -1.0;
+for (int peelPass = 0; peelPass < 5; peelPass++) {
+  float bestDepth = 1e9; vector bestCol = set(0.0, 0.0, 0.0); float bestAlpha = 0.0;
+  for (int i = 0; i < 5; i++) {                            // 層の候補を走査
+    float fi = float(i);
+    float depth = 0.18 + 0.16 * frac(fi * 0.618);         // 提出順と深度順がずれる
+    vector layerCol = lerp(colA, colB, fi / 4.0);
+    layerCol = lerp(layerCol, colC, frac(fi * 0.37));
+    float alpha = 0.38;
+    float take = 0.0;
+    if (on > 0.5) {                                        // ピーリング: 次に手前の層
+      take = (depth > prevDepth && depth < bestDepth) ? 1.0 : 0.0;
+    } else {                                               // off: 提出順そのまま
+      take = (i == peelPass) ? 1.0 : 0.0;
+    }
+    if (take > 0.5) { bestDepth = depth; bestCol = layerCol; bestAlpha = alpha; }
+  }
+  prevDepth = bestDepth;
+  float cover = (1.0 - smooth(0.40, 0.42, max(abs(p.x), abs(p.y) * 1.25)));
+  float a = bestAlpha * cover * amt;
+  accum += transmittance * a * bestCol;                    // 前から後ろへ合成
+  transmittance *= (1.0 - a);                              // 透過率を更新
+}
+col = accum + set(0.10, 0.11, 0.13) * transmittance;
+value = dot(accum, set(0.333, 0.333, 0.333)) + (1.0 - transmittance) * 0.5;
+disp = set(0.0, 0.0, (1.0 - transmittance) * 0.05);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

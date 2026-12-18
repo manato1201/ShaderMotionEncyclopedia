@@ -1,18 +1,18 @@
-/* 全身IKと重心の釣り合い — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 全身IK(重心を保って手を伸ばす) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "full-body-ik-balance",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2260,
-  title: "全身IKと重心の釣り合い",
+  order: 160,
+  title: "全身IK(重心を保って手を伸ばす)",
   aka: ["Full Body IK Balance"],
-  summary: "物に手を伸ばすと体全体が傾いて重心を保つため、一部の関節だけを解くより自然な姿勢になる。デモでは連なり全体が目標と釣り合いに合わせて動く様子として見せる。",
+  summary: "物に手を伸ばすと体全体が傾いて重心を保つ。一部の関節だけを解くより、腰の寄り・体幹の傾き・反対の腕の釣り合いまで含めた全身IKの方が自然な姿勢になる。",
   loop: 6,
   uses: ["game", "diagram"],
   impressions: ["bold", "explanatory"],
-  compare: { off: "腕だけが伸びて体は静止", on: "全身が重心を保って動く" },
-  values: ["loop 6s", "count 57 · freq 6", "cycles 4 / loop · amp 0.33", "#b45309 → #fcd34d → #38bdf8"],
+  compare: { off: "腕だけ伸びて届かない", on: "全身が重心を保って届く" },
+  values: ["loop 6s", "棚の玉", "手と玉の距離表示"],
 };
 export default meta;

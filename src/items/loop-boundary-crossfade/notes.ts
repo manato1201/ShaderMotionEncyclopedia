@@ -1,36 +1,36 @@
-/* ループ境界のクロスフェード — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* ループの継ぎ目を溶かすクロスフェード — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/loop-boundary-crossfade.glsl|.hlsl・houdini/loop-boundary-crossfade/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "境目の前後で二重像が現れて消える所を見る。重ねる区間が長いほど跳びが薄まる点も確認する。",
+  lookFor: "ステージ上で踊る人物のループの境目(腕が上がり切った直後)を見る。onでは終わりの姿勢(右)が薄れながら始まりの姿勢(左)が半透明で現れ、二重像になる。offでは一瞬で腕の位置が戻る。",
   caution: "重ね区間では二重像や明るさの変化が出る。動きの速い素材ではごまかしが効きにくい。",
-  tips: ["重ね区間を素材に合わせて取る", "明るさの合計を保つ"],
+  tips: ["重ね区間はループの1〜2割が目安", "位置の跳びが大きい素材ほど重ねを長くする"],
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 5 の小数部で、係数は整数周期(3)なのでループの頭と尻が一致する。",
+      notes: "同じ人物を2体置き、境目の18%で尾の姿勢と頭の姿勢の不透明度を入れ替える。offでは1体だけを描いて姿勢の跳びを見せる。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "勾配の計算を位相で進める。freq 8・cycles 3・amp 0.48 がデモとそろう。",
+      notes: "ループ尾と頭の姿勢を重ね区間でアルファ混合し、跳びを二重像へ置き換えるクロスフェードの芯。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に勾配の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

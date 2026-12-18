@@ -1,25 +1,39 @@
-// 粗い屈折のBTDF(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// すりガラスのぼけた透過(VEX / Attribute Wrangle, Run Over: Points)
+// 微小面の傾き分布(WalterのGGX型)から屈折方向のばらつきを標本化し、
+// 向こうの景色を平均してぼかす。粗さで広がりが変わる。
+// on = 1 が技法側、0 が比較側(透明で向こうがはっきり見える)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float roughness = chf("roughness");  // 粗さ(0.45〜0.85) (既定 0.65)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.655, 0.953, 0.816);
-vector colorB = set(0.220, 0.741, 0.973);
-vector colorC = set(0.118, 0.161, 0.231);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float rough = lerp(0.45, 0.85, 1.0 - abs(1.0 - 2.0 * ph)) * (roughness / 0.65);
+vector accum = set(0.0, 0.0, 0.0);
+for (int k = 0; k < 16; k++) {
+  float xi1 = (float(k) + 0.5) / 16.0;
+  float xi2 = frac(float(k) * 0.6180339887);
+  float slope = rough * sqrt(xi1 / max(1.0 - xi1, 0.001));
+  slope = min(slope, 2.2);
+  float ang = xi2 * TAU;
+  vector2 offset = set(cos(ang), sin(ang)) * slope * 0.045;
+  if (on < 0.5) offset = set(0.0, 0.0);
+  vector2 q = uv + offset;
+  vector scene = lerp(set(0.45, 0.68, 0.92), set(0.85, 0.92, 0.98), q.y);
+  float ridge = 0.52 + 0.15 * sin(q.x * 7.0 + 1.0);
+  if (q.y < ridge) scene = lerp(set(0.22, 0.45, 0.30), set(0.50, 0.68, 0.40), q.y);
+  float sunD = length(set((q.x - 0.72) * 1.5, q.y - 0.80));
+  if (sunD < 0.085) scene = set(1.0, 0.88, 0.55);
+  float trunk = abs(q.x - 0.30) < 0.018 && q.y < 0.62 ? 1.0 : 0.0;
+  if (trunk > 0.5) scene = set(0.35, 0.24, 0.16);
+  float crown = length(set((q.x - 0.30) * 1.5, q.y - 0.68)) < 0.14 ? 1.0 : 0.0;
+  if (crown > 0.5) scene = set(0.18, 0.48, 0.26);
+  accum += scene;
+}
+vector col = accum / 16.0;
+float frame = (1.0 - smooth(0.006, 0.015, abs(max(abs(uv.x - 0.5), abs(uv.y - 0.5)) - 0.48)));
+col = lerp(col, set(0.25, 0.22, 0.20), frame);
+float value = rough;
+@Cd = col;
+f@value = value;

@@ -1,25 +1,36 @@
-// 予告による予測可能性(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 次のカードが覗くUI(横スクロールの予告)(VEX / Attribute Wrangle, Run Over: Points)
+// カード幅と覗き幅(13%)からレイアウトを計算し、送り量に応じて
+// カード列を平行移動する。off は全幅カードで次が見えない。
+// on = 1 が技法側、0 が比較側(次が見えず送れるか分からない)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float peek = chf("peek");  // 覗き幅(カード幅比) (既定 0.13)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.745, 0.071, 0.235);
-vector colorB = set(0.992, 0.643, 0.686);
-vector colorC = set(0.639, 0.902, 0.208);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float cardW = on > 0.5 ? 1.0 / (1.0 + peek) : 1.0;
+float gap = 0.035;
+float scroll = floor(ph * 5.0) + smooth(0.55, 0.95, frac(ph * 5.0));
+float x = uv.x + scroll * (cardW + gap);
+float idx = floor(x / (cardW + gap));
+float localX = frac(x / (cardW + gap));
+float inCard = smooth(0.0, 0.02, localX) * (1.0 - smooth(0.98, 1.0, localX));
+float inY = smooth(0.16, 0.19, uv.y) * (1.0 - smooth(0.81, 0.84, uv.y));
+float hash = frac(sin(idx * 127.1) * 43758.5453);
+vector cardCol = lerp(set(0.20, 0.45, 0.75), set(0.90, 0.55, 0.25), hash);
+cardCol = lerp(cardCol, set(0.95, 0.95, 0.97), (1.0 - smooth(0.60, 0.62, uv.y)) * 0.9);
+float photo = smooth(0.10, 0.12, localX) * (1.0 - smooth(0.88, 0.90, localX)) * smooth(0.66, 0.68, uv.y) * (1.0 - smooth(0.78, 0.80, uv.y));
+cardCol = lerp(cardCol, lerp(set(0.35, 0.65, 0.85), set(0.95, 0.75, 0.45), localX), photo);
+vector col = set(0.10, 0.11, 0.15);
+col = lerp(col, cardCol, inCard * inY);
+float dots = 0.0;
+for (int k = 0; k < 5; k++) {
+  float d = length(set((uv.x - (0.38 + float(k) * 0.06)) * 1.6, uv.y - 0.08));
+  float isActive = abs(float(k) - (scroll - floor(scroll / 5.0) * 5.0)) < 0.5 ? 1.0 : 0.0;
+  dots = max(dots, (1.0 - smooth(0.010, 0.018, d)) * (0.35 + 0.65 * isActive));
+}
+col = lerp(col, set(0.95, 0.85, 0.60), dots);
+float value = inCard * inY;
+@Cd = col;
+f@value = value;

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "stagger-reading-order",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2090,
+  order: 460,
   title: "読み順に沿った段階遅延",
   aka: ["Stagger in Reading Order"],
   summary: "要素が読む順に現れるため、視線は自然に次へ進み、全体の構造も把握しやすい。デモでは列の波が順序どおりに進む様子を、段階遅延の模式として見せる。",

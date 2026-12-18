@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "exit-faster-than-enter",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2080,
+  order: 140,
   title: "退場は入場より速く弱く",
   aka: ["Exit-Enter Pairing"],
-  summary: "去るものに注意を奪われず、来るものへ視線が移るため、変化の主役が明確になる。デモでは要素の組み立てと解体の往復を入退場の模式として見せ、退場を短くする時間差は考え方として示す。",
+  summary: "画面が切り替わるとき、去る要素は短く弱く消し、来る要素は丁寧に入れる。注意が新しい内容へ移り、去るものに奪われない。",
   loop: 6,
   uses: ["ui", "diagram"],
   impressions: ["brisk", "explanatory"],
   compare: { off: "退場と入場が同じ強さ", on: "退場は短く、入場は丁寧" },
-  values: ["loop 6s", "count 61 · freq 10", "cycles 4 / loop · amp 0.53", "#9d174d → #f9a8d4 → #60a5fa"],
+  values: ["loop 6s", "enter 550ms", "exit 200ms"],
 };
 export default meta;

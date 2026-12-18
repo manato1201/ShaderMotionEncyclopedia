@@ -1,18 +1,18 @@
-/* 色付き透過影 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 色ガラスの色付き影(ステンドグラス) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "translucent-colored-shadows",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 2470,
-  title: "色付き透過影",
+  order: 670,
+  title: "色ガラスの色付き影(ステンドグラス)",
   aka: ["Translucent Colored Shadows"],
-  summary: "色ガラスのような素材では影が黒くならず透過色に染まるため、深度と一緒に透過色を保存する。デモでは色のついた影が板に落ちる様子として見せる。",
+  summary: "色ガラスのような素材では影が黒くならず透過色に染まる。深度と一緒に透過色を保存すると、ステンドグラスの光の斑が再現できる。デモは影マップではなく、床へ色の斑を直接投影する近似で見せる。",
   loop: 6,
   uses: ["ui", "diagram"],
   impressions: ["brisk", "explanatory"],
   compare: { off: "黒い影だけ", on: "透過色に染まる影" },
-  values: ["loop 6s", "count 55 · freq 4", "cycles 2 / loop · amp 0.57", "#90caf9 → #1b263b → #f1fa8c"],
+  values: ["loop 6s", "色ガラス6枚", "床の色の斑"],
 };
 export default meta;

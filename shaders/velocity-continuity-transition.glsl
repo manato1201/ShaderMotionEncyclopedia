@@ -1,36 +1,51 @@
-// 速度ベクトルの連続性でつなぐ遷移(GLSL / インスタンス描画)
-// 道の移動の芯になる位相の計算を頂点シェーダーで再現する。
-// gl_InstanceID から何個目かを知り、時間だけで位置を決める。係数は整数周期なのでループが一致する。
-// @harness geometry=sphere radius=0.09 instances=48
-
+// 速度を保つマッチ遷移(GLSL)
+// 放物線の位置・速度をカットの前後で連続させる。背景だけが替わる。
+// off はカットで水平速度を反転・増幅する。
+// uOn = 1 が技法側、0 が比較側(カットで速度が跳んで切れる)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
-uniform float uTime;    // 秒
-uniform float uLoop;    // @default 4
-uniform float uCount;   // @default 48
-uniform float uFreq;    // @default 6
-uniform float uCycles;  // @default 4
-uniform float uAmp;     // @default 0.375
+varying vec2 vUv;
 varying vec3 vNormalW;
-varying float vIndex;
-const float TAU = 6.28318530718;
 void main() {
-  float i = float(gl_InstanceID);
-  float u = i / max(uCount - 1.0, 1.0);
-  float ph = fract(uTime / uLoop);
-  float wave = sin((u * uFreq + ph * uCycles) * TAU);
-  vec3 center = vec3((u - 0.5) * 4.2, 1.0 + wave * uAmp, cos((u * uFreq * 0.5 + ph * uCycles) * TAU) * 0.45);
-  vNormalW = normal;
-  vIndex = u;
-  gl_Position = projectionMatrix * viewMatrix * vec4(center + position, 1.0);
+  vUv = uv;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
+uniform float uTime; // @default 0
+uniform float uLoop; // @default 4
+uniform float uOn; // @default 1
+uniform float uSpeedX; // @default 3.1  水平速度
+varying vec2 vUv;
 varying vec3 vNormalW;
-varying float vIndex;
+const float TAU = 6.28318530718;
 void main() {
-  vec3 L = normalize(vec3(-0.4, 0.8, 0.5));
-  float ndl = max(dot(normalize(vNormalW), L), 0.0);
-  vec3 base = mix(vec3(0.024, 0.839, 0.627), vec3(0.067, 0.541, 0.698), vIndex);
-  base = mix(base, vec3(0.027, 0.231, 0.298), smoothstep(0.75, 1.0, vIndex));
-  gl_FragColor = vec4(base * (0.25 + 0.85 * ndl), 1.0);
+  vec2 uv = vUv;
+  float ph = fract(uTime / uLoop);
+  float tSec = ph * 4.0;
+  float night = tSec >= 2.0 ? 1.0 : 0.0;
+  vec3 col = mix(mix(vec3(0.55, 0.78, 0.92), vec3(0.85, 0.92, 0.98), uv.y),
+                 mix(vec3(0.05, 0.07, 0.16), vec3(0.12, 0.16, 0.32), uv.y), night);
+  float ground = (1.0 - smoothstep(0.19, 0.20, uv.y));
+  col = mix(col, mix(vec3(0.35, 0.60, 0.35), vec3(0.16, 0.17, 0.22), night), ground);
+  float value = 0.0;
+  for (int k = 8; k >= 0; k--) {
+    float bt = tSec - float(k) * 0.09;
+    float lt = bt - floor(bt / 4.0) * 4.0;
+    float segT = fract(lt);
+    float by = 0.24 + 0.52 * 4.0 * segT * (1.0 - segT);
+    float bx = 0.08 + uSpeedX * 0.068 * lt;
+    if (uOn < 0.5 && lt >= 2.0) {
+      float after = lt - 2.0;
+      bx = 0.08 + uSpeedX * 0.068 * 2.0 - uSpeedX * 0.05 * after;
+      float seg2 = fract(2.0 + after * 1.6);
+      by = 0.24 + 0.52 * 4.0 * seg2 * (1.0 - seg2);
+    }
+    float d = length(vec2((uv.x - bx) * 1.55, uv.y - by)) - (k == 0 ? 0.055 : 0.040);
+    float mask = (1.0 - smoothstep(-0.012, 0.012, d));
+    vec3 ballCol = k == 0 ? vec3(0.88, 0.32, 0.26) : vec3(0.95, 0.62, 0.35);
+    col = mix(col, ballCol, mask * (k == 0 ? 1.0 : 0.45));
+    if (k == 0) value = mask;
+  }
+  gl_FragColor = vec4(col, 1.0);
 }

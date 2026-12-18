@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "fade-to-black",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1000,
+  order: 150,
   title: "黒へのフェード(暗転)",
   aka: ["Fade to Black", "暗転", "フェードアウト・イン"],
   summary: "場面の終わりに画面全体を黒へ落とし、真っ暗な一瞬に場面を入れ替えてから次の場面を明るく戻す。時間の経過や章の区切りを、言葉なしで伝えるいちばん素直なつなぎ方。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "暗さ = sin(πp)、p は遷移の進行",
     "保持なし(山の一点で入れ替え)",
   ],
-  related: ["dip-to-white", "cross-dissolve-scenes", "iris-wipe"],
+  related: ["dip-to-white", "cross-dissolve-scenes", "iris-wipe"]
 };
 export default meta;

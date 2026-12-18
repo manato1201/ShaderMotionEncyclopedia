@@ -1,6 +1,7 @@
-// レンズ歪み補正(HLSL / Shader Model 6.0)
-// GLSL 版と同じ格子の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。
-// 時間は位相 ph = frac(Time / Loop) で使い、係数は整数周期(Cycles)なのでループの頭と尻が一致する。
+// レンズ歪み補正(樽型に曲がった直線を戻す)(HLSL / Shader Model 6.0)
+// 半径の3次式 r(1+k1 r^2) の歪みモデル。on は固定点反復で逆写像を
+// 解いて標本座標を引き直し、直線を戻す。
+// On = 1 が技法側、0 が比較側(直線が樽型に曲がっている)。GLSL 版と同じ計算。
 // @verify vs_6_0 VSMain
 // @verify ps_6_0 PSMain
 
@@ -11,15 +12,7 @@ cbuffer PerObject : register(b0)
     float Time;
     float Loop;
     float On;
-    float Freq;
-    float Cycles;
-    float Amp;
-    float3 ColorA;
-    float _pad0;
-    float3 ColorB;
-    float _pad1;
-    float3 ColorC;
-    float _pad2;
+    float K1;  // 歪み係数k1 (既定 -0.32)
 };
 static const float TAU = 6.28318530718;
 struct VSIn { float3 pos : POSITION; float2 uv : TEXCOORD0; };
@@ -33,13 +26,28 @@ VSOut VSMain(VSIn In)
 }
 float4 PSMain(VSOut In) : SV_Target
 {
-    float2 p = In.uv - 0.5;
-    float r = length(p) * 2.0;
-    float ang = atan2(p.y, p.x);
+    float2 uv = In.uv;
     float ph = frac(Time / Loop);
-    float2 g = abs(frac(In.uv * Freq + ph * Cycles) - 0.5); float v = smoothstep(0.42, 0.5, max(g.x, g.y));
-    float3 pat3 = lerp(ColorA, ColorB, smoothstep(0.15, 0.85, v));
-    pat3 = lerp(pat3, ColorC, smoothstep(0.82, 0.98, v) * 0.85);
-    float3 base = lerp(ColorA * 0.22, ColorA * 0.38, In.uv.y);
-    return float4(lerp(base, pat3, On), 1.0);
+  float2 p = (uv - 0.5) * 2.0;
+  p.x *= 1.45;
+  float r2 = dot(p, p);
+  float2 q = p * (1.0 + K1 * r2);
+  if (On > 0.5) {
+    q = p;
+    for (int k = 0; k < 5; k++) {
+      q = p / max(1.0 + K1 * dot(q, q), 0.25);
+    }
+  }
+  float2 g = float2(q.x / 1.45 * 0.5 + 0.5 + 0.04 * sin(ph * TAU), q.y * 0.5 + 0.5);
+  float2 cell = abs(frac(g * float2(9.0, 7.0)) - 0.5);
+  float lineMask = smoothstep(0.46, 0.50, max(cell.x, cell.y));
+  float win = (frac(g.x * 9.0) > 0.25 && frac(g.x * 9.0) < 0.75 && frac(g.y * 7.0) > 0.25 && frac(g.y * 7.0) < 0.75) ? 1.0 : 0.0;
+  float3 col = lerp(float3(0.55, 0.68, 0.85), float3(0.30, 0.42, 0.60), g.y);
+  col = lerp(col, float3(0.82, 0.78, 0.70), (1.0 - smoothstep(-0.02, 0.02, abs(g.y - 0.52) - 0.48)));
+  col = lerp(col, float3(0.25, 0.38, 0.55), win * 0.85);
+  col = lerp(col, float3(0.16, 0.14, 0.12), lineMask);
+  float frame = (1.0 - smoothstep(0.004, 0.012, abs(max(abs(uv.x - 0.5), abs(uv.y - 0.5)) - 0.485)));
+  col = lerp(col, float3(0.08, 0.08, 0.10), frame);
+  float value = clamp(r2 * 0.5, 0.0, 1.0);
+    return float4(col, 1.0);
 }

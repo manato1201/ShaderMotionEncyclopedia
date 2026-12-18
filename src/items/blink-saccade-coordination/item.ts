@@ -1,18 +1,18 @@
-/* まばたきと視線移動の協調 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* まばたきと視線の跳躍 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "blink-saccade-coordination",
-  cat: "body",
+  cat: "motion-character",
   kind: "motion",
-  order: 2110,
-  title: "まばたきと視線移動の協調",
+  order: 40,
+  title: "まばたきと視線の跳躍",
   aka: ["Blink-Saccade Coordination"],
-  summary: "視線は滑らかに動かず跳躍し、その跳躍の間にまばたきが重なることがある。デモでは放射の開閉をまばたきの模式として見せ、視線の跳躍との同期は考え方として示す。",
+  summary: "視線は滑らかに流れず、注視対象へ跳躍して移る。その跳躍の瞬間にまばたきが重なることが多い。顔のクローズアップで、跳躍とまばたきの同期と、滑らかな追従を比べる。",
   loop: 4,
   uses: ["diagram", "film"],
   impressions: ["explanatory", "immersive"],
-  compare: { off: "視線が滑らかに移動する", on: "跳躍とまばたきが同期する" },
-  values: ["loop 4s", "count 12 · freq 10", "cycles 3 / loop · amp 0.36", "#80ed99 → #22577a → #c7f9cc"],
+  compare: { off: "視線が滑らかに流れ、まばたきは別時刻", on: "視線の跳躍にまばたきが重なる" },
+  values: ["loop 4s", "跳躍 0.09s", "注視対象 4 つ", "注視中はまばたき抑制"],
 };
 export default meta;

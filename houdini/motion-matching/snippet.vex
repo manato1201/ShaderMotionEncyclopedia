@@ -1,0 +1,12 @@
+// モーションマッチング(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 0.5 秒先の予測位置)。@Time だけで決まる。
+float loop = chf("loop");
+float on = chf("on");
+float a = 2 * PI * (@Time % loop) / loop;
+vector p = set(cos(a) * 1.5, 0.86, sin(a) * 0.8);
+float heading = atan2(-sin(a) * 1.5, cos(a) * 0.8);
+if (on < 0.5) heading = floor(heading / (PI / 2.0) + 0.5) * (PI / 2.0);
+f@value = heading;
+float a2 = 2 * PI * ((@Time + 0.5) % loop) / loop;
+if (@ptnum == 0) v@P = p;
+else v@P = set(cos(a2) * 1.5, 0.86, sin(a2) * 0.8);

@@ -3,34 +3,34 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "窪みや接合部に暗さが固定されている点を見る。物が動いても暗さが付いて回ることも確認する。",
+  lookFor: "部屋の隅と接地部に暗さが固定されている点を見る。デモは壁・床の頂点色と接地部のグラデーション板による近似で、遮蔽の事前計算自体は行わない。",
   caution: "動く物や光の変化には追随できず、解像度が低いと暗さがにじむ。",
   tips: ["静止物に絞って焼き込む", "動的AOと重ね過ぎない"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "隅と接地部の遮蔽を頂点色へ焼き込んだ箱を置き、on/offで頂点色の有無を切り替える最小実装。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "点の格子の計算を位相で進める。freq 6・cycles 4・amp 0.19 がデモとそろう。",
+      notes: "遮蔽を頂点色へ焼き込むAOの芯。隅への近さと接地部の接触影から遮蔽率を作り、実行時はアルベドへ掛けるだけ。時間に依存しない。uvを入力に芯の計算を行い、色と変位へ反映する。uOn=0が比較のoff。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
       lang: "vex",
       steps: [
-        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
+        "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 4 × 2.25、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・amount を出し、time にキーを打つ",
+        "Cd が色、value が芯の量になる。on を 0 にすると比較の off になる",
       ],
-      notes: "グリッドの各点に点の格子の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をuvとして同じ芯の計算を評価し、Cdに色、valueに芯の量、変位を点位置へ書く。on=0が比較のoff。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

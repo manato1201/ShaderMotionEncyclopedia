@@ -1,25 +1,37 @@
-// 複屈折と二重像(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 方解石の複屈折(二重に見える文字)(VEX / Attribute Wrangle, Run Over: Points)
+// 常光と異常光で屈折率が違うため像が二つに分かれる。異常光のずれは
+// 結晶の回転で向きが変わる。文字模様を2回標本化して平均する。
+// on = 1 が技法側、0 が比較側(ただの透明な板で像は一つ)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float split = chf("split");  // 像のずれの最大量 (既定 0.34)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.886, 0.910, 0.941);
-vector colorB = set(0.580, 0.639, 0.722);
-vector colorC = set(0.059, 0.090, 0.165);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float rot = sin(ph * TAU) * 0.49;
+vector2 splitDir = set(cos(rot), sin(rot));
+vector2 offset = splitDir * split * 0.16 * on;
+vector accum = set(0.0, 0.0, 0.0);
+for (int ray = 0; ray < 2; ray++) {
+  vector2 q = uv + (ray == 0 ? set(0.0, 0.0) : offset);
+  vector2 cell = set(frac(q.x * 7.0), frac(q.y * 5.0));
+  float glyph = 0.0;
+  float colBar = abs(cell.x - 0.30) < 0.07 && cell.y > 0.22 && cell.y < 0.78 ? 1.0 : 0.0;
+  float rowBar = abs(cell.y - 0.72) < 0.06 && cell.x > 0.22 && cell.x < 0.72 ? 1.0 : 0.0;
+  float midBar = abs(cell.y - 0.48) < 0.05 && cell.x > 0.30 && cell.x < 0.66 ? 1.0 : 0.0;
+  float diag = abs((cell.x - 0.30) - (0.72 - cell.y) * 0.8) < 0.06 && cell.y > 0.22 && cell.y < 0.72 ? 1.0 : 0.0;
+  glyph = max(max(colBar, rowBar), max(midBar, diag));
+  vector paper = set(0.94, 0.92, 0.86);
+  vector ink = set(0.10, 0.10, 0.14);
+  accum += lerp(paper, ink, glyph);
+}
+vector col = accum * 0.5;
+vector2 cp = (uv - 0.5) * set(1.5, 1.0);
+float crystal = (1.0 - smooth(-0.012, 0.012, max(abs(cp.x) - 0.52, abs(cp.y) - 0.34)));
+col = lerp(col, col * set(0.92, 0.97, 1.05) + set(0.04, 0.05, 0.06), crystal);
+float edge = (1.0 - smooth(0.003, 0.010, abs(max(abs(cp.x) - 0.52, abs(cp.y) - 0.34))));
+col = lerp(col, set(0.55, 0.65, 0.75), edge * 0.8);
+float value = crystal;
+@Cd = col;
+f@value = value;

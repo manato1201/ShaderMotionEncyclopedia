@@ -1,39 +1,38 @@
-/* 剛体折り紙の折り畳み。比較の off は「開いた立体」。 */
+/* 折り紙の折り畳み(剛体折り)。展開図の紙が面を曲げずに折り線だけで回り、
+   箱に組み上がっては平らに畳まれる。off は箱のまま止まる。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createRigidOrigamiFolding } from "./three";
+import { createFoldingBox, foldAngleDeg } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 4;
 const demo: Demo = {
   id: "rigid-origami-folding",
-  still: 1.40,
+  still: 1.0,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createRigidOrigamiFolding();
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    addDiagram(S.scene, { title: "剛体折り紙の折り畳み", kind: "geometry", off: "開いた立体", on: "平らに畳まれた形", note: "面は剛体,折線で回転", seed: 403 }, [-1.15, 2.2, 0.5], -0.4).scale.setScalar(0.62);
+    S.studio({ focus: new THREE.Vector3(0, 0.9, 0), floor: "plain" });
+    const pedestal = S.props.pedestal(1.5, 0.42, "coral");
+    S.scene.add(pedestal);
+    const box = createFoldingBox();
+    box.group.position.y = (pedestal.userData.top as number) + 0.1;
+    S.scene.add(box.group);
     S.camera.fov = 36;
-    S.camera.position.set(-2.7, 3.1, 5.2);
-    S.target.set(0, 1.05, 0);
+    S.camera.position.set(3.0, 2.9, 4.2);
+    S.target.set(0, 0.95, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        box.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const a = foldAngleDeg(t, on);
         return {
-          tag: on ? "平らに畳まれた形" : "開いた立体",
+          tag: on ? "平らに畳んで組み直す" : "箱のまま止まる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 66 · freq 5 · cycles 3`,
+            `折り線の二面角 ${fmt.deg(a)} / 90°`,
+            a < 8 ? "展開図(平ら)" : a > 82 ? "箱(組み上がり)" : "折り畳み中",
           ],
         };
       },
-      select: [subject.group],
+      select: [box.group],
     };
   },
 };

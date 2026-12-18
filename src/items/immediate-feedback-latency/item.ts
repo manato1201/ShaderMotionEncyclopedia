@@ -1,18 +1,18 @@
-/* 即時応答と完了通知の分離 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 押した瞬間の反応(即時フィードバック) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "immediate-feedback-latency",
-  cat: "uimotion",
+  cat: "motion-ui",
   kind: "motion",
-  order: 2030,
-  title: "即時応答と完了通知の分離",
+  order: 200,
+  title: "押した瞬間の反応(即時フィードバック)",
   aka: ["Immediate Feedback Latency"],
-  summary: "押した瞬間に小さな反応が返れば、処理に時間がかかっても操作が届いたと分かる。デモでは放射の開閉を即時の反応の模式として見せ、完了の通知は別段の考え方として示す。",
+  summary: "処理に時間がかかっても、押した瞬間に小さな反応が返れば操作が届いたと分かる。デモは送信ボタンで、即時の受理反応と完了通知を分ける様子を見せる。",
   loop: 6,
   uses: ["ui", "diagram"],
   impressions: ["soft", "explanatory"],
-  compare: { off: "完了まで無反応", on: "受理は即時、完了は後段" },
-  values: ["loop 6s", "count 26 · freq 5", "cycles 3 / loop · amp 0.28", "#7c3aed → #c4b5fd → #fb7185"],
+  compare: { off: "完了まで無反応", on: "受理は即時・完了は後段" },
+  values: ["loop 6s", "処理 3.0 秒", "最初の反応 16 ms"],
 };
 export default meta;

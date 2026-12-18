@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "retopology-quad-edge-flow",
-  cat: "geometryproc",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 2100,
+  order: 420,
   title: "リトポロジーの四角形エッジフロー",
   aka: ["Retopology Edge Flow"],
-  summary: "高密度スカルプトの表面に、変形で伸びる方向と稜線に沿う四角形の流れを新しく張り直す。デモでは乱れた三角形の上へ、関節の曲がる方向に沿った四角形の帯が流れていく様子として見せる。",
+  summary: "高密度スカルプトの表面に、変形で伸びる方向と稜線に沿う四角形の流れを張り直す。関節や目の周りは同心円状のループにすると曲げても潰れにくい。",
   loop: 10,
   uses: ["ui", "diagram"],
   impressions: ["soft", "explanatory"],
-  compare: { off: "流れのない三角形の網", on: "変形方向に沿う四角形の流れ" },
-  values: ["loop 10s", "count 79 · freq 12", "cycles 2 / loop · amp 0.23", "#4361ee → #b8f1cc → #f72585"],
+  compare: { off: "流れのない三角形の網", on: "四角形の流れへ張り替える" },
+  values: ["loop 10s", "quad edges 648", "三角形網の線分 780"],
 };
 export default meta;

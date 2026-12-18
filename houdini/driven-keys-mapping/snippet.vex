@@ -1,25 +1,42 @@
-// ドリブンキー(連動カーブ)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 連動リグ(ドリブンキー)(VEX / Attribute Wrangle, Run Over: Points)
+// ドライバ1つの値に対応カーブ(区分線形)で各関節の角度を決める。
+// 関節ごとに比率が違い、握る量で全指が連動する。
+// on = 1 が技法側、0 が比較側(関節を一つずつ手で動かす)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float driver = chf("driver");  // ドライバの倍率 (既定 1)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.086, 0.396, 0.204);
-vector colorB = set(0.525, 0.937, 0.675);
-vector colorC = set(0.976, 0.451, 0.086);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+driver = (0.5 + 0.5 * sin(ph * TAU - 1.5707963)) * driver;
+float finger = floor(u * 5.0);
+float along = frac(u * 5.0);
+float ratio = finger < 0.5 ? 0.55 : (finger < 1.5 ? 1.0 : (finger < 2.5 ? 0.92 : (finger < 3.5 ? 0.82 : 0.68)));
+float isActive = on > 0.5 ? 1.0 : (finger > 0.5 && finger < 1.5 ? 1.0 : 0.0);
+float d = driver * isActive;
+float curve = d < 0.5 ? d * 1.5 : 0.75 + (d - 0.5) * 0.5;
+float baseX = -0.72 + finger * 0.36;
+float baseY = 0.55 + (finger == 2.0 ? 0.14 : (finger == 0.0 ? -0.28 : 0.0));
+vector2 pos = set(baseX, baseY);
+float ang = 1.5707963;
+float segLen = 0.34;
+float remain = along * 3.0;
+for (int j = 0; j < 3; j++) {
+  float jointRatio = j == 0 ? 1.08 : (j == 1 ? 1.36 : 0.84);
+  float take = clamp(remain, 0.0, 1.0);
+  ang -= curve * ratio * jointRatio * take * 0.62;
+  pos += set(cos(ang), sin(ang)) * segLen * take;
+  remain -= 1.0;
+  segLen *= 0.82;
+}
+vector center = set(pos.x, pos.y, finger * 0.03);
+float shade = along;
+float pscale = 1.05;
+vector col = lerp(set(0.88, 0.66, 0.50), set(0.96, 0.78, 0.62), along);
+if (u > 0.97) { center = set(1.35, 0.45 + driver * 1.1, 0.0); col = set(0.95, 0.65, 0.25); pscale = 1.5; }
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

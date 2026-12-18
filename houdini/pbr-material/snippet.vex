@@ -1,0 +1,32 @@
+// PBRマテリアル(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(一様な拡散反射だけ)。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float rough = lerp(0.95, 0.35, on);
+ float metal = on;
+ float nx = ux * 2.0 - 1.0; float ny = uy * 2.0 - 1.0;
+ float nz = sqrt(max(1.0 - nx * nx - ny * ny, 0.0));
+ vector N = normalize(set(nx, ny, nz));
+ vector L = normalize({-0.4, 0.75, 0.5});
+ vector V = {0, 0, 1};
+ vector H = normalize(L + V);
+ float a2 = max(rough * rough, 0.002); a2 *= a2;
+ float ndh = max(dot(N, H), 0.0);
+ float D = a2 / (3.14159265 * pow(ndh * ndh * (a2 - 1.0) + 1.0, 2.0));
+ vector F0 = lerp({0.04,0.04,0.04}, {0.9,0.62,0.25}, metal);
+ vector F = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+ float ndl = max(dot(N, L), 0.0);
+ v@Cd = {0.9,0.62,0.25} * (1.0 - metal) * ndl + F * D * ndl * 0.25
+      + F * pow(clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0), 2.0) * (1.0 - rough * 0.85) * metal;
+ f@effect = D * ndl;

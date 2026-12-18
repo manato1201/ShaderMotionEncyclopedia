@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "dissolve",
-  cat: "reveal",
+  cat: "shader-sf",
   kind: "shader",
-  order: 1,
+  order: 50,
   title: "ディゾルブ(ノイズで溶けて消える)",
   aka: ["Dissolve", "燃えて消える", "ノイズ消去"],
   summary: "物体の表面にノイズの値を割り当て、しきい値より小さい所から画素を捨てていく。捨てる境目のすぐ外側だけを光らせると、縁が燃えながら形がほどけていくように見える。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "fBm 4 オクターブ · scale 2.4",
     "ease smoothstep",
   ],
-  related: ["fresnel-rim", "plane-wipe", "height-grow", "hologram-scan"],
+  related: ["fresnel-rim", "plane-wipe", "height-grow", "hologram-scan"]
 };
 export default meta;

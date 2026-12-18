@@ -1,25 +1,45 @@
-// 指数高度フォグの解析積分(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 高度霧(谷に溜まる霧)(VEX / Attribute Wrangle, Run Over: Points)
+// 密度が高度で指数減衰する霧の光学的厚さを視線に沿って解析積分する。
+// 谷は濃く山頂は晴れる。off は距離だけの一様霧。
+// on = 1 が技法側、0 が比較側(一様な霧で山頂まで霞む)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float scale_height = chf("scale_height");  // 霧のスケールハイト (既定 0.62)
+float density = chf("density");  // 地表付近の霧密度 (既定 0.55)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 g = abs(frac(uv * freq + ph * cycles) - 0.5); float v = smooth(0.42, 0.5, max(g.x, g.y));
-vector colorA = set(0.043, 0.239, 0.361);
-vector colorB = set(0.106, 0.604, 0.667);
-vector colorC = set(0.957, 0.945, 0.871);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float camY = 1.45;
+vector col = lerp(set(0.98, 0.85, 0.62), set(0.45, 0.68, 0.90), uv.y);
+for (int layer = 0; layer < 4; layer++) {
+  float dist = 14.0 - float(layer) * 3.2;
+  float baseY = 0.10 + float(layer) * 0.05;
+  float ridge = baseY + 0.42 * exp(-pow((uv.x - 0.22 - float(layer) * 0.19) * 2.6, 2.0))
+              + 0.34 * exp(-pow((uv.x - 0.78 + float(layer) * 0.07) * 3.1, 2.0));
+  float mask = (1.0 - smooth(-0.008, 0.008, uv.y - ridge));
+  float surfY = ridge * 4.2;
+  float dy = surfY - camY;
+  float tau = 0.0;
+  if (on > 0.5) {
+    if (abs(dy) < 0.001) {
+      tau = density * exp(-camY / scale_height) * dist;
+    } else {
+      tau = density * exp(-camY / scale_height) * (scale_height / dy) * (1.0 - exp(-dy / scale_height)) * dist / max(dist, 0.001) * dist * 0.14;
+    }
+  } else {
+    tau = density * dist * 0.11;
+  }
+  float fogF = 1.0 - exp(-max(tau, 0.0));
+  vector rock = lerp(set(0.20, 0.32, 0.30), set(0.42, 0.52, 0.55), float(layer) * 0.22);
+  vector fogCol = set(0.92, 0.94, 0.96);
+  vector layerCol = lerp(rock, fogCol, clamp(fogF, 0.0, 1.0));
+  col = lerp(col, layerCol, mask);
+  if (layer == 3) {
+    float lamp = (1.0 - smooth(0.008, 0.020, length(set((uv.x - 0.62) * 1.6, uv.y - 0.78))));
+    col += set(1.0, 0.80, 0.45) * lamp * (0.75 + 0.25 * sin(ph * TAU));
+  }
+}
+float value = exp(-uv.y * 4.2 / scale_height);
+@Cd = col;
+f@value = value;

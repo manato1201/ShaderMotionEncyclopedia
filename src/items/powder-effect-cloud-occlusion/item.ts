@@ -1,18 +1,18 @@
-/* パウダー効果による雲の陰影 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 雲の縁が暗くなるパウダー効果 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "powder-effect-cloud-occlusion",
-  cat: "volumetrics",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2160,
-  title: "パウダー効果による雲の陰影",
+  order: 260,
+  title: "雲の縁が暗くなるパウダー効果",
   aka: ["Powder Effect"],
-  summary: "パウダー効果は光が入った直後の領域で散乱して戻る光が少ないことを近似し、雲の輪郭付近を暗く見せる。デモでは雲の縁だけが少し暗くなる様子として見せる。",
+  summary: "光が雲に入った直後の領域では散乱して戻る光が少ないため、輪郭付近が暗くなる。太陽を背にした積雲で、太陽と反対側の縁と薄い尾が濃い青灰色に落ち、暖かく明るい中心部や太陽側の銀の縁と対比する様子を見せる。雲の立体感を出す陰影の近似として使われる。",
   loop: 8,
   uses: ["film", "product"],
   impressions: ["explanatory", "brisk"],
-  compare: { off: "縁まで一様に明るい", on: "縁が暗くなり立体感が出る" },
-  values: ["loop 8s", "count 53 · freq 15", "cycles 3 / loop · amp 0.18", "#264653 → #2a9d8f → #e9c46a"],
+  compare: { off: "縁まで一様に明るい", on: "太陽と反対の縁が暗く落ち中心が明るい" },
+  values: ["loop 8s", "逆光の積雲", "縁の暗さ1.0"],
 };
 export default meta;

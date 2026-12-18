@@ -1,0 +1,25 @@
+// X線透視(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に Cd(色)と effect(効果の強さ)を書き、必要な項目では @P も動かす。
+// on = 0 は比較の off(不透明な体(骨は見えない))。時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・amount・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float amount = chf("amount");
+float on = chf("on");
+
+float ux = @P.x / 8.0 + 0.5;                        // グリッドは 8 × 4.5、中心が原点
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+float band = exp(-pow((uy * 1.8 - (0.9 + 0.65 * sin(phase * 2.0))) * 6.0, 2.0));
+ float body = (1.0 - smooth(0.55, 0.85, abs(ux - 0.5) * 2.0)) * smooth(0.02, 0.12, uy) * (1.0 - smooth(0.9, 0.98, uy));
+ float rib = 0.0;
+ for (int k = 0; k < 5; k++) {
+   float ry = 0.62 - float(k) * 0.07;
+   rib += (1.0 - smooth(0.0, 0.012, abs(uy - ry) - 0.10 * pow(abs(ux - 0.5) * 2.0, 2.0))) * ((0.20) >= (abs(ux - 0.5)) ? 1.0 : 0.0);
+ }
+ vector skin = lerp({0.55,0.42,0.34}, {0.10,0.45,0.55}, on);
+ v@Cd = skin * body + {0.9,0.97,1.0} * rib * (0.35 + band) * on + {0.2,0.9,1.0} * band * body * on * 0.6;
+ f@effect = rib * on;

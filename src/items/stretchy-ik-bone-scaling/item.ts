@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "stretchy-ik-bone-scaling",
-  cat: "deform",
-  kind: "shader",
-  order: 2260,
+  cat: "motion-blend",
+  kind: "motion",
+  order: 370,
   title: "伸縮ボーンIKの伸び量制限と配分",
   aka: ["Stretchy IK Limits"],
   summary: "目標までの不足分に応じて骨を伸ばす量へ上限と緩やかな立ち上がりを設け、伸びを複数の骨へ配分する。デモでは手が目標へ近づくにつれて腕が少しずつ伸び、上限で止まる様子として見せる。",

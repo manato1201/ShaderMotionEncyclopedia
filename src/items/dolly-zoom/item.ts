@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "dolly-zoom",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 1,
+  order: 60,
   title: "ドリーズーム(被写体はそのまま、背景だけが迫る)",
   aka: ["Dolly Zoom", "めまいショット", "ズームとドリーの同時操作"],
   summary: "カメラを下げながら画角を狭める(または寄りながら広げる)。被写体の位置で画面に写る高さを一定に保つように距離を決めるので、人物の大きさは変わらず、背景の遠近感だけが伸び縮みする。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "寄る 2.4s · 戻る 2.4s",
     "ease smoothstep",
   ],
-  related: ["rack-focus", "crane-reveal", "handheld-shake", "parallax-layers"],
+  related: ["rack-focus", "crane-reveal", "handheld-shake", "parallax-layers"]
 };
 export default meta;

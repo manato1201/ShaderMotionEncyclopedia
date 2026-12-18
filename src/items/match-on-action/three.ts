@@ -1,14 +1,10 @@
 /* 動作の途中で切ってつなぐ(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+   芯の計算: 動作の位相を連続に保ったまま画を切り替える。
+   デモ本体(demo.ts)とは別の最小再現。時間 t と比較の on だけで決め、ループの頭と尻で絵が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 60;
-export const FREQ = 8;
-export const CYCLES = 2;
-export const AMP = 0.3;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
@@ -17,40 +13,63 @@ export type MatchOnAction = { group: THREE.Group; update(t: number, on: boolean)
 
 export function createMatchOnAction(): MatchOnAction {
   const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#ffd166", "#ef476f", "#118ab2"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
+  const indoor = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 4.4),
+    new THREE.MeshStandardMaterial({ color: "#c9b896", roughness: 0.95 }),
   );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
-  }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  indoor.position.set(0, 2.0, -1.2);
+  group.add(indoor);
+  const rooftop = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 4.4),
+    new THREE.MeshStandardMaterial({ color: "#7fb2dd", roughness: 0.95 }),
+  );
+  rooftop.position.set(0, 2.0, -1.25);
+  group.add(rooftop);
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(8, 0.12, 2.4),
+    new THREE.MeshStandardMaterial({ color: "#6b6257", roughness: 0.9 }),
+  );
+  floor.position.y = 0.35;
+  group.add(floor);
+  const figure = new THREE.Group();
+  const torso = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.21, 0.55, 6, 16),
+    new THREE.MeshStandardMaterial({ color: "#38618c", roughness: 0.55 }),
+  );
+  torso.position.y = 0.55;
+  figure.add(torso);
+  const headMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.19, 22, 16),
+    new THREE.MeshStandardMaterial({ color: "#f2c9a4", roughness: 0.6 }),
+  );
+  headMesh.position.y = 1.22;
+  figure.add(headMesh);
+  const legL = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.09, 0.5, 4, 12),
+    new THREE.MeshStandardMaterial({ color: "#2e3238", roughness: 0.6 }),
+  );
+  legL.geometry.translate(0, -0.3, 0);
+  legL.position.set(-0.13, 0.25, 0);
+  figure.add(legL);
+  const legR = legL.clone();
+  legR.position.x = 0.13;
+  figure.add(legR);
+  group.add(figure);
+  return {
+    group,
+    update(t, on) {
+      const ph = phase(t);
+      // on: 跳躍の途中で背景が切り替わる / off: 着地して止まってから切り替わる
+      const jumpPh = on ? ph : (ph * 2) % 1;
+      const cut = ph >= 0.5;
+      indoor.visible = !cut;
+      rooftop.visible = cut;
+      const x = -2.6 + ph * 5.2;
+      const air = jumpPh < 0.85 ? 4 * jumpPh * (1 - jumpPh) : 0;
+      figure.position.set(x, 0.41 + air * 1.15, 0);
+      figure.rotation.z = Math.sin(jumpPh * TAU) * 0.12;
+      legL.rotation.z = Math.sin(jumpPh * TAU) * 0.55;
+      legR.rotation.z = -Math.sin(jumpPh * TAU) * 0.55;
+    },
+  };
 }

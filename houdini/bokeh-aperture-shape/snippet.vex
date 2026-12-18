@@ -1,25 +1,33 @@
 // ボケの絞り形状(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// ぼけた光点の形は絞りの開口形状そのもの。六角形の距離場で光点を
+// 描き、絞りを開くほど大きく丸に近づける。
+// on = 1 が技法側、0 が比較側(円形のボケ)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float blades = chf("blades");  // 絞り羽根の枚数 (既定 6)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.133, 0.133, 0.231);
-vector colorB = set(0.604, 0.549, 0.596);
-vector colorC = set(0.949, 0.914, 0.894);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = lerp(set(0.04, 0.05, 0.12), set(0.10, 0.13, 0.28), uv.y);
+float openK = 0.5 + 0.5 * sin(ph * TAU);
+float radius = lerp(0.045, 0.105, openK);
+float value = 0.0;
+for (int k = 0; k < 42; k++) {
+  float h1 = frac(sin(float(k) * 127.1) * 43758.5453);
+  float h2 = frac(sin(float(k) * 311.7) * 12543.123);
+  vector2 center = set(0.06 + h1 * 0.88, 0.12 + h2 * 0.72);
+  vector2 dp = set((uv.x - center.x) * 1.55, uv.y - center.y);
+  float dist = length(dp);
+  float ang = atan2(dp.y, dp.x);
+  float sector = TAU / blades;
+  float polyR = radius * cos(sector * 0.5) / max(cos(ang - floor(ang / sector) * sector - sector * 0.5), 0.35);
+  float shapeR = on > 0.5 ? lerp(polyR, radius, openK * 0.55) : radius;
+  float mask = (1.0 - smooth(shapeR - 0.012, shapeR, dist));
+  vector lightCol = lerp(set(1.0, 0.75, 0.40), set(0.55, 0.80, 1.0), h2);
+  col += lightCol * mask * 0.55;
+  value = max(value, mask);
+}
+col = col / (1.0 + col * 0.35);
+@Cd = col;
+f@value = value;

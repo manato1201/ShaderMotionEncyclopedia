@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "放射状に開く要素の本数と向きとして、絞りの形に対応する想定で見る。絞るほど棘が長くなる点も確認する。",
+  lookFor: "街灯から 8 本の光条が放射し、長短が交互に現れる点を見る。off では丸いハロだけになる。",
   caution: "開放では現れにくい。棘を増やしすぎると装飾的になりすぎる。",
-  tips: ["羽根の数が棘を決める", "絞るほど強くなる"],
+  tips: ["羽根が偶数枚なら光条は羽根と同数、奇数枚なら 2 倍になる", "絞るほど光条が長く鋭くなる"],
   methods: {
     three: {
       lang: "ts",
-      notes: "放射の開閉を時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "ShaderMaterial に GLSL タブのソースをそのまま渡し、uTime と uOn(比較の on/off)を切り替える。デモ本体とは別の最小形で、描画確認は未実施。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "放射の計算を位相で進める。freq 3・cycles 2・amp 0.29 がデモとそろう。",
+      notes: "絞り羽根 8 枚に対応する 8 本の光条を、角度の cos(4θ) の冪で放射させる最小形。off は丸いハロだけ。 glslangValidator で頂点・フラグメント両段のコンパイルを確認した。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10、警告もエラー扱い)で VSMain/PSMain のコンパイルを確認した。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
-      notes: "グリッドの各点に放射の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

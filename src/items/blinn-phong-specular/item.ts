@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   "id": "blinn-phong-specular",
-  "cat": "lighting",
+  "cat": "shader-light",
   "kind": "shader",
-  "order": 110,
+  "order": 90,
   "title": "鏡面反射(Phong と Blinn-Phong)",
   "aka": [
     "Blinn-Phong",

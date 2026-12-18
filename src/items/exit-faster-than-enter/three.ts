@@ -1,49 +1,39 @@
 /* 退場は入場より速く弱く(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
+   画面が切り替わるとき、去る要素は短く弱く消し、来る要素は丁寧に入れる。
+   注意は新しい内容へ移り、去るものに奪われない。 */
 import * as THREE from "three";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 6;
-export const COUNT = 61;
-export const FREQ = 10;
-export const CYCLES = 4;
-export const AMP = 0.53;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const EXIT_LOOP = 6;
+/** 入場にかける時間 [s] */
+export const ENTER_SEC = 0.55;
+/** 退場にかける時間 [s](on のとき)。off では入場と同じ */
+export const EXIT_SEC = 0.2;
 
-export type ExitFasterThanEnter = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createExitFasterThanEnter(): ExitFasterThanEnter {
-  const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#9d174d", "#f9a8d4", "#60a5fa"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.SphereGeometry(size * 0.62, 24, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
-    }
-  } };
-
+/** アプリ画面のカード(見出し帯と本文行を描いたテクスチャ) */
+export function cardTexture(title: string, accent: string): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 160;
+  const g = c.getContext("2d");
+  if (!g) throw new Error("2D canvas が使えない");
+  g.fillStyle = "#f4f1ea";
+  g.beginPath();
+  g.roundRect(0, 0, 512, 160, 26);
+  g.fill();
+  g.fillStyle = accent;
+  g.beginPath();
+  g.arc(56, 56, 30, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#23262b";
+  g.font = "bold 44px sans-serif";
+  g.fillText(title, 108, 72);
+  g.fillStyle = "#b9b3a6";
+  g.beginPath();
+  g.roundRect(108, 96, 320, 18, 9);
+  g.roundRect(108, 126, 220, 18, 9);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }

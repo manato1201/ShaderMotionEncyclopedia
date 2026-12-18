@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "iris-wipe",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 10,
+  order: 220,
   title: "アイリス(円で閉じて開く)",
   aka: ["Iris Wipe", "アイリスアウト", "アイリスイン", "丸ワイプ"],
   summary: "場面の切り替えで、主役の画面上の位置を中心に円を絞って閉じ、閉じきった間に場面を入れ替えて、次の主役を中心に円を開く。視線を主役に集めたまま運べるので、カットより場面のつながりが分かりやすい。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "入れ替え 3.55s / 8.55s",
     "ease inOutCubic",
   ],
-  related: ["portal-push", "crane-reveal", "light-reveal"],
+  related: ["portal-push", "crane-reveal", "light-reveal"]
 };
 export default meta;

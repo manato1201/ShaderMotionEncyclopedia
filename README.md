@@ -4,7 +4,7 @@
 
 - 設計: [`ShaderMotionEncyclopedia_DESIGN.md`](ShaderMotionEncyclopedia_DESIGN.md)・計画: [`docs/plans/2026-11-26-p0.md`](docs/plans/2026-11-26-p0.md)
 - 項目の書き方: [`docs/authoring.md`](docs/authoring.md)
-- 状態: **313 件**(シェーダー 160・モーション 153)。必須 4 種(three・glsl・hlsl・houdini)は全件を検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認済み。公開(Cloudflare Pages)は未実施。
+- 状態: **608 件**(シェーダー 341・モーション 267、一覧の 14 分類)。必須 4 種(three・glsl・hlsl・houdini)は検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認したものだけを載せている。Houdini は 7 件(balance-recovery-strategies・cellular-automata・csg-subtraction・displacement-mapping・langtons-ant-turmite・mode-change-salience・skeleton-loading)が、cook までは通るが値の確認が通っておらず `verified: false`(verify:data が指摘する)。公開: Cloudflare Pages。
 
 ## 起動
 

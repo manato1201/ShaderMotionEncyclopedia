@@ -1,25 +1,58 @@
-// ジャイロイド(周期曲面・極小曲面の近似)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// ジャイロイド格子(周期構造のブロック)(VEX / Attribute Wrangle, Run Over: Points)
+// ジャイロイド場 sinx·cosy+siny·cosz+sinz·cosx の等値面を箱の中で
+// レイマーチングする。off は場を無視した中実の箱。
+// on = 1 が技法側、0 が比較側(中身の詰まった塊)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float threshold = chf("threshold");  // 等値面のしきい値 (既定 0.25)
+float scale = chf("scale");  // 周期の細かさ (既定 3.4)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.341, 0.459, 0.565);
-vector colorB = set(0.953, 0.792, 0.251);
-vector colorC = set(0.949, 0.949, 0.949);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float rot = ph * TAU;
+vector ro = set(sin(rot) * 3.6, 1.15, cos(rot) * 3.6);
+vector fwd = normalize(set(0.0, 0.15, 0.0) - ro);
+vector right = normalize(cross(fwd, set(0.0, 1.0, 0.0)));
+vector upv = cross(right, fwd);
+vector rd = normalize(fwd * 1.35 + right * (uv.x - 0.5) * 1.7 + upv * (uv.y - 0.5) * 1.05);
+float tHit = 0.0;
+float hit = 0.0;
+for (int k = 0; k < 110; k++) {
+  vector q = ro + rd * tHit;
+  vector bq = abs(q) - set(1.08, 1.08, 1.08);
+  float dBox = length(max(bq, set(0.0, 0.0, 0.0))) + min(max(bq.x, max(bq.y, bq.z)), 0.0);
+  vector sp = q * scale;
+  float field = sin(sp.x) * cos(sp.y) + sin(sp.y) * cos(sp.z) + sin(sp.z) * cos(sp.x);
+  float d = dBox;
+  if (on > 0.5) d = max(dBox, (threshold - field) * 0.30);
+  if (d < 0.002) { hit = 1.0; break; }
+  tHit += max(d * 0.75, 0.006);
+  if (tHit > 10.0) break;
+}
+vector col = lerp(set(0.09, 0.11, 0.17), set(0.38, 0.48, 0.62), uv.y);
+float value = 0.0;
+if (hit > 0.5) {
+  vector q = ro + rd * tHit;
+  vector grad = set(0.0, 0.0, 0.0);
+  for (int a = 0; a < 3; a++) {
+    vector e = set(a == 0 ? 0.003 : 0.0, a == 1 ? 0.003 : 0.0, a == 2 ? 0.003 : 0.0);
+    vector qp = q + e;
+    vector bq = abs(qp) - set(1.08, 1.08, 1.08);
+    float dBox = length(max(bq, set(0.0, 0.0, 0.0))) + min(max(bq.x, max(bq.y, bq.z)), 0.0);
+    vector sp = qp * scale;
+    float field = sin(sp.x) * cos(sp.y) + sin(sp.y) * cos(sp.z) + sin(sp.z) * cos(sp.x);
+    float d = dBox;
+    if (on > 0.5) d = max(dBox, (threshold - field) * 0.30);
+    if (a == 0) grad.x = d;
+    if (a == 1) grad.y = d;
+    if (a == 2) grad.z = d;
+  }
+  vector nrm = normalize(grad + set(0.0001, 0.0001, 0.0001));
+  float ndl = max(dot(nrm, normalize(set(-0.45, 0.8, 0.55))), 0.0);
+  float rim = pow(1.0 - abs(dot(nrm, rd)), 3.0);
+  col = set(0.72, 0.76, 0.80) * (0.25 + 0.85 * ndl) + set(0.25, 0.55, 0.75) * rim * 0.6;
+  value = clamp(1.0 - tHit / 8.0, 0.0, 1.0);
+}
+@Cd = col;
+f@value = value;

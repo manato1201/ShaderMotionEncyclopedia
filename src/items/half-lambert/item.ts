@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   "id": "half-lambert",
-  "cat": "lighting",
+  "cat": "shader-light",
   "kind": "shader",
-  "order": 100,
+  "order": 290,
   "title": "ハーフランバート",
   "aka": [
     "Half Lambert",

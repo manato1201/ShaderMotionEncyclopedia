@@ -1,55 +1,38 @@
-/* 呼吸の拡縮。頂点シェーダーの deform で形を変える。
-   比較の off は「全体を一様に拡縮」、on は「横だけ膨らむ呼吸」。 */
+/* キャラクターの呼吸待機(胸の膨らみ)。比較の off は「体全体が一様に拡縮する」、on は「胸が膨らみ肩が上がる」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { TAU } from "../../kit/math";
-import { createBreathingScaleMaterial, breathing_scaleGeometry } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
-
-const LOOP = 6;
 
 const demo: Demo = {
   id: "breathing-scale",
   still: 3.0,
   setup(S) {
-    const studio = S.studio({ keyAzimuth: -35, keyElevation: 46, focus: new THREE.Vector3(0, 1.25, 0) });
-    const ped = S.props.pedestal(1.05, 0.3, "coral");
-    S.scene.add(ped, S.props.mark(1.5, "coral"));
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.1, 0) });
+    const subject = createSubject();
+    subject.group.position.x = -0.34;
+    S.scene.add(subject.group);
+    // 逆位相(呼気)の半透明ゴーストを並べ、吸気で膨らんだ胸・上がった肩との差を見せる
+    const ghost = createSubject();
+    const ghostMat = new THREE.MeshStandardMaterial({
+      color: "#f6c9a8", transparent: true, opacity: 0.34, roughness: 0.8, depthWrite: false,
+    });
+    ghost.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        if (o.geometry.type === "RingGeometry") o.visible = false;
+        o.material = ghostMat; o.castShadow = false; o.receiveShadow = false;
+      }
+    });
+    ghost.group.position.x = 0.42;
+    S.scene.add(ghost.group);
 
-    const mat = studio.bind(S.track(createBreathingScaleMaterial()));
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    const mesh = new THREE.Mesh(breathing_scaleGeometry(), mat);
-    mesh.position.set(0, 1.32, 0);
-    mesh.castShadow = false; // 影の描画には変形が入らないので、接地の影と台座で置く
-    S.scene.add(mesh);
-
-    S.camera.fov = 34;
-    S.camera.position.set(2.4, 1.9, 4.6);
-    S.target.set(0, 1.25, 0);
-
-    const amountAt = (t: number) => 0.5 - 0.5 * Math.cos((t / LOOP) * TAU);
+    S.camera.fov = 36;
+    S.camera.position.set(0.55, 1.62, 2.85);
+    S.target.set(0.02, 1.28, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        const a = amountAt(t);
-        u.uAmount!.value = a;
-        u.uOn!.value = on ? 1 : 0;
-      },
-      hud(t, on) {
-        return {
-          tag: on ? "横だけ膨らむ呼吸" : "全体を一様に拡縮",
-          lines: [
-            `amount ${fmt.num(amountAt(t))} · strength ${fmt.num(u.uStrength!.value, 2)}`,
-            on ? "sx = 1 + strength · a · sy = 1 + 0.03a · 6s / 1 周" : "sx = sy = 1 + 0.065a · 6s / 1 周",
-          ],
-        };
-      },
-      uniforms: [
-        {
-          key: "uStrength", label: "横の膨らみ", min: 0.0, max: 0.18, step: 0.005,
-          value: 0.1, digits: 2,
-          apply: (v) => (u.uStrength!.value = v),
-        },
-      ],
+      update(t, on) { subject.update(t, on); ghost.update(t + LOOP / 2, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

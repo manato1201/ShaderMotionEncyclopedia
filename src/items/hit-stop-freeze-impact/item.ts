@@ -1,18 +1,18 @@
-/* ヒットストップ(一瞬の時間停止) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* ヒットストップ(当たった瞬間の静止) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "hit-stop-freeze-impact",
-  cat: "interpolation",
+  cat: "motion-special",
   kind: "motion",
-  order: 2470,
-  title: "ヒットストップ(一瞬の時間停止)",
+  order: 60,
+  title: "ヒットストップ(当たった瞬間の静止)",
   aka: ["Hit Stop"],
-  summary: "一瞬だけ時間を止めると衝撃の瞬間が引き伸ばされて読め、再開の勢いとの対比で重さが出る。デモでは放射状の要素の開閉として、衝撃の所で動きを止める考え方を見せる。",
+  summary: "剣が当たった瞬間だけ時間を止めると、衝撃が目に焼き付いて一撃が重く感じられる。格闘やアクションの打撃感を作る定番の演出。",
   loop: 6,
-  uses: ["film", "ui"],
-  impressions: ["brisk", "bold"],
-  compare: { off: "衝撃が一瞬に過ぎる", on: "衝撃で一瞬止まる" },
-  values: ["loop 6s", "count 62 · freq 15", "cycles 2 / loop · amp 0.27", "#ef476f → #ffd166 → #06d6a0"],
+  uses: ["game", "film"],
+  impressions: ["bold", "tense"],
+  compare: { off: "止まらず衝撃が一瞬に過ぎる", on: "当たった瞬間に時間が止まる" },
+  values: ["loop 6s", "静止 0.62s", "時間倍率 ×0"],
 };
 export default meta;

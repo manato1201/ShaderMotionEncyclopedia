@@ -1,56 +1,44 @@
-/* ループ境界のクロスフェード。比較の off は「境目で位置が跳ぶ」。 */
+/* ループの継ぎ目を溶かすクロスフェード。比較の off は「境目で姿勢が跳ぶ」、on は「境目で姿勢が溶け合う」。実物の場面で見せる。 */
 import * as THREE from "three";
-import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createLoopBoundaryCrossfadeMaterial } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "loop-boundary-crossfade",
-  still: 1.75,
+  still: 4.55,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createLoopBoundaryCrossfadeMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.75), mat);
-    plate.position.set(0, 1.8, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.82);
-    figure.position.set(1.85, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.6, 2.6, 5.4);
-    S.target.set(0, 1.55, -0.3);
-    const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "ループ境界の溶合", kind: "cycle", off: "境目で跳ぶ", on: "境目で溶け合う", note: "末尾と先頭をmix", seed: 99 }, [-1.95, 2.6, 0.4], 0.3).scale.setScalar(0.72);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 0.7;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.15));
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.1, 0) });
+    const subject = createSubject();
+    subject.group.scale.setScalar(1.12);
+    subject.group.position.y = 0.09;   // ステージの天面に立つ
+    S.scene.add(subject.group);
+    // 踊るステージ(円形の台とスポットライトの光の柱)
+    const stage = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.45, 0.09, 48), S.mat.matte("#3a3f4a"),
+    );
+    stage.position.y = 0.045;
+    stage.receiveShadow = true;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(1.35, 0.018, 10, 64), S.mat.glow("#ffd166", 1.6),
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.09;
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.25, 3.4, 40, 1, true),
+      new THREE.MeshBasicMaterial({ color: "#ffe9b8", transparent: true, opacity: 0.07,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    beam.position.y = 1.79;
+    S.scene.add(stage, rim, beam);
+
+    S.camera.fov = 38;
+    S.camera.position.set(0.55, 1.7, 3.7);
+    S.target.set(0, 1.12, 0);
+    void LOOP;
     return {
-      update(t, on) {
-        u.uTime!.value = t;
-        u.uOn!.value = on ? 1 : 0;
-      },
-      hud(t, on) {
-        return {
-          tag: on ? "境目で溶け合う" : "境目で位置が跳ぶ",
-          lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
-          ],
-        };
-      },
-      select: [plate],
-      uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 8, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.48, digits: 2, apply: (v) => (u.uAmp!.value = v) },
-      ],
+      update(t, on) { subject.update(t, on); },
+      hud(t, on) { return subject.hud(t, on); },
+
     };
   },
 };

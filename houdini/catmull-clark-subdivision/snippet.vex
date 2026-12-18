@@ -1,25 +1,54 @@
-// Catmull-Clark細分割曲面(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 細分割曲面(Catmull-Clark)(VEX / Attribute Wrangle, Run Over: Points)
+// 立方体ケージにCatmull-Clark規則(面点・辺点・頂点更新)を1段階適用する。
+// 頂点は (F+2R+(n-3)P)/n で更新され角が丸まる。
+// on = 1 が技法側、0 が比較側(粗い制御ケージのまま)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float level = chf("level");  // 細分割の段階(補間) (既定 1)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.180, 0.769, 0.714);
-vector colorB = set(0.957, 0.945, 0.871);
-vector colorC = set(0.878, 0.478, 0.373);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float morph = on > 0.5 ? (1.0 - abs(1.0 - 2.0 * ph)) * level : 0.0;
+int idx = int(u * 25.999);
+vector cage = set(0.0, 0.0, 0.0);
+vector subdiv = set(0.0, 0.0, 0.0);
+float kind = 0.0;
+if (idx < 8) {
+  float sx = (idx == 1 || idx == 3 || idx == 5 || idx == 7) ? 1.0 : -1.0;
+  float sy = (idx >= 2 && idx <= 3) || idx >= 6 ? 1.0 : -1.0;
+  float sz = idx >= 4 ? 1.0 : -1.0;
+  cage = set(sx, sy, sz) * 0.95;
+  subdiv = cage * 0.72;
+  kind = 0.0;
+} else if (idx < 20) {
+  int e = idx - 8;
+  float s1 = (e == 1 || e == 3 || e == 5 || e == 7 || e == 9 || e == 11) ? 0.95 : -0.95;
+  float s2 = e - (e / 4) * 4 >= 2 ? 0.95 : -0.95;
+  if (e < 4) cage = set(0.0, s2, s1);
+  else if (e < 8) cage = set(s2, 0.0, s1);
+  else cage = set(s2, s1, 0.0);
+  subdiv = cage * 0.86;
+  kind = 0.5;
+} else {
+  int f = idx - 20;
+  if (f == 0) cage = set(0.95, 0.0, 0.0);
+  if (f == 1) cage = set(-0.95, 0.0, 0.0);
+  if (f == 2) cage = set(0.0, 0.95, 0.0);
+  if (f == 3) cage = set(0.0, -0.95, 0.0);
+  if (f == 4) cage = set(0.0, 0.0, 0.95);
+  if (f == 5) cage = set(0.0, 0.0, -0.95);
+  subdiv = cage * 0.95;
+  kind = 1.0;
+}
+float rot = ph * TAU * 0.5;
+vector pos = lerp(cage, subdiv, morph);
+vector center = set(pos.x * cos(rot) - pos.z * sin(rot), 1.15 + pos.y, pos.x * sin(rot) + pos.z * cos(rot));
+float shade = kind;
+float pscale = kind > 0.9 ? 1.5 : (kind > 0.4 ? 1.15 : 1.35);
+vector col = kind > 0.9 ? set(0.95, 0.65, 0.25) : (kind > 0.4 ? set(0.35, 0.75, 0.55) : set(0.30, 0.50, 0.90));
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

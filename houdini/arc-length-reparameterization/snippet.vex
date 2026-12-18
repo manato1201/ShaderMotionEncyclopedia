@@ -1,25 +1,47 @@
-// 弧長パラメータ化(形はそのまま等速に)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 曲線を等速で進む(弧長パラメータ化)(VEX / Attribute Wrangle, Run Over: Points)
+// 曲線を64分割して累積弧長表を作り、目標弧長から媒介変数を逆引きする。
+// マーカーは等時間間隔の位置で、on では等間隔、off では詰まりと開きが出る。
+// on = 1 が技法側、0 が比較側(媒介変数のまま進み速度が波打つ)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float segments = chf("segments");  // 弧長表の分割数 (既定 64)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.227, 0.525, 1.000);
-vector colorB = set(0.514, 0.220, 0.925);
-vector colorC = set(1.000, 0.745, 0.043);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float uu = frac(u + ph);
+vector p0 = set(-2.2, 0.95, 0.75);
+float total = 0.0;
+vector prev = p0;
+for (int k = 1; k <= 64; k++) {
+  float ss = float(k) / 64.0;
+  vector pp = set((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+  total += distance(pp, prev);
+  prev = pp;
+}
+float target = uu * total;
+float cum = 0.0;
+float found = 0.0;
+vector centerArc = p0;
+prev = p0;
+for (int k = 1; k <= 64; k++) {
+  float ss = float(k) / 64.0;
+  vector pp = set((ss - 0.5) * 4.4, 0.95 + sin(ss * TAU * 2.0) * 0.42 * (0.35 + 0.65 * ss), cos(ss * TAU) * 0.75);
+  float seg = distance(pp, prev);
+  if (found < 0.5 && cum + seg >= target) {
+    centerArc = lerp(prev, pp, (target - cum) / max(seg, 0.00001));
+    found = 1.0;
+  }
+  cum += seg;
+  prev = pp;
+}
+vector centerRaw = set((uu - 0.5) * 4.4, 0.95 + sin(uu * TAU * 2.0) * 0.42 * (0.35 + 0.65 * uu), cos(uu * TAU) * 0.75);
+vector center = lerp(centerRaw, centerArc, on);
+float shade = u;
+float pscale = 1.0 + (u < 0.01 ? 1.3 : 0.0);
+vector col = lerp(set(0.16, 0.45, 0.85), set(0.95, 0.55, 0.18), u);
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

@@ -1,25 +1,47 @@
 // スクリーンスペース反射(SSR)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 反射方向へ画面内の深度を辿るSSRの最小実装。床の各点から反射レイを
+// 画面空間で進め、当たった場所の色を映り込みにする。
+// on = 1 が技法側、0 が比較側(乾いた床・映り込みなし)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float steps = chf("steps");  // 反射レイの段数 (既定 24)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.239, 0.251, 0.357);
-vector colorB = set(0.506, 0.698, 0.604);
-vector colorC = set(0.949, 0.800, 0.561);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = lerp(set(0.05, 0.06, 0.12), set(0.12, 0.14, 0.26), uv.y);
+for (int k = 0; k < 4; k++) {
+  vector2 c = set(0.16 + float(k) * 0.23, 0.72);
+  float signMask = (abs(uv.x - c.x) < 0.075 && abs(uv.y - c.y) < 0.13) ? 1.0 : 0.0;
+  vector neon = k == 0 ? set(1.0, 0.30, 0.55) : (k == 1 ? set(0.25, 0.85, 1.0) : (k == 2 ? set(1.0, 0.75, 0.25) : set(0.45, 1.0, 0.55)));
+  col = lerp(col, neon, signMask);
+}
+float value = 0.0;
+if (uv.y < 0.42) {
+  vector refl = set(0.0, 0.0, 0.0);
+  float hit = 0.0;
+  if (on > 0.5) {
+    vector2 rayPos = uv;
+    float rayDepth = 0.42 + (0.42 - uv.y) * 0.9;
+    for (int stepI = 0; stepI < 24; stepI++) {
+      rayPos += set(0.0, 0.035);
+      rayDepth -= 0.028;
+      if (rayPos.y > 1.0) break;
+      float ds = 1.0;
+      vector hitCol = lerp(set(0.05, 0.06, 0.12), set(0.12, 0.14, 0.26), rayPos.y);
+      for (int k = 0; k < 4; k++) {
+        vector2 c = set(0.16 + float(k) * 0.23, 0.72);
+        if (abs(rayPos.x - c.x) < 0.075 && abs(rayPos.y - c.y) < 0.13) {
+          ds = 0.55;
+          hitCol = k == 0 ? set(1.0, 0.30, 0.55) : (k == 1 ? set(0.25, 0.85, 1.0) : (k == 2 ? set(1.0, 0.75, 0.25) : set(0.45, 1.0, 0.55)));
+        }
+      }
+      if (rayDepth < ds) { refl = hitCol; hit = 1.0; break; }
+    }
+  }
+  float ripple = 0.85 + 0.15 * sin(uv.x * 90.0 + ph * TAU);
+  col = set(0.08, 0.09, 0.14) + refl * hit * 0.75 * ripple;
+  value = hit;
+}
+@Cd = col;
+f@value = value;

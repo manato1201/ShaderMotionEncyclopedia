@@ -1,25 +1,45 @@
-// ラグドールの関節制限(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に干渉模様の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// ラグドール(関節の可動域で止まる)(Houdini / Attribute Wrangle・Run Over: Points)
+// 関節角を可動域[min,max]でクランプして逆向きに折れるのを防ぐラグドールの芯。肘は-140..0度、膝は0..130度。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + sin(uv.y * freq * 1.7 + ph * cycles * M_TWO_PI) * 1.6) * M_TWO_PI) * sin((uv.y * freq * 0.8 - ph * cycles) * M_TWO_PI); v = clamp(v, 0.0, 1.0);
-vector colorA = set(1.000, 0.482, 0.000);
-vector colorB = set(1.000, 0.918, 0.000);
-vector colorC = set(0.000, 0.467, 0.714);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(0.16, 0.42, 0.48); vector colB = set(0.35, 0.75, 0.72); vector colC = set(0.98, 0.80, 0.35);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+float fall = sin(TAU * ph);
+float elbowRaw = -2.95 * (0.5 + 0.5 * fall);               // 制限なしだと-169度まで折れる
+float elbow = lerp(elbowRaw, clamp(elbowRaw, -2.44, 0.0), on); // -140..0度で止まる
+float kneeRaw = 1.9 * (0.5 + 0.5 * cos(TAU * ph));
+float knee = clamp(kneeRaw, 0.0, 2.27);                    // 0..130度(どちらも制限内)
+vector2 shoulder = set(-0.10, 0.18);
+vector2 elbowPos = shoulder + set(sin(0.5), -cos(0.5)) * 0.30;
+vector2 handPos = elbowPos + set(sin(0.5 + elbow), -cos(0.5 + elbow)) * 0.28;
+float upper = (1.0 - smooth(0.03, 0.045, length(p - lerp(shoulder, elbowPos, 0.5))));
+float fore = (1.0 - smooth(0.03, 0.045, length(p - lerp(elbowPos, handPos, 0.5))));
+float hand = (1.0 - smooth(0.05, 0.07, length(p - handPos)));
+col = lerp(colA, colB, uv.y);
+col = lerp(col, colC, max(upper, fore));
+col = lerp(col, set(0.95, 0.80, 0.65), hand);
+value = abs(elbowRaw - elbow) + knee * 0.15;               // 制限で止めた量
+disp = set(handPos.x * 0.3 * amt, handPos.y * 0.2, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

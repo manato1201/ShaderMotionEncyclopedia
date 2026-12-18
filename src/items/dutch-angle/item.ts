@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "dutch-angle",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 130,
+  order: 70,
   title: "傾けた画面(ダッチアングル)",
   aka: ["Dutch Angle", "傾斜ショット", "カメラのロール"],
   summary: "カメラの位置と見る点は変えず、視線の軸まわりにカメラを傾けて水平線を斜めにする。柱の垂直や梁の水平が画面の縁とずれることで、不安や勢い、酔いのような感覚が生まれる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "見る点 (0, 1.2, 0)",
     "FOV 42°",
   ],
-  related: ["dolly-zoom"],
+  related: ["dolly-zoom"]
 };
 export default meta;

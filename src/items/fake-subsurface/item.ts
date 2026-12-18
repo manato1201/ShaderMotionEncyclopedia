@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   "id": "fake-subsurface",
-  "cat": "lighting",
+  "cat": "shader-light",
   "kind": "shader",
-  "order": 130,
+  "order": 240,
   "title": "疑似の透過光(薄い部分が光る)",
   "aka": [
     "Fake Subsurface",

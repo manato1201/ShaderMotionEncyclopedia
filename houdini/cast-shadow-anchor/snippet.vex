@@ -1,7 +1,0 @@
-// 伸びる影が足元を留める(Houdini / Attribute Wrangle・Run Over: Points)
-// 入力は −Z 方向に並んだ 7 点(奥へ続く物の列)。cue 属性に手がかりの強さ 0..1 を残し、Cd にも反映する。
-float a = 2 * PI * @Time / 8.0;
-f@cue = 0.5 + 0.5 * sin(a);
-v@ball_pos = set(1.55 * cos(a), 1.1 + 0.35 * sin(a), -0.4 + 0.5 * sin(a));
-v@shadow_pos = v@ball_pos + set(0.475, -v@ball_pos.y, -0.225);
-v@Cd = lerp(set(0.5, 0.15, 0.12), set(1.0, 0.3, 0.25), f@cue);

@@ -1,0 +1,23 @@
+// GPUインスタンシング(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は点列(Line など、400 点)。@ptnum のハッシュで木の配置・大きさ・揺れを決める。
+// Copy to Points で木のジオメトリを置けば森になる。effect_on = 0 では全て原点に重なる。
+// パラメータ time・loop・wind・effect_on は「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+float time = chf("time");
+float loop = chf("loop");
+float wind = chf("wind");
+float effect_on = chf("effect_on");
+float i = float(@ptnum);
+float s1 = rand(i * 1.71);
+float s2 = rand(i * 3.13 + 7.0);
+float s3 = rand(i * 5.37 + 19.0);
+float gx = i % 20.0;
+float gz = floor(i / 20.0);
+float placex = -5.7 + gx * 0.6 + (s1 - 0.5) * 0.42;
+float placez = -4.6 + gz * 0.48 + (s2 - 0.5) * 0.34;
+float phase = time / loop * TAU;
+float sway = sin(phase * 2.0 + s1 * TAU + placex * 0.6) * wind * 0.10;
+v@P = set(placex * effect_on + sway, 0.0, placez * effect_on);
+f@pscale = 0.72 + s3 * 0.65;
+f@value = effect_on;
+v@Cd = lerp(set(0.03, 0.16, 0.07), set(0.10, 0.34, 0.14), s3);

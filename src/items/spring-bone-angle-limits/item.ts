@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "spring-bone-angle-limits",
-  cat: "deform",
-  kind: "shader",
-  order: 2270,
+  cat: "motion-blend",
+  kind: "motion",
+  order: 360,
   title: "スプリングボーンと角度制限",
   aka: ["Spring Bone"],
   summary: "髪やスカートのボーンをばねと減衰で揺らし、角度制限と衝突球で体の内側へ入り込まないよう止める。デモでは髪の束が遅れて揺れ、肩に当たって止まる様子として見せる。",

@@ -1,49 +1,38 @@
-/* 拡散律速凝集(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 樹枝状に育つ霜の結晶(拡散律速凝集)(Three.js)
+   漂う粒子がランダムウォークして枝に触れたら固着する、格子110x72・粒子850個の芯。
+   デモの窓ガラスの場面は demo.ts が組む。 */
 
-export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 57;
-export const FREQ = 16;
-export const CYCLES = 4;
-export const AMP = 0.42;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const GRID_W = 110;
+export const GRID_H = 72;
+export const PARTICLE_COUNT = 850;
 
-export type DiffusionLimitedAggregation = { group: THREE.Group; update(t: number, on: boolean): void };
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
 
-export function createDiffusionLimitedAggregation(): DiffusionLimitedAggregation {
-  const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#9d4edd", "#4cc9f0", "#f8f9fa"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.SphereGeometry(size * 0.62, 24, 18);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
+/** 固着した格子(1=結晶)を返す。種は中央下寄りの1点から育てる */
+export function growDla(seed = 12345, particles = PARTICLE_COUNT): Uint8Array {
+  const grid = new Uint8Array(GRID_W * GRID_H);
+  const rand = rng(seed);
+  const at = (x: number, y: number) => grid[y * GRID_W + x]!;
+  grid[Math.floor(GRID_H * 0.55) * GRID_W + Math.floor(GRID_W / 2)] = 1;
+  for (let n = 0; n < particles; n++) {
+    let x = Math.floor(rand() * GRID_W);
+    let y = Math.floor(rand() * GRID_H);
+    for (let step = 0; step < 4000; step++) {
+      const near =
+        (x > 0 && at(x - 1, y)) || (x < GRID_W - 1 && at(x + 1, y)) ||
+        (y > 0 && at(x, y - 1)) || (y < GRID_H - 1 && at(x, y + 1));
+      if (near && !at(x, y)) { grid[y * GRID_W + x] = 1; break; }
+      const d = Math.floor(rand() * 4);
+      x = Math.min(GRID_W - 1, Math.max(0, x + (d === 0 ? 1 : d === 1 ? -1 : 0)));
+      y = Math.min(GRID_H - 1, Math.max(0, y + (d === 2 ? 1 : d === 3 ? -1 : 0)));
     }
-  } };
-
+  }
+  return grid;
 }

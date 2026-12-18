@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "film-grain",
-  cat: "screen",
+  cat: "shader-post",
   kind: "shader",
-  order: 130,
+  order: 170,
   title: "フィルムの粒子",
   aka: ["Film Grain", "グレイン"],
   summary: "画素ごとの乱数を毎コマ変えて画面に足すと、フィルムの粒のようなざらつきが出る。暗い所ほど強くすると、明るい所は汚さずに質感だけを足せる。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["dreamy", "calm"],
   compare: { off: "なし", on: "時間で変わる粒状のノイズ" },
   values: ["amount 0.14", "24 コマ/秒で種を変える", "暗部で最大・明部で 0.35 倍"],
-  related: ["posterize", "depth-fog"],
+  related: ["posterize", "depth-fog"]
 };
 export default meta;

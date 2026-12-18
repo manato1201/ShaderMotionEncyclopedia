@@ -1,0 +1,15 @@
+// CRTエフェクト(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを画面とみなし、走査線と湾曲の値を書く。
+float u = (@P.x + 1.0) / 2.0;
+float v = (@P.y + 1.0) / 2.0;
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+vector cc = set(u * 2.0 - 1.0, v * 2.0 - 1.0, 0.0);
+float warp = 0.12 * amount * on * dot(cc, cc) * 0.35;
+float scan = 0.72 + 0.28 * sin(v * 760.0);
+float grille = 0.82 + 0.18 * sin(u * 1500.0);
+float roll = exp(-pow((frac(v - time / 6.0 * 2.0) - 0.5) * 5.0, 2.0));
+float bright = fit(on, 0.0, 1.0, 1.0, scan * grille) + roll * 0.1 * on;
+f@value = bright - 1.0 + warp;
+v@Cd = set(0.35 * bright, 0.65 * bright, 0.95 * bright);

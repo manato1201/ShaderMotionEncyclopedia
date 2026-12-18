@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "look-room-and-headroom",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 2040,
+  order: 180,
   title: "視線の先と頭上に余白を残す",
   aka: ["Look Room and Headroom"],
-  summary: "人は視線の先に空間があると自然に感じ、向いた側が壁に近いと窮屈に見える。デモでは板上の縞の流れを方向の模式として見せ、余白配分そのものは構図の考え方として示す。",
+  summary: "人物が向いた側に空間があると自然に見え、向いた側が壁に近いと窮屈に見える。頭上の余白は頭の大きさの半分ほどが目安になる。",
   loop: 8,
   uses: ["game", "film"],
   impressions: ["tense", "explanatory"],
-  compare: { off: "向いた側の余白が狭い", on: "視線の先に空間が開ける" },
-  values: ["loop 8s", "count 32 · freq 9", "cycles 4 / loop · amp 0.36", "#f4a261 → #264653 → #e9c46a"],
+  compare: { off: "向いた側の余白が狭い", on: "視線の先に窓と空間が開ける" },
+  values: ["loop 8s", "look room 約62%(目安)", "headroom 約12%(目安)"],
 };
 export default meta;

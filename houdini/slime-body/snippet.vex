@@ -1,0 +1,12 @@
+// スライム(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを体の断面とみなし、潰れ量とフレネルの明るさを書く。
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+float ph = frac(time / 4.0 * 2.0);
+float squash = sin(ph * 6.2831853) * 0.18 * amount * on;
+float r = length(set(@P.x, @P.y, 0.0));
+float fres = pow(clamp(r, 0.0, 1.0), 2.5);
+float bubbles = noise(set(@P.x * 3.0, @P.y * 3.0 - time * 0.5, 0.0)) * 0.5 + 0.5;
+f@value = squash + fres * on;
+v@Cd = set(0.20 + 0.3 * bubbles, 0.65 + 0.35 * fres * on, 0.35 + 0.2 * bubbles);

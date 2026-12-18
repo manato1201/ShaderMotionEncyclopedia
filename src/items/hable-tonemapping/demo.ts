@@ -1,40 +1,41 @@
-/* Hableトーンマッピング。比較の off は「一つの曲線で両端が決まる」。 */
+/* フィルム調トーンマッピング（Hable）。比較の off は「明部が白く潰れ暗部が黒く潰れる」、on は「太陽の周りも影の階調も残る」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createHableTonemapping } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "hable-tonemapping",
-  still: 2.10,
+  still: 1.5,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createHableTonemapping();
-    subject.group.scale.setScalar(1.12);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.55, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.9, 2.85, 6.1);
-    S.target.set(-0.35, 1.2, 0);
-    addDiagram(S.scene, { title: "Hableトーン曲線", kind: "curve", off: "両端が連動", on: "肩/つま先を調整", note: "coefficients A..F", seed: 207 }, [-1.95, 2.38, 0.25], 0.3).scale.setScalar(0.78);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 1.7, 4.95);
+    S.target.set(0, 1.55, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "つま先と肩の形を係数で寄せられる" : "一つの曲線で両端が決まる",
+          tag: on ? "太陽の周りも影の階調も残る" : "明部が白く潰れ暗部が黒く潰れる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 96 · freq 11 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

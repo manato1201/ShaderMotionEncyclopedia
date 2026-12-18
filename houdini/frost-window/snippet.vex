@@ -1,0 +1,61 @@
+// 窓の霜(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(4 × 2.25)の各点に Cd と value を書く。GLSL 版と同じ式を uv に対して評価する。
+// on = 0 が比較の off「澄んだガラス越しの夜空」、1 が on「縁から広がる白い霜の結晶」。時間の係数は整数周期なので loop 秒で一致する。
+// パラメータ time・loop・amount・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(float x; float y){ float px=frac(x*123.34); float py=frac(y*345.45);
+  float d=px*(px+34.345)+py*(py+34.345); px+=d; py+=d; return frac(px*py); }
+float hash21(vector2 q) { return hash21(q.x, q.y); }
+float noise2(vector2 p){ float ix=floor(p.x); float iy=floor(p.y);
+  float fx=frac(p.x); float fy=frac(p.y);
+  float ux=fx*fx*(3.0-2.0*fx); float uy=fy*fy*(3.0-2.0*fy);
+  return lerp(lerp(hash21(ix,iy),hash21(ix+1.0,iy),ux),lerp(hash21(ix,iy+1.0),hash21(ix+1.0,iy+1.0),ux),uy); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v=0.0; float a=0.5;
+  for(int i=0;i<4;i++){ v+=a*noise2(p); p=p*2.03+set(17.3,9.1); a*=0.5; } return v; }
+float pnoise(vector2 p; vector2 shift; float cyc){ return lerp(fbm2(p-shift*cyc),fbm2(p-shift*(cyc-1.0)),cyc); }
+float voroEdge(vector2 p){ float ix=floor(p.x); float iy=floor(p.y);
+  float fx=frac(p.x); float fy=frac(p.y); float f1=8.0; float f2=8.0;
+  for(int j=-1;j<=1;j++){ for(int i=-1;i<=1;i++){
+    float ox=hash21(ix+i,iy+j); float oy=hash21(ix+i+19.19,iy+j+7.7);
+    float rx=i+ox-fx; float ry=j+oy-fy; float d=rx*rx+ry*ry;
+    if(d<f1){ f2=f1; f1=d; } else if(d<f2){ f2=d; } } }
+  return sqrt(f2)-sqrt(f1); }
+
+float time = chf("time"); float loop = chf("loop");
+float amt = chf("amount"); float onF = chf("on");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
+vector2 uvA = uv;
+float phase = time / loop * TAU;
+float cyc = frac(time / loop);
+vector colA = set(0.039, 0.086, 0.149);
+vector colB = set(0.875, 0.933, 0.961);
+vector colC = set(1.0, 0.69, 0.337);
+vector nrm = set(0.0, 0.0, 1.0);
+vector viewDir = set(0.0, 0.0, 1.0);
+vector lightDir = normalize(set(-0.4, 0.75, 0.5));
+vector P0 = @P;
+
+@P = P0;
+vector col = colA; float alpha = 1.0;
+
+  vector night = lerp(colA, colA * 2.2 + set(0.02, 0.03, 0.05), uv.y);
+  float star = ((hash21(floor(uv * set(160.0, 90.0)))) >= (0.985) ? 1.0 : 0.0);
+  night += set(0.8, 0.85, 0.9) * star * (0.6 + 0.4 * sin(phase * 3.0 + hash21(floor(uv * set(160.0, 90.0))) * TAU));
+  vector2 md = (uv - set(0.72, 0.74)) * set(1.6, 1.0);
+  float moon = 1.0 - smooth(0.055, 0.065, length(md));
+  night += set(0.92, 0.94, 0.88) * moon + set(0.25, 0.28, 0.3) * exp(-dot(md, md) * 60.0);
+  float edgeDist = min(min(uv.x, 1.0 - uv.x) * 1.6, min(uv.y, 1.0 - uv.y));
+  float growth = amt * (0.78 + 0.22 * sin(phase));
+  float front = edgeDist + (fbm2(uv * 6.0) - 0.5) * 0.34;
+  float frost = (1.0 - smooth(growth - 0.28, growth, front)) * onF;
+  float branch = 1.0 - smooth(0.0, 0.09, voroEdge(uv * set(14.0, 9.0)));
+  float branch2 = 1.0 - smooth(0.0, 0.06, voroEdge(uv * set(30.0, 19.0) + set(4.7, 2.3)));
+  float sparkle = ((hash21(floor(uv * set(220.0, 124.0)))) >= (0.93) ? 1.0 : 0.0) * (0.5 + 0.5 * sin(phase * 5.0 + uv.x * 40.0));
+  vector frostCol = colB * (0.62 + 0.38 * fbm2(uv * 9.0)) + set(0.35, 0.38, 0.4) * branch + set(0.2, 0.2, 0.2) * branch2 + set(0.5, 0.5, 0.5) * sparkle;
+  frostCol += colC * 0.08 * (1.0 - uv.y);
+  col = lerp(night, frostCol, clamp(frost * (0.55 + 0.45 * branch + 0.3 * fbm2(uv * 12.0)), 0.0, 1.0));
+
+v@Cd = col;
+f@value = (col.x + col.y + col.z) / 3.0 * alpha;
+f@alpha = alpha;

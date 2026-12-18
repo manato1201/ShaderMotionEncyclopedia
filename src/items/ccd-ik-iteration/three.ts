@@ -1,59 +1,54 @@
-/* CCD法(末端から順に回す)(Three.js)
-   関節を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(2)なのでループの頭と尻の絵が一致する。 */
+/* CCD IK(末端から関節を回す)(Three.js)
+   末端側の関節から順に、先端が目標を向くよう角度差(atan2の外積・内積)を足すCCD反復の芯。uv.xが反復回数(1..14)の掃引で、右ほど先端が目標へ届く。
+   update(t, on) の t は秒、on=false が比較の off。ループ 5s で頭と尻が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 5;
-export const COUNT = 19;
-export const FREQ = 4;
-export const CYCLES = 2;
-export const AMP = 0.23;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type CcdIkIteration = { group: THREE.Group; update(t: number, on: boolean): void };
 
+const SEG = 0.55;
 export function createCcdIkIteration(): CcdIkIteration {
   const group = new THREE.Group();
-  const size = 0.3;
-  void size;
-  const mats = ["#0f766e", "#5eead4", "#facc15"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.3, 36), mats[0]);
-  base.position.y = 0.15; base.castShadow = true; base.receiveShadow = true; group.add(base);
+  const mat = new THREE.MeshStandardMaterial({ color: "#0f766e", roughness: 0.4 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: "#facc15", roughness: 0.4 });
   const pivots: THREE.Group[] = [];
   let parent: THREE.Object3D = group;
-  const y = 0.3;
-  for (let i = 0; i < 3; i++) {
+  for (let k = 0; k < 4; k++) {
     const pivot = new THREE.Group();
-    pivot.position.y = i === 0 ? y : 0.78;
-    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.16 - i * 0.03, 0.55, 8, 22), mats[i % 3]);
-    seg.position.y = 0.39; seg.castShadow = true; pivot.add(seg);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2 - i * 0.03, 26, 18), mats[(i + 1) % 3]);
-    ball.castShadow = true; pivot.add(ball);
+    pivot.position.y = k === 0 ? 0.2 : SEG;
+    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, SEG - 0.12, 6, 14), mat);
+    seg.position.y = SEG / 2; pivot.add(seg);
+    pivot.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 12), jointMat));
     parent.add(pivot); pivots.push(pivot); parent = pivot;
   }
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.24, 30, 22), mats[2]);
-  tip.position.y = 0.85; tip.castShadow = true; parent.add(tip);
-  const fingers: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 12), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    f.position.set(Math.cos(a) * 1.35, 0.17, Math.sin(a) * 1.35);
-    f.castShadow = true; group.add(f); fingers.push(f);
-  }
+  const targetMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 20, 14),
+    new THREE.MeshStandardMaterial({ color: "#ef476f", roughness: 0.35 }),
+  );
+  group.add(targetMesh);
   return { group, update(t, on) {
     const ph = phase(t);
-    for (let i = 0; i < 3; i++) {
-      const sway = on ? Math.sin((ph * CYCLES + i * 0.18) * TAU) * AMP * (0.7 + i * 0.35) : 0;
-      pivots[i]!.rotation.z = sway;
-      pivots[i]!.rotation.x = on ? Math.cos((ph * CYCLES + i * 0.18) * TAU) * AMP * 0.45 : 0;
+    const target = new THREE.Vector2(0.95 * Math.cos(ph * TAU), 1.55 + 0.7 * Math.sin(ph * TAU));
+    targetMesh.position.set(target.x, target.y, 0);
+    const angles = [0.5, -0.7, 0.6, -0.4];
+    const iterations = on ? 14 : 1; // off は反復1回では届かない
+    for (let it = 0; it < iterations; it++) {
+      for (let j = 3; j >= 0; j--) { // 末端側の関節から順に回す(CCD)
+        let joint = new THREE.Vector2(0, 0.2);
+        let tip = joint.clone(); let ang = 0;
+        for (let k = 0; k < 4; k++) {
+          if (k === j) joint = tip.clone();
+          ang += angles[k]!;
+          tip = tip.clone().add(new THREE.Vector2(Math.sin(ang), Math.cos(ang)).multiplyScalar(SEG));
+        }
+        const toTip = tip.clone().sub(joint); const toTgt = target.clone().sub(joint);
+        angles[j] = angles[j]! + Math.atan2(toTip.x * toTgt.y - toTip.y * toTgt.x, toTip.dot(toTgt));
+      }
     }
-    tip.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU * 2) * AMP * 0.4 : 1);
+    pivots.forEach((pivot, k) => { pivot.rotation.z = -angles[k]!; });
   } };
-
 }

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "color-grading-lut",
-  cat: "screen",
+  cat: "shader-post",
   kind: "shader",
-  order: 1050,
+  order: 90,
   title: "カラーグレーディング(LUT)",
   aka: ["Color Grading", "LUT", "色調補正"],
   summary: "赤・緑・青の組み合わせごとに、仕上がりの色を表に焼き付けておき、画素の色で表を引く。影は青緑へ、明るい所は暖色へ寄せるような複雑な色調も、表を替えるだけで切り替えられる。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["immersive", "calm"],
   compare: { off: "元の色", on: "LUT で影は青緑・明部は暖色" },
   values: ["LUT 16×16×16", "amount 1.0", "exposure 1.0", "絵 320 × 200"],
-  related: ["hue-rotate-shift", "saturation-control", "contrast-scurve", "duotone-map"],
+  related: ["hue-rotate-shift", "saturation-control", "duotone-map"]
 };
 export default meta;

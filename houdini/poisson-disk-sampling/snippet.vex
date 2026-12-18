@@ -1,25 +1,53 @@
-// ポアソンディスク標本化(最小距離の棄却)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// ポアソンディスク散布(VEX / Attribute Wrangle, Run Over: Points)
+// 配置 34 個を、on では近づきすぎない散らばり、off では固まる無作為配置で比べる最小形。デモ側は最小距離 0.92m の棄却法で生成する。
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ value を書く。
+// on = 0 が比較の off。時間の係数は整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p)
+{
+    vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+                lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float segd(vector2 p; vector2 a; vector2 b)
+{
+    vector2 pa = p - a; vector2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(vector2 p; vector2 c; float r) { return (1.0 - smooth(r * 0.85, r, length(p - c))); }
+float rbox(vector2 p; vector2 c; vector2 s)
+{
+    vector2 d = abs(p - c) - s;
+    return (1.0 - smooth(-0.01, 0.01, max(d.x, d.y)));
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
-float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.341, 0.459, 0.565);
-vector colorB = set(0.953, 0.792, 0.251);
-vector colorC = set(0.949, 0.949, 0.949);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float t01 = frac(time / loop);
+float phase = t01 * TAU;
+float fx = 0.0;
+
+  vector col=lerp(set(0.42,0.62,0.34),set(0.58,0.74,0.42),uv.y);
+  float tree=0.0; float trunk=0.0;
+  for (int i=0;i<34;i++) {
+    float fi=float(i);
+    vector2 cell=set((fi - (6.0) * floor((fi) / (6.0))),floor(fi/6.0));
+    vector2 jitter=set(hash21(set(fi,11.0)),hash21(set(fi,13.0)))-0.5;
+    vector2 good=(cell+0.5+jitter*0.45)/set(6.0,6.0);
+    vector2 bad=set(0.5,0.5)+(set(hash21(set(fi,21.0)),hash21(set(fi,23.0)))-0.5)*0.75;
+    vector2 p=lerp(bad,good,on);
+    float appear=smooth(fi/34.0, fi/34.0+0.08, t01*1.2);
+    tree=max(tree,disc(uv,p+set(0.0,0.035),0.045)*appear);
+    trunk=max(trunk,rbox(uv,p-set(0.0,0.03),set(0.008,0.035))*appear);
+  }
+  col=lerp(col,set(0.36,0.24,0.16),trunk);
+  col=lerp(col,set(0.16,0.42,0.22),tree);
+  fx=on*tree;
+v@Cd = col;
+f@value = fx;

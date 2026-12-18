@@ -1,52 +1,51 @@
-/* バイラテラルフィルタ(エッジ保持平滑化)。比較の off は「輪郭までぼけて滲む」。 */
+/* エッジを残すぼかし。粒の粗い風景画を左右分割し、完全に同じ構図の左は処理前、右にぼかしを掛ける。
+   比較の off は右が「輪郭までぼけて滲む」、on は右が「内側だけ滑らかで輪郭は残る」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createBilateralEdgePreservingFilterMaterial } from "./three";
+import { LOOP, createBilateralMaterial } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 10;
 const demo: Demo = {
   id: "bilateral-edge-preserving-filter",
-  still: 3.50,
+  still: 5.0,
   setup(S) {
-    const studio = S.studio({ focus: new THREE.Vector3(0, 1.5, 0) });
-    const mat = studio.bind(createBilateralEdgePreservingFilterMaterial());
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.05), mat);
-    plate.position.set(0, 1.85, -0.7);
-    plate.castShadow = true;
-    S.scene.add(plate);
-    const pedestal = S.props.pedestal(1.15, 0.42, "teal");
-    pedestal.position.set(0, 0, 0.55);
-    S.scene.add(pedestal);
-    const figure = S.props.figure("bone");
-    figure.scale.setScalar(0.55);
-    figure.position.set(2.45, 0, 0.75);
-    figure.rotation.y = -0.5;
-    S.scene.add(figure);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.1, 2.55, 7.3);
-    S.target.set(-0.4, 1.55, -0.3);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 1.1, 0) });
+    const mat = S.track(createBilateralMaterial());
     const u = mat.uniforms as Record<string, THREE.IUniform<number>>;
-    addDiagram(S.scene, { title: "バイラテラル:縁保持", kind: "grid", off: "輪郭もぼける", on: "内側だけ平滑", note: "w = ws(dist)·wr(Δcolor)", seed: 53 }, [-2.55, 1.95, -0.1], 0.25).scale.setScalar(0.9);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.69), mat);
+    plate.position.y = 1.38;
+    S.scene.add(plate);
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(4.46, 2.85, 0.06),
+      S.mat.matte("graphite"),
+    );
+    frame.position.set(0, 1.38, -0.05);
+    S.scene.add(frame);
+
+    S.camera.fov = 34;
+    S.camera.position.set(0, 1.45, 4.55);
+    S.target.set(0, 1.35, 0);
+
     return {
       update(t, on) {
-        u.uTime!.value = t;
+        const ph = ((t / LOOP) % 1 + 1) % 1;
+        // ぼかしの広がりをループで往復させ、効きの変化を見せる
+        u.uRadius!.value = 3.0 + 2.2 * (0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
         u.uOn!.value = on ? 1 : 0;
+        u.uTime!.value = t;
       },
       hud(t, on) {
         return {
-          tag: on ? "内側だけ滑らかで輪郭は残る" : "輪郭までぼけて滲む",
+          tag: on ? "右: 内側だけ滑らかで輪郭は残る" : "右: 輪郭までぼけて滲む",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
-            `freq ${fmt.num(u.uFreq!.value, 0)} · cycles ${fmt.num(u.uCycles!.value, 0)} · amp ${fmt.num(u.uAmp!.value, 2)}`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · ぼかし半径 ${fmt.num(u.uRadius!.value, 1)}px`,
+            on ? `左=処理前 · 色差の許容 ${fmt.num(u.uRange!.value)} · 境目は混ぜない` : "左=処理前 · 色を見ずに平均する",
           ],
         };
       },
       select: [plate],
       uniforms: [
-        { key: "uFreq", label: "模様の細かさ", min: 2, max: 24, step: 1, value: 7, digits: 0, apply: (v) => (u.uFreq!.value = v) },
-        { key: "uAmp", label: "揺れの大きさ", min: 0, max: 1, step: 0.05, value: 0.31, digits: 2, apply: (v) => (u.uAmp!.value = v) },
+        { key: "uRange", label: "色差の許容", min: 0.03, max: 0.5, step: 0.01, value: 0.16, digits: 2, apply: (v) => (u.uRange!.value = v) },
       ],
     };
   },

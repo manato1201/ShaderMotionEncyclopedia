@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "出現が凹部を回り込んで進むかを見る。直線では近いが表面では遠い場所が遅れる点も追う。",
+  lookFor: "暗い石と金色の境目である青緑の発光前線が、管の表面を伝って凹部を回り込む点を見る。直線距離(off)では近いが表面では遠い輪へ前線が飛び火し、境目が管の途中で途切れる。",
   caution: "表面距離の計算はメッシュの解像度に左右され、粗いモデルでは道のりが歪む。事前に焼いておく方法が安定する。",
   tips: ["距離は事前に焼いて安定させる", "飛び火させたい場合は直線距離と使い分ける"],
   methods: {
     three: {
       lang: "ts",
-      notes: "球の表面を時間 t と比較の on だけで決める。位相は t / 6 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "GLSL版の表面距離ディゾルブを板に貼る最小構成。uniformはuTime・uLoop・uOn・uFrontWidth。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "同心円の計算を位相で進める。freq 11・cycles 1・amp 0.24 がデモとそろう。",
+      notes: "結び目曲線を160点サンプリングして最近傍の弧パラメータを表面距離とし、前線を進める。off は種点からの直線距離で、表面では遠い輪へ飛び火する。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・front_width を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと結果が見える",
       ],
-      notes: "グリッドの各点に同心円の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点でGLSL版と同じ計算をし、value と Cd を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

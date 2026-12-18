@@ -1,18 +1,18 @@
-/* HBAO(地平線角の遮蔽) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 隅に溜まる陰(HBAO) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "hbao-horizon-ao",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 2500,
-  title: "HBAO(地平線角の遮蔽)",
+  order: 300,
+  title: "隅に溜まる陰(HBAO)",
   aka: ["Horizon-Based Ambient Occlusion"],
-  summary: "各方向で最も高い遮蔽物の角度を地平線として測り、その角度範囲から遮蔽率を推定する。デモでは方向ごとの地平線の高さが暗さになる様子として見せる。",
+  summary: "各方向で最も高い遮蔽物の角度を地平線として測り、その角度範囲から遮蔽率を推定する手法。デモでは部屋の隅・棚の下・家具の足元に陰が溜まる見え方をグラデーションの板で近似し、隅まで一様に明るい状態と比べる。",
   loop: 4,
   uses: ["film", "product"],
   impressions: ["immersive", "soft"],
-  compare: { off: "遮蔽を測らない環境光", on: "地平線角で決まる暗さ" },
-  values: ["loop 4s", "count 76 · freq 5", "cycles 1 / loop · amp 0.38", "#cdb4db → #3a0ca3 → #ffc8dd"],
+  compare: { off: "隅まで一様に明るい", on: "隅・棚下・足元に陰が溜まる" },
+  values: ["loop 4s", "陰の板 9 枚で近似", "隅・棚下・足元に陰"],
 };
 export default meta;

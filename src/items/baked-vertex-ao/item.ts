@@ -1,18 +1,18 @@
-/* 焼き込み頂点AO — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 焼き込みAO(隅と接地部の暗さ) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "baked-vertex-ao",
-  cat: "lighting",
+  cat: "shader-light",
   kind: "shader",
-  order: 2530,
-  title: "焼き込み頂点AO",
+  order: 80,
+  title: "焼き込みAO(隅と接地部の暗さ)",
   aka: ["Baked Vertex Ambient Occlusion"],
-  summary: "静止した形状の遮蔽はオフラインで正確に計算して焼き込めるため、実行時は安く安定した暗さが得られる。デモでは形に張り付いた暗さの分布として見せる。",
+  summary: "静止した形状の遮蔽を事前に計算して頂点色へ焼き込むと、部屋の隅や家具の接地部に安定した暗さが残り、物が地面に馴染んで見える。",
   loop: 8,
-  uses: ["ui", "diagram"],
-  impressions: ["brisk", "explanatory"],
-  compare: { off: "遮蔽のない一様な明るさ", on: "形に焼き付いた暗さ" },
-  values: ["loop 8s", "count 17 · freq 6", "cycles 4 / loop · amp 0.19", "#f72585 → #4361ee → #4cc9f0"],
+  uses: ["game", "film"],
+  impressions: ["calm", "explanatory"],
+  compare: { off: "遮蔽なしで一様に明るく浮く", on: "隅と接地部に暗さが焼き付く" },
+  values: ["loop 8s", "隅の明るさ ×0.28", "接地の滲み 3 か所"],
 };
 export default meta;

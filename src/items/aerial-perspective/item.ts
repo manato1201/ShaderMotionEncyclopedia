@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "aerial-perspective",
-  cat: "depth",
-  kind: "motion",
-  order: 20,
+  cat: "shader-weather",
+  kind: "shader",
+  order: 10,
   title: "空気遠近(遠いほど淡く)",
   aka: ["Aerial Perspective", "大気遠近法", "距離の霧", "Depth Fog"],
   summary: "遠くの物ほど、色を空(霧)の色へ寄せる。混ぜる割合を距離の関数にすると、同じ物が並んでいても色の淡さと彩度の落ち方だけで距離が読める。カメラが動くと、近づいた物から色が戻ってくる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "間隔 3.5 × 7 体",
     "カメラ Z 5.0 ↔ 1.5(8s)",
   ],
-  related: ["parallax-layers", "contact-shadow-cue", "sun-arc-shadow"],
+  related: ["parallax-layers", "contact-shadow-cue", "sun-arc-shadow"]
 };
 export default meta;

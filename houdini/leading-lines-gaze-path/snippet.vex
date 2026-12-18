@@ -1,25 +1,48 @@
-// 誘導線で視線の順路を作る(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に放射の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
-float time = chf("time");
-float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
+// 誘導線で視線を主役へ運ぶ構図(Houdini / Attribute Wrangle・Run Over: Points)
+// 手すりや柱列の線を消失点へ集め、視線を主役へ運ぶ誘導線の芯。点と直線の距離で線の光を描く。offは線の向きがばらばら。
+// XYグリッド(4 x 2.25)の各点を uv として評価し、Cd・value・変位を書く。on=0 が比較の off。
+// パラメータ time・loop・on・amount はスペアパラメータで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 pIn) { vector2 p = pIn; p = frac(p * set(123.34, 345.45)); p += dot(p, p + 34.345); return frac(p.x * p.y); }
+float noise2(vector2 p) {
+  vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm2(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0; float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+
+float time = chf("time"); float loop = chf("loop");
+float on = chf("on"); float amt = chf("amount");
+vector2 uv = set(@P.x / 4.0 + 0.5, @P.y / 2.25 + 0.5);
 vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin(ang * freq + ph * cycles * M_TWO_PI); v *= (1.0 - smooth(0.25, 1.15, r));
-vector colorA = set(1.000, 0.820, 0.400);
-vector colorB = set(0.937, 0.278, 0.435);
-vector colorC = set(0.067, 0.541, 0.698);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector colA = set(1.0000, 0.8196, 0.4000); vector colB = set(0.9373, 0.2784, 0.4353); vector colC = set(0.0667, 0.5412, 0.6980);
+float value = 0.0; vector col = colA; vector disp = set(0.0, 0.0, 0.0);
+vector2 subject = set(0.08, 0.06);                           // 主役=消失点
+float glow = 0.0;
+for (int i = 0; i < 4; i++) {
+  float fi = float(i);
+  vector2 edge = set((fi < 2.0) ? -0.55 : 0.55, (frac(fi * 0.5) < 0.25) ? -0.45 : 0.45);
+  vector2 aimOff = edge + set(sin(fi * 2.4) * 0.5, cos(fi * 1.9) * 0.4);
+  vector2 aim = lerp(aimOff, subject, on);                     // on: 全線が主役へ集まる
+  vector2 dir = normalize(aim - edge);
+  vector2 rel = p - edge;
+  float along = clamp(dot(rel, dir), 0.0, length(aim - edge));
+  float distLine = length(rel - dir * along);              // 点と線分の距離
+  glow += exp(-distLine * 55.0);
+}
+float hero = (1.0 - smooth(0.09, 0.11, length(p - subject)));
+col = lerp(colA, colB, uv.y);
+col += colC * clamp(glow, 0.0, 1.0) * 0.75 * amt;
+col = lerp(col, set(1.0, 1.0, 1.0), hero);
+value = clamp(glow, 0.0, 1.0) + hero * 0.5;
+disp = set(0.0, 0.0, 0.0);
+@P += disp;
+v@Cd = col;
+f@value = value;
+f@alpha = 1.0;

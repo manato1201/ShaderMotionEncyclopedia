@@ -132,6 +132,11 @@ kbd {
 .top-row { display: flex; align-items: center; gap: 14px; min-height: var(--top-h); padding: 8px 20px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; color: var(--accent); }
 .brand-mark { width: 30px; height: 30px; flex: none; }
+/* ページを開いたとき、球の中の 2 本の波が左から 1 回だけ引かれる */
+.brand-mark .wave { stroke-dasharray: 100; animation: brand-wave 1.1s ease both; }
+.brand-mark .wave-2 { animation-delay: .3s; }
+@keyframes brand-wave { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .brand-mark .wave { animation: none; stroke-dashoffset: 0; } }
 .brand-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 .brand-name { color: var(--text); font-weight: 700; font-size: 15px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { color: var(--faint); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }

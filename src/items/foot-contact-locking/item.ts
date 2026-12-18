@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "foot-contact-locking",
-  cat: "constraints",
+  cat: "motion-character",
   kind: "motion",
-  order: 2200,
+  order: 110,
   title: "接地固定(フットロック)",
   aka: ["Foot Contact Locking"],
-  summary: "歩行で足が地面に着いている間は動かないことで、体重が乗っている感覚が生まれる。デモでは静止した標識の横を主体が進む様子を、接地固定の模式として見せる。",
+  summary: "歩行で地面に着いた足は、その場に固定されて体だけが進む。この固定が崩れると足が滑って見え、体重が乗っている感覚が消える。IKで接地位置を固定するのが定石。",
   loop: 4,
   uses: ["game", "film"],
   impressions: ["soft", "explanatory"],
-  compare: { off: "接地中も足が滑る", on: "接地中は足が固定" },
-  values: ["loop 4s", "count 80 · freq 11", "cycles 1 / loop · amp 0.38", "#be123c → #fda4af → #a3e635"],
+  compare: { off: "足がベルトの上で滑る", on: "接地した足はベルトと一緒に流れる" },
+  values: ["loop 4s", "ベルト 0.73 m/s", "歩幅 0.85 m"],
 };
 export default meta;

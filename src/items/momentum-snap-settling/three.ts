@@ -1,56 +1,29 @@
-/* 慣性とスナップの収束(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 慣性スクロールとスナップ(Three.js)
+   指で弾いた勢い(初速)が摩擦で減衰しながら進み、止まる直前に
+   きりのよい位置(カードの中心)へ吸着する。 */
+import { clamp, ease } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
-export const LOOP = 8;
-export const COUNT = 66;
-export const FREQ = 9;
-export const CYCLES = 3;
-export const AMP = 0.28;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const SNAP_LOOP = 8;
+/** カードの間隔(刻み) */
+export const PITCH = 1.72;
+/** 弾いたときの初速 [単位/s] */
+export const FLICK_VELOCITY = 4.6;
+/** 摩擦の減衰率 [1/s] */
+export const FRICTION = 1.9;
 
-export type MomentumSnapSettling = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createMomentumSnapSettling(): MomentumSnapSettling {
-  const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#7c3aed", "#c4b5fd", "#fb7185"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
-  }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+/**
+ * 弾いてから u 秒後のスクロール量と速度。
+ * on では減衰の終わりに最も近い刻みへ吸着し、off では離れた場所で止まる。
+ */
+export function scrollAt(u: number, on: boolean): { offset: number; velocity: number; snapped: boolean } {
+  if (u <= 0) return { offset: 0, velocity: 0, snapped: false };
+  // 指数減衰: 進む距離は v0/μ に漸近する
+  const travel = (FLICK_VELOCITY / FRICTION) * (1 - Math.exp(-FRICTION * u));
+  const velocity = FLICK_VELOCITY * Math.exp(-FRICTION * u);
+  if (!on) return { offset: travel, velocity, snapped: false };
+  const rest = FLICK_VELOCITY / FRICTION;
+  const snapTarget = Math.round(rest / PITCH) * PITCH;
+  // 速度が落ちてから吸着へ寄せる
+  const k = ease.outCubic(clamp((u - 0.85) / 0.75));
+  return { offset: travel + (snapTarget - rest) * k, velocity: velocity * (1 - k), snapped: k >= 1 };
 }

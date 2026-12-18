@@ -1,50 +1,29 @@
-/* 静止立位でも揺れ続ける重心(Three.js)
-   点群を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(4)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 待機モーション(静止立位の微揺れ, Three.js)
+   止まって立つ人物も、呼吸と重心の微小な揺れで生きて見える。
+   揺れを消すと像のように固まる。待機アニメーションの基礎。 */
 
-export const TAU = Math.PI * 2;
-export const LOOP = 4;
-export const COUNT = 48;
-export const FREQ = 7;
-export const CYCLES = 4;
-export const AMP = 0.24;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const STANCE_LOOP = 4;
+/** 呼吸の周期 [s] */
+export const BREATH_SEC = 4;
+/** 重心の揺れの振幅 [cm] */
+export const SWAY_CM = 1.8;
 
-export type QuietStancePosturalSway = { group: THREE.Group; update(t: number, on: boolean): void };
+export type StancePose = {
+  swayX: number;
+  swayZ: number;
+  breath: number; // 0..1 吸気の山
+  headYaw: number;
+  armSwing: number;
+};
 
-export function createQuietStancePosturalSway(): QuietStancePosturalSway {
-  const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#a5d6a7", "#2e7d32", "#fff59d"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const pos = new Float32Array(COUNT * 3);
-  const col = new Float32Array(COUNT * 3);
-  const cols = ["#a5d6a7", "#2e7d32", "#fff59d"].map((h) => { const cc = new THREE.Color(h); const l = 0.2126 * cc.r + 0.7152 * cc.g + 0.0722 * cc.b; return l < 0.25 ? cc.lerp(new THREE.Color(0xffffff), 0.55) : cc; });
-  for (let i = 0; i < COUNT; i++) { const cc = cols[i % 3]!; col.set([cc.r, cc.g, cc.b], i * 3); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.34, vertexColors: true, sizeAttenuation: true }));
-  group.add(pts);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.52, 32, 24), mats[1]);
-  core.position.y = 1.15; core.castShadow = true; group.add(core);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / COUNT;
-      const a = u * TAU * 3 + (on ? ph * CYCLES * TAU : 0);
-      const rad = on ? 0.5 + 1.6 * u : 1.55;
-      const y = on ? 0.25 + u * 2.1 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 0.5 : 0.3 + (i % 8) * 0.26;
-      pos.set([Math.cos(a) * rad, y, Math.sin(a) * rad * 0.72], i * 3);
-    }
-    geo.attributes.position!.needsUpdate = true;
-    core.scale.setScalar(on ? 1 + Math.sin(ph * CYCLES * TAU) * AMP * 0.35 : 1);
-  } };
-
+export function stancePose(t: number): StancePose {
+  const breath = 0.5 - Math.cos((t / BREATH_SEC) * Math.PI * 2) * 0.5;
+  return {
+    // 揺れは呼吸より速く、不規則に近い2つの周期の重ね合わせ
+    swayX: (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.7 + 1.3) * 0.4) * (SWAY_CM / 100),
+    swayZ: (Math.cos(t * 1.4 + 0.6) * 0.7 + Math.sin(t * 2.9) * 0.3) * (SWAY_CM / 100) * 0.8,
+    breath,
+    headYaw: Math.sin(t * 0.785) * 0.14,
+    armSwing: Math.sin(t * 1.9 + 0.4) * 0.02,
+  };
 }

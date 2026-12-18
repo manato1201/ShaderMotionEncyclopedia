@@ -1,0 +1,30 @@
+// 錆(Houdini / Attribute Wrangle・Run Over: Detail)
+// 板の範囲に 24×14 の点を並べ、各点に Cd と alpha を書く。Copy to Points で小さな板や球を写すと絵になる。
+// パラメータ time・loop_seconds・on・rust・streak は、ラングルの「スペアパラメータを作る」ボタンで出す。
+float time = chf("time");
+float loop_seconds = chf("loop_seconds");
+float on = chf("on");
+float ph = frac(time / loop_seconds);
+for (int iy = 0; iy < 14; iy++) {
+    for (int ix = 0; ix < 24; ix++) {
+        float u = float(ix) / 23.0;
+        float v = float(iy) / 13.0;
+        float x = (u - 0.5) * 3.2;
+        float y = (v - 0.5) * 1.9;
+        int pt = addpoint(0, set(x, y, 0.0));
+        float patch = 0.5 + 0.28 * sin(x * 5.0 + sin(y * 7.0) * 2.0) + 0.22 * sin(x * 13.0 - y * 9.0);
+        float mask = smooth(1.0 - chf("rust"), 1.08 - chf("rust"), patch);
+        float streak = 0.0;
+        for (int i = 0; i < 4; i++) {
+            float rx = -1.2 + float(i) * 0.8;
+            streak = max(streak, (1.0 - smooth(0.0, 0.08, abs(x - rx))) * (1.0 - smooth(0.3, 0.55, y)));
+        }
+        mask = clamp(mask + streak * chf("streak") * 0.85, 0.0, 1.0) * on;
+        float sweep = 0.85 + 0.15 * sin(ph * 6.2831853 + x);
+        vector cd = lerp({0.55, 0.58, 0.61} * sweep, {0.45, 0.24, 0.12}, mask);
+        float alpha = 1.0;
+
+        setpointattrib(0, "Cd", pt, cd);
+        setpointattrib(0, "alpha", pt, alpha);
+    }
+}

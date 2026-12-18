@@ -1,0 +1,13 @@
+// 攻撃コンボ(Houdini / Attribute Wrangle・Run Over: Points)
+// 入力は 2 点(0 番 = 主役、1 番 = 相手)。@Time だけで決まる。
+float loop = chf("loop");
+float on = chf("on");
+float ph = (@Time % loop) / loop;
+float stage = floor(ph * 3.0);
+float sp = frac(ph * 3.0);
+float swing = smooth(0.25, 0.42, sp) * (1.0 - smooth(0.55, 0.9, sp));
+float dir = (on > 0.5 && stage > 0.5) ? -1.0 : 1.0;
+f@value = swing * dir;
+f@stage = stage;
+if (@ptnum == 0) v@P = set(0.12 * stage * on + swing * 0.10, 0.86, swing * 0.16 * dir);
+else v@P = set(0.9, 0.86, 0);

@@ -1,0 +1,25 @@
+// ガラスを伝う雨滴(Houdini / Attribute Wrangle・Run Over: Points)
+// XY グリッドを窓ガラスとみなし、滴のマスクと背景のずれ量を書く。
+float u = (@P.x + 1.0) / 2.0;
+float v = (@P.y + 1.0) / 2.0;
+float amount = chf("amount");
+float on = chf("on");
+float time = chf("time");
+// 静止滴セル
+vector cell = set(floor(u * 46.0), floor(v * 28.0), 0.0);
+float h = rand(cell.x * 57.0 + cell.y * 131.0);
+float r = 0.006 + 0.010 * rand(cell.x * 17.0 + cell.y * 71.0);
+vector c = set((cell.x + 0.5) / 46.0, (cell.y + 0.5) / 28.0, 0.0);
+float d = length(set((u - c.x) * 1.6, v - c.y, 0.0));
+float mask = fit(d, r * 0.55, r, 1.0, 0.0) * (h < 0.35 * amount ? 1.0 : 0.0);
+// 伝う滴
+float col14 = floor(u * 14.0);
+float h2 = rand(col14 * 37.0 + floor(v * 8.0) * 91.0);
+float cyc = frac(h2 + time / 8.0);
+float drop_y = 1.05 - cyc * 1.25;
+float drop_x = (col14 + 0.5) / 14.0;
+float d2 = length(set((u - drop_x) * 1.6, (v - drop_y) * 0.82, 0.0));
+float mask2 = fit(d2, 0.008, 0.02, 1.0, 0.0);
+float shift = max(mask, mask2) * 0.06 * on;
+f@value = shift;
+v@Cd = set(0.10 + shift * 6.0, 0.13 + shift * 5.0, 0.22 + shift * 4.0);

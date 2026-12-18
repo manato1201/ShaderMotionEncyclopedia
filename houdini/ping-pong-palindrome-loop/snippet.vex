@@ -1,25 +1,27 @@
-// 往復ループ(位相を折り返す)(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に同心円の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 折り返す往復ループ(ピンポン)(VEX / Attribute Wrangle, Run Over: Points)
+// 素材の時刻を三角波で折り返すピンポン再生。往路と復路で同じ並びを
+// 辿る。off は鋸波で端から端へ跳ぶ。
+// on = 1 が技法側、0 が比較側(頂上で麓へ跳ぶ)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float trips = chf("trips");  // 1ループの往復数 (既定 2)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((r * freq - ph * cycles) * M_TWO_PI);
-vector colorA = set(0.227, 0.525, 1.000);
-vector colorB = set(0.514, 0.220, 0.925);
-vector colorC = set(1.000, 0.745, 0.043);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float localPh = frac(u * 0.85 + ph);
+float tri = 1.0 - abs(1.0 - 2.0 * frac(localPh * trips));
+float saw = frac(localPh * trips);
+float s = on > 0.5 ? tri : saw;
+float x = lerp(-1.9, 1.9, s);
+float y = 0.45 + sin(s * 3.14159265) * 1.25;
+vector center = set(x, y, 0.0);
+float shade = u;
+float pulse = exp(-pow((frac(u * 0.85 + ph) - 0.5) * 5.0, 2.0));
+float pscale = (u > 0.97 ? 2.2 : 1.30) * (0.80 + pulse * 0.8);
+vector col = u > 0.97 ? set(0.92, 0.45, 0.25) : lerp(set(0.30, 0.55, 0.90), set(0.95, 0.75, 0.35), pulse);
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

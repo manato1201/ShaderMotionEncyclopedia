@@ -1,25 +1,55 @@
-// 角度の繰り返し(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に放射の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 輪状配置(放射状の花びら)(VEX / Attribute Wrangle, Run Over: Points)
+// XY 平面のグリッド(8 x 4.5)の各点で、角度を12等分・8等分する区画へ折り返して花びらを輪状に繰り返す。offは一直線の列。
+// Cd に色、value に効果の強さ(on のときの明るさ)を書く。on = 0 が比較の off。
+// パラメータ time・loop・on は「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { vector2 q = set(frac(p.x * 123.34), frac(p.y * 345.45));
+  float d = q.x * (q.x + 34.345) + q.y * (q.y + 34.345); q += set(d, d); return frac(q.x * q.y); }
+float noise2(vector2 p) { vector2 i = set(floor(p.x), floor(p.y)); vector2 f = set(frac(p.x), frac(p.y));
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x), lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y); }
+float fbm2(vector2 pIn) { vector2 p = pIn; float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; } return v; }
+float voroEdge(vector2 p) { vector2 ip = set(floor(p.x), floor(p.y)); vector2 fp = set(frac(p.x), frac(p.y));
+  float f1 = 8.0; float f2 = 8.0;
+  for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { vector2 g = set(float(i), float(j));
+    vector2 o = set(hash21(ip + g), hash21(ip + g + set(19.19, 7.7))); vector2 r = g + o - fp; float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; } } }
+  return sqrt(f2) - sqrt(f1); }
+float sdSeg(vector2 p; vector2 a; vector2 b) { vector2 pa = p - a; vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); return length(pa - ba * h); }
+float sdBox2(vector2 p; vector2 b) { vector2 d = set(abs(p.x), abs(p.y)) - b;
+  vector2 m = set(max(d.x, 0.0), max(d.y, 0.0)); return length(m) + min(max(d.x, d.y), 0.0); }
+
+float petal(vector2 q) {
+  float d = length((q - set(0.0, 0.16)) * set(1.9, 1.0)) - 0.16;
+  return (1.0 - smooth(-0.015, 0.015, d));
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.6, 1.0);
+  vector bg = lerp(set(0.14, 0.22, 0.18), set(0.30, 0.42, 0.32), uv.y);
+  float rot = sin(ph * TAU) * 0.12;
+  float r = length(p);
+  float a = atan2(p.y, p.x) + rot;
+  float sector12 = frac(a / TAU * 12.0) - 0.5;
+  vector2 qOuter = set(sector12 * r * 1.9, r - 0.30);
+  float outer = petal(qOuter);
+  float sector8 = frac(a / TAU * 8.0 + 0.5) - 0.5;
+  vector2 qInner = set(sector8 * r * 2.4, r - 0.13);
+  float inner = petal(qInner * 1.35);
+  float ring = max(outer, inner);
+  float rowIdx = floor((p.x + 0.8) / 0.16);
+  float row = petal(set(frac((p.x + 0.8) / 0.16) - 0.5, p.y * 1.4) * set(0.16, 1.0) * 3.2);
+  float m = lerp(row, ring, on);
+  vector col = lerp(bg, set(0.93, 0.62, 0.74), m);
+  col = lerp(col, set(0.98, 0.80, 0.30), (1.0 - smooth(0.06, 0.09, r)) * on);
+  return col;
+}
 float time = chf("time");
 float loop = chf("loop");
-float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float onF = chf("on");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin(ang * freq + ph * cycles * M_TWO_PI); v *= (1.0 - smooth(0.25, 1.15, r));
-vector colorA = set(0.043, 0.224, 0.329);
-vector colorB = set(0.031, 0.494, 0.545);
-vector colorC = set(0.749, 0.843, 0.918);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, onF);
+@Cd = col;
+f@value = onF * clamp((col.x + col.y + col.z) / 3.0, 0.0, 1.0);

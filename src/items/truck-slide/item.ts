@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "truck-slide",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 150,
+  order: 380,
   title: "横移動(トラック)",
   aka: ["Truck Shot", "横移動ショット", "平行移動"],
   summary:
@@ -22,6 +22,6 @@ const meta: ItemMeta = {
     "画面上のずれの比 13/5 = 2.6 倍(角度の比ではない)",
     "6s で cos の往復",
   ],
-  related: ["dolly-zoom"],
+  related: ["dolly-zoom"]
 };
 export default meta;

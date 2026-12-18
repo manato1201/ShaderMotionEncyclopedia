@@ -1,56 +1,47 @@
 /* ラングトンの蟻(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+   白いマスでは右へ、黒いマスでは左へ曲がり、マスの色を反転して進む。
+   しばらく不規則にさまよった後、周期的な帯(高速道路)を伸ばし始める。 */
 
-export const TAU = Math.PI * 2;
-export const LOOP = 5;
-export const COUNT = 26;
-export const FREQ = 9;
-export const CYCLES = 3;
-export const AMP = 0.25;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const LANGTON_LOOP = 5;
+export const COLS = 84;
+export const ROWS = 56;
+export const MAX_STEPS = 11800;
 
-export type LangtonsAntTurmite = { group: THREE.Group; update(t: number, on: boolean): void };
+export type AntRun = {
+  /** 各ステップで反転したマスの番号 */
+  flips: Int32Array;
+  /** 各ステップ後の蟻の位置(列, 行)と向き */
+  ant: Int16Array;
+  blackAtEnd: number;
+};
 
-export function createLangtonsAntTurmite(): LangtonsAntTurmite {
-  const group = new THREE.Group();
-  const size = 0.34;
-  void size;
-  const mats = ["#606c38", "#dda15e", "#283618"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.ConeGeometry(size * 0.62, size * 1.5, 24), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
+export function simulateAnt(): AntRun {
+  const grid = new Uint8Array(COLS * ROWS);
+  const flips = new Int32Array(MAX_STEPS);
+  const ant = new Int16Array(MAX_STEPS * 3);
+  let x = Math.floor(COLS / 2);
+  let y = Math.floor(ROWS / 2);
+  let dir = 0; // 0=上 1=右 2=下 3=左
+  const dx = [0, 1, 0, -1];
+  const dy = [-1, 0, 1, 0];
+  let black = 0;
+  for (let s = 0; s < MAX_STEPS; s++) {
+    const idx = y * COLS + x;
+    if (grid[idx] === 0) {
+      dir = (dir + 1) % 4;
+      grid[idx] = 1;
+      black++;
+    } else {
+      dir = (dir + 3) % 4;
+      grid[idx] = 0;
+      black--;
+    }
+    flips[s] = idx;
+    x = (x + dx[dir]! + COLS) % COLS;
+    y = (y + dy[dir]! + ROWS) % ROWS;
+    ant[s * 3] = x;
+    ant[s * 3 + 1] = y;
+    ant[s * 3 + 2] = dir;
   }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  return { flips, ant, blackAtEnd: black };
 }

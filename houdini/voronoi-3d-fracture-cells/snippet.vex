@@ -1,25 +1,76 @@
-// 三次元ボロノイ破砕(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// ボロノイ破砕(石像が割れる)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: 種点に最も近い領域で切り分けるボロノイセルを破片とし、衝撃で飛び散らせる。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「セルごとに割れて破片が飛び散る」、on = 0 が「割れずに一体のままになる」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 立体の切断ではなく、断面(2D)のボロノイセルで破片の切り分けを示す最小形。種点は事前に置いた例。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector2 seedPoint(int i) {
+  float fi = float(i);
+  float a = fi * 2.39996;
+  float r = 0.10 + 0.34 * sqrt(fi / 17.0);
+  return set(cos(a) * r * 0.78, sin(a) * r);
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    float impact = smooth(0.35, 0.75, tri);
+    vector2 q = p;
+    float f1 = 10.0;
+    float f2 = 10.0;
+    float id = 0.0;
+    vector2 seedNear = set(0.0, 0.0);
+    for (int i = 0; i < 18; i++) {
+      vector2 seed = seedPoint(i);
+      vector2 displaced = seed + normalize(seed - set(0.1, 0.05) + set(0.01, 0.0)) * impact * 0.22 * on;
+      float d = length(q - displaced);
+      if (d < f1) { f2 = f1; f1 = d; id = float(i); seedNear = displaced; }
+      else if (d < f2) { f2 = d; }
+    }
+    float crack = (1.0 - smooth(0.006, 0.030, f2 - f1));
+    float statue = (1.0 - smooth(-0.02, 0.02, length(p * set(1.35, 1.0)) - 0.46 + impact * 0.10 * on));
+    vector stone = lerp(set(0.52, 0.50, 0.48), set(0.72, 0.70, 0.66), hash21(set(id, 6.0)));
+    stone *= 0.8 + 0.35 * clamp(1.0 - f1 * 2.2, 0.0, 1.0);
+    vector col = lerp(set(0.42, 0.55, 0.72), set(0.76, 0.84, 0.92), uv.y);
+    col = lerp(col, stone, statue);
+    col = lerp(col, set(0.12, 0.11, 0.10), crack * statue * lerp(0.25, 1.0, impact * on + 0.2));
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.067, 0.541, 0.698);
-vector colorB = set(0.027, 0.231, 0.298);
-vector colorC = set(1.000, 0.820, 0.400);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;

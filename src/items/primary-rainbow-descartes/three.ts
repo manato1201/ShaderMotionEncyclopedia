@@ -1,46 +1,29 @@
-/* 主虹のデカルト角(Three.js)
-   曲線の粒を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* 虹(主虹42°・副虹51°)(Three.js)
+   反太陽点からの半径角で色帯を決める芯。デモの空・雨粒420個は demo.ts が組む。 */
 
-export const TAU = Math.PI * 2;
 export const LOOP = 5;
-export const COUNT = 20;
-export const FREQ = 9;
-export const CYCLES = 3;
-export const AMP = 0.15;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const PRIMARY_ANGLE_DEG = 42;
+export const SECONDARY_ANGLE_DEG = 51;
+export const RAIN_COUNT = 420;
 
-export type PrimaryRainbowDescartes = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createPrimaryRainbowDescartes(): PrimaryRainbowDescartes {
-  const group = new THREE.Group();
-  const size = 0.3;
-  void size;
-  const mats = ["#fbbf24", "#f472b6", "#312e81"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const beads: THREE.Mesh[] = [];
-  const geo = new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; group.add(m); beads.push(m);
+/** 半径角 angleDeg での虹の色 [r,g,b](0..1)と強さ。主虹は外が赤・内が紫、副虹は逆 */
+export function rainbowColor(angleDeg: number): { rgb: [number, number, number]; strength: number } {
+  const spectrum = (x: number): [number, number, number] => {
+    const stops: [number, number, number][] = [
+      [0.50, 0.25, 0.85], [0.20, 0.45, 0.95], [0.20, 0.85, 0.45], [0.98, 0.85, 0.20], [0.95, 0.25, 0.18],
+    ];
+    const u = Math.min(0.999, Math.max(0, x)) * (stops.length - 1);
+    const i = Math.floor(u);
+    const f = u - i;
+    const a = stops[i]!;
+    const b = stops[i + 1]!;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  if (angleDeg >= 40 && angleDeg <= 44) {
+    return { rgb: spectrum((angleDeg - 40) / 4), strength: 0.85 };
   }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const x = (u - 0.5) * 4.6;
-      const y = on ? 1.15 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 1.5 * Math.sin(u * Math.PI) : 1.15;
-      const z = on ? Math.cos((u * FREQ * 0.5 + ph * CYCLES) * TAU) * AMP * 0.9 : 0;
-      beads[i]!.position.set(x, y, z);
-      beads[i]!.rotation.set(0, on ? ph * CYCLES * TAU + u * TAU : 0, 0);
-      const sc = 0.75 + 0.5 * Math.sin(u * Math.PI);
-      beads[i]!.scale.setScalar(sc);
-    }
-  } };
-
+  if (angleDeg >= 50 && angleDeg <= 54) {
+    return { rgb: spectrum(1 - (angleDeg - 50) / 4), strength: 0.40 };
+  }
+  return { rgb: [0, 0, 0], strength: 0 };
 }

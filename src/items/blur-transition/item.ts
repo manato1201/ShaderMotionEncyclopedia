@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "blur-transition",
-  cat: "transition",
+  cat: "motion-ui",
   kind: "motion",
-  order: 1110,
+  order: 30,
   title: "ぼかし遷移(焦点が溶けて替わる)",
   aka: ["Blur Transition", "デフォーカス遷移"],
   summary: "絵全体がぼけて輪郭を失い、最もぼけた瞬間に場面を替えて、焦点が戻るにつれて次の場面が結ぶつなぎ方。夢や記憶、視点の切り替えの合図になる。",
@@ -19,6 +19,6 @@ const meta: ItemMeta = {
     "入れ替え 3.0s / 8.0s(最大のぼけ)",
     "9タップのぼかし、半径は sin(πp) に比例",
   ],
-  related: ["rgb-split-transition", "cross-dissolve-scenes", "rack-focus"],
+  related: ["rgb-split-transition", "cross-dissolve-scenes", "rack-focus"]
 };
 export default meta;

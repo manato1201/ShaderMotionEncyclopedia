@@ -1,41 +1,38 @@
-/* 距離場による衝突の押し戻し。比較の off は「形ごとに衝突判定を書く」。 */
+/* 形にめり込まない粒子の押し戻し(SDF 衝突)。粒子の流れがトーラスの
+   彫像へぶつかり、on は距離場の勾配で表面へ押し戻されて滑って避ける。
+   off は押し戻しがなく彫像を通り抜ける。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSdfCollisionPushout } from "./three";
+import { createParticleFlow, pushState, PARTICLES } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 6;
 const demo: Demo = {
   id: "sdf-collision-pushout",
-  still: 2.10,
+  still: 2.4,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createSdfCollisionPushout();
-    subject.group.scale.setScalar(0.95);
-    subject.group.position.set(0.55, -0.3, -0.2);
-    S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "距離場による押し戻し", kind: "arrows", off: "形ごとに判定を書く", on: "距離と勾配で押し戻す", note: "押し戻し = -d·∇d", seed: 63 }, [-1.86, 2.43, 2.39], -0.19).scale.setScalar(0.3);
+    S.studio({ focus: new THREE.Vector3(0, 1.5, 0), floor: "plain", shadowExtent: 8 });
+    const flow = createParticleFlow();
+    S.scene.add(flow.group);
+    // InstancedMesh の行列バッファはビューアが拾わないので登録する
+    flow.group.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh) S.track(m); });
+    S.camera.fov = 38;
+    S.camera.position.set(2.8, 2.4, 5.8);
+    S.target.set(0, 1.45, 0);
     return {
       update(t, on) {
-        subject.update(t, on);
+        flow.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
+        const s = pushState(t, on);
         return {
-          tag: on ? "距離と勾配で押し戻す" : "形ごとに衝突判定を書く",
+          tag: on ? "距離と勾配で表面へ押し戻す" : "押し戻しなし・通り抜ける",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 105 · freq 14 · cycles 4`,
+            `粒子 ${PARTICLES} 個 · めり込んだまま ${s.inside} 個`,
+            on ? `最大の押し戻し量 ${fmt.num(s.maxPush)} m` : "押し戻し量 0 m",
           ],
         };
       },
-      select: [subject.group],
+      select: [flow.group],
     };
   },
 };

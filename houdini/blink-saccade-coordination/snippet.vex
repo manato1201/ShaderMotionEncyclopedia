@@ -1,25 +1,37 @@
-// まばたきと視線移動の協調(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に点の格子の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// まばたきと視線の跳躍(VEX / Attribute Wrangle, Run Over: Points)
+// 注視対象4点への視線移動を0.09秒の跳躍として計算し、まばたきの閉じを
+// その中心に重ねる。off は滑らかな追従と区間中央のまばたき。
+// on = 1 が技法側、0 が比較側(視線が滑らかに流れ、まばたきは別時刻)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
+float saccade = chf("saccade");  // 跳躍にかかる秒数 (既定 0.09)
+float TAU = 6.28318530718;
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
 float ph = frac(time / loop);
-vector2 cell = frac(uv * freq) - 0.5; float v = 1.0 - smooth(0.12, 0.34, length(cell) - 0.08 * sin((ph * cycles + uv.x) * M_TWO_PI));
-vector colorA = set(0.502, 0.929, 0.600);
-vector colorB = set(0.133, 0.341, 0.478);
-vector colorC = set(0.780, 0.976, 0.800);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector2 p = set(uv.x * 2.0 - 1.0, (uv.y - 0.5) * 1.35);
+float seg = floor(ph * 4.0);
+float lt = frac(ph * 4.0);
+float tgt[] = {}; resize(tgt, 4); tgt[0] = -0.45; tgt[1] = -0.15; tgt[2] = 0.20; tgt[3] = 0.50;
+int si = int(seg);
+int pi = si == 0 ? 3 : si - 1;
+float kJump = smooth(0.0, saccade, lt);
+float kSmooth = smooth(0.0, 0.7, lt);
+float irisX = lerp(tgt[pi], tgt[si], on > 0.5 ? kJump : kSmooth);
+float blinkCenter = on > 0.5 ? saccade * 0.5 : 0.5;
+float lid = exp(-pow((lt - blinkCenter) / 0.055, 2.0));
+float dEye = length(set(p.x / 0.82, p.y / 0.46)) - 1.0;
+vector col = lerp(set(0.85, 0.62, 0.48), set(0.92, 0.72, 0.58), uv.y);
+col = lerp(col, set(0.97, 0.95, 0.91), (1.0 - smooth(-0.03, 0.03, dEye)));
+float dIris = length(p - set(irisX, 0.0)) - 0.21;
+col = lerp(col, set(0.35, 0.22, 0.12), (1.0 - smooth(-0.015, 0.015, dIris)));
+float dPupil = length(p - set(irisX, 0.0)) - 0.09;
+col = lerp(col, set(0.05, 0.04, 0.03), (1.0 - smooth(-0.010, 0.010, dPupil)));
+col += set(0.5, 0.5, 0.5) * (1.0 - smooth(0.0, 0.035, length(p - set(irisX + 0.07, 0.08))));
+float lidY = lerp(0.62, -0.52, lid);
+float lidMask = smooth(lidY - 0.03, lidY + 0.03, p.y) * (1.0 - smooth(-0.05, 0.10, dEye));
+col = lerp(col, set(0.88, 0.66, 0.52), lidMask);
+col = lerp(col, set(0.45, 0.30, 0.20), (1.0 - smooth(0.0, 0.025, abs(p.y - lidY))) * (1.0 - smooth(-0.05, 0.10, dEye)) * 0.7);
+float value = lid;
+@Cd = col;
+f@value = value;

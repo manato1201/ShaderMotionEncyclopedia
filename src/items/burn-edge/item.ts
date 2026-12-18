@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "burn-edge",
-  cat: "reveal",
+  cat: "shader-vfx",
   kind: "shader",
-  order: 120,
+  order: 40,
   title: "燃える縁で消える",
   aka: ["Burn Edge", "燃焼消去", "炭化"],
   summary: "ノイズのしきい値で画素を捨て、捨てる境目のすぐ外側だけを赤く光らせ、その内側を炭のように暗くする。光る縁と炭の帯が進むにつれて、物が燃えながら崩れていくように見える。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "fBm 4 オクターブ · scale 2.2",
     "glow 6 · ゆらぎ sin",
   ],
-  related: ["dissolve", "ink-spread"],
+  related: ["dissolve", "ink-spread"]
 };
 export default meta;

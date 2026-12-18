@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "turbulence-marble",
-  cat: "procedural",
+  cat: "shader-procedural",
   kind: "shader",
-  order: 1050,
+  order: 640,
   title: "乱流の大理石(縞をノイズでゆがめる)",
   aka: ["Marble", "Turbulence", "マーブル模様"],
   summary: "まっすぐな縞模様の位相にノイズを足すと、縞が流れのようにゆがんで大理石の脈になる。模様そのものではなく、座標や位相をゆがめるのが要点。",
@@ -14,6 +14,6 @@ const meta: ItemMeta = {
   impressions: ["dreamy", "calm"],
   compare: { off: "まっすぐな縞", on: "縞を乱流でゆがめる" },
   values: ["縞 sin((x+y)×3 + 乱流×7)", "乱流 4 オクターブ", "scale 1.8", "8s ループ"],
-  related: ["billow-noise", "fbm-terrain-height", "domain-warp"],
+  related: ["fbm-terrain-height", "domain-warp"]
 };
 export default meta;

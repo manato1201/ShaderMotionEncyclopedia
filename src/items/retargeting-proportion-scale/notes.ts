@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "足の接地が滑らない条件を思い浮かべて見る。手の到達位置が対象の体格に合っているかも確認する。",
+  lookFor: "on では高い人の歩幅が大きく回転数が低く、低い人は逆になって、どちらも接地した足が地面と合う。off では同じ歩幅・回転数のまま足が滑る点を見る。",
   caution: "比率差が大きいと、補正しても元の演技の意図が崩れる場合がある。接触の保持には追加のIK補正が要る。",
   tips: ["接地と接触を優先して補正する", "比率差が大きい場合は演技の調整を検討する"],
   methods: {
     three: {
       lang: "ts",
-      notes: "関節を時間 t と比較の on だけで決める。位相は t / 10 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "ShaderMaterial に GLSL タブのソースをそのまま渡し、uTime と uOn(比較の on/off)を切り替える。デモ本体とは別の最小形で、描画確認は未実施。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "干渉模様の計算を位相で進める。freq 10・cycles 4・amp 0.33 がデモとそろう。",
+      notes: "歩幅を脚長×0.92 に比例させ回転数を地面速度へ合わせる最小形。off は同じ歩幅をそのまま移す。 glslangValidator で頂点・フラグメント両段のコンパイルを確認した。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10、警告もエラー扱い)で VSMain/PSMain のコンパイルを確認した。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
-      notes: "グリッドの各点に干渉模様の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

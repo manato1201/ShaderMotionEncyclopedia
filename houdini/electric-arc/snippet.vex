@@ -1,0 +1,31 @@
+// 電撃アーク(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(25 列 × 5 行)の各点を、電極間の折れ線の点へ移す。
+// 列番号が折れ点の番号、行は同じ線の複製。P に位置、Cd に放電の色、
+// amount に直線からの変位を書く。effect_on = 0 では直線に戻る。
+// パラメータ time・loop・effect_on・amplitude は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define PI 3.14159265359
+
+float hash1(float i; float seed)
+{
+    return frac(sin(i * 127.1 + seed * 311.7) * 43758.5453);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float amplitude = chf("amplitude");
+
+float col = float(@ptnum % 25);
+float u = col / 24.0;
+float step = floor(frac(time / loop) * loop * 12.0);
+vector center = lerp({-1.4, 1.55, 0}, {1.4, 1.55, 0}, u);
+float env = sin(u * PI);
+float coarse = hash1(floor(u * 4.0) + step * 17.0, 53.0) - 0.5;
+float fine = hash1(col + step * 131.0, 59.0) - 0.5;
+float dy = (coarse * 1.4 + fine * 0.55) * amplitude * env;
+float dz = (hash1(col + step * 197.0, 61.0) - 0.5) * amplitude * 0.8 * env;
+center.y += dy * effect_on;
+center.z += dz * effect_on;
+@P = center;
+v@Cd = {0.75, 0.70, 1.0};
+f@amount = sqrt(dy * dy + dz * dz) * effect_on;

@@ -1,0 +1,29 @@
+// 降る灰(Houdini / Attribute Wrangle・Run Over: Points)
+// XZ 平面のグリッド(220 点)の各点を灰として、落下と横揺れで動かす。
+// P に灰の中心、Cd に灰色、amount に落下の進み具合を書く。
+// effect_on = 0 では灰は地面下に沈む。落下回数は整数なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・fall_speed は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash1(float i; float seed)
+{
+    return frac(sin(i * 127.1 + seed * 311.7) * 43758.5453);
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float fall_speed = chf("fall_speed");   // 落下の速さの倍率(1 で基準)
+
+float i = float(@ptnum);
+float ph = frac(time / loop);
+float falls = (hash1(i, 109.0) > 0.5) ? 2.0 : 1.0;
+float fall = frac(hash1(i, 107.0) + ph * falls * fall_speed);
+float sway = hash1(i, 127.0) * TAU;
+vector center = set(
+    -3.2 + hash1(i, 101.0) * 6.4 + sin(ph * TAU * 2.0 + sway) * 0.18 + fall * 0.35,
+    3.4 * (1.0 - fall) + 0.03,
+    -2.4 + hash1(i, 103.0) * 3.6 + cos(ph * TAU * 3.0 + sway) * 0.1);
+@P = lerp({0, -1, 0}, center, effect_on);
+v@Cd = {0.62, 0.60, 0.57};
+f@amount = effect_on * (0.2 + fall);

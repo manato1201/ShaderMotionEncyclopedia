@@ -3,7 +3,7 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  "lookFor": "板が揺れると、膨らみの明るい側と暗い側の付き方が変わる。輪郭は直線のままで、形は平らなのに表面だけがでこぼこして見える。",
+  "lookFor": "目地の陰影が光の向きで動き、壁の輪郭は平らなままな点を見る。",
   "caution": "輪郭と影は平らなままなので、横から見ると見せかけだと分かる。深い凹凸や、縁で形が変わる物には、実際に形を作るか視差の手法が要る。",
   "tips": [
     "法線の傾けは接線と従法線の向きが要る。UV の向きと接線の向きをそろえる",
@@ -13,12 +13,12 @@ const notes: ItemNotes = {
   "methods": {
     "three": {
       "lang": "ts",
-      "notes": "ShaderMaterial に GLSL タブのソースをそのまま渡す。模様は手続きで作り、法線の傾けは解析的な勾配で計算する。uOn で平らな面と切り替える。光と霧の uniform はデモの舞台と共有している。",
+      "notes": "ShaderMaterial に GLSL タブのソースをそのまま渡す最小形。模様は手続きで作り、法線の傾けは解析的な勾配で計算する。uOn で平らな面と切り替える。デモ本体はレンガの法線マップを MeshStandardMaterial の normalScale で切り替える。",
       "verified": true
     },
     "glsl": {
       "lang": "glsl",
-      "notes": "デモが実際に使っているソース。高さの模様の勾配から法線を傾ける形にしてある。",
+      "notes": "高さの模様の勾配から法線を傾ける最小形のソース。デモ本体のレンガ壁とは別の面で同じ考え方を示す。",
       "verified": true
     },
     "hlsl": {

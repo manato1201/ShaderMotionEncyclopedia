@@ -1,11 +1,12 @@
-/* CSF表面張力モデル(Three.js)
-   球の表面を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+/* 水滴の表面張力(Three.js)
+   GLSL は shaders/continuum-surface-force-tension.glsl をそのまま読み込み、見出し(//== vertex == など)で 2 段に分けて ShaderMaterial に渡す。
+   uOn を 0 にすると比較の off になる。 */
 import * as THREE from "three";
 import source from "../../../shaders/continuum-surface-force-tension.glsl?raw";
 import { splitStages } from "../../kit/glsl";
 
-export const CONTINUUMSURFACEFORCETENSION_LOOP = 8;
+/** ループ秒数。シェーダーの時間係数はすべて整数周期なので、この秒数で頭と尻が一致する */
+export const LOOP = 8;
 
 export function createContinuumSurfaceForceTensionMaterial(): THREE.ShaderMaterial {
   const { vertex, fragment } = splitStages(source);
@@ -14,21 +15,8 @@ export function createContinuumSurfaceForceTensionMaterial(): THREE.ShaderMateri
     fragmentShader: fragment,
     uniforms: {
       uTime: { value: 0 },
-      uLoop: { value: 8 },
+      uLoop: { value: LOOP },
       uOn: { value: 1 },
-      uFreq: { value: 15 },
-      uCycles: { value: 3 },
-      uAmp: { value: 0.18 },
-      uColorA: { value: new THREE.Color("#264653") },
-      uColorB: { value: new THREE.Color("#2a9d8f") },
-      uColorC: { value: new THREE.Color("#e9c46a") },
-      uLightDir: { value: new THREE.Vector3(-0.4, 0.75, 0.5).normalize() },
-      uLightColor: { value: new THREE.Color(2.6, 2.5, 2.4) },
-      uSkyColor: { value: new THREE.Color(0.2, 0.25, 0.3) },
-      uGroundColor: { value: new THREE.Color(0.02, 0.02, 0.02) },
-      uFogColor: { value: new THREE.Color(0.005, 0.006, 0.008) },
-      uFogNear: { value: 9 },
-      uFogFar: { value: 30 },
     },
   });
 }

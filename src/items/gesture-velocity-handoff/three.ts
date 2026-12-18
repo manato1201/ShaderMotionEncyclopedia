@@ -1,46 +1,23 @@
-/* ジェスチャ速度の受け渡し(Three.js)
-   曲線の粒を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(1)なのでループの頭と尻の絵が一致する。 */
-import * as THREE from "three";
+/* フリックの慣性スクロール(Three.js)
+   離した瞬間の速度を初速として引き継ぎ、摩擦で指数減衰させる芯。
+   デモのカード列は demo.ts が組む。 */
 
-export const TAU = Math.PI * 2;
 export const LOOP = 10;
-export const COUNT = 40;
-export const FREQ = 7;
-export const CYCLES = 1;
-export const AMP = 0.38;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const RELEASE_T = 1.6; // 指を離す時刻 [s]
+export const FLICK_VELOCITY = 3.4; // 離した瞬間の速度 [/s]
+export const FIXED_VELOCITY = 0.55; // off で落ちる決まった遅い速度 [/s]
+export const FRICTION = 0.85; // 減衰係数 [/s]
 
-export type GestureVelocityHandoff = { group: THREE.Group; update(t: number, on: boolean): void };
+export type ScrollState = { offset: number; velocity: number };
 
-export function createGestureVelocityHandoff(): GestureVelocityHandoff {
-  const group = new THREE.Group();
-  const size = 0.22;
-  void size;
-  const mats = ["#be123c", "#fda4af", "#a3e635"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
-
-  const beads: THREE.Mesh[] = [];
-  const geo = new THREE.TorusGeometry(size * 0.55, size * 0.22, 14, 36);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; group.add(m); beads.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    for (let i = 0; i < COUNT; i++) {
-      const u = i / (COUNT - 1);
-      const x = (u - 0.5) * 4.6;
-      const y = on ? 1.15 + Math.sin((u * FREQ + ph * CYCLES) * TAU) * AMP * 1.5 * Math.sin(u * Math.PI) : 1.15;
-      const z = on ? Math.cos((u * FREQ * 0.5 + ph * CYCLES) * TAU) * AMP * 0.9 : 0;
-      beads[i]!.position.set(x, y, z);
-      beads[i]!.rotation.set(0, on ? ph * CYCLES * TAU + u * TAU : 0, 0);
-      const sc = 0.75 + 0.5 * Math.sin(u * Math.PI);
-      beads[i]!.scale.setScalar(sc);
-    }
-  } };
-
+/** 時刻 t のスクロール量と速度。on=false は初速を引き継がない */
+export function scrollState(t: number, on: boolean): ScrollState {
+  const dragEnd = 1.15;
+  if (t < RELEASE_T) { const u = t / RELEASE_T; return { offset: dragEnd * u * u, velocity: (2 * dragEnd * u) / RELEASE_T }; }
+  const dt = t - RELEASE_T;
+  const v0 = on ? FLICK_VELOCITY : FIXED_VELOCITY;
+  return {
+    offset: dragEnd + (v0 / FRICTION) * (1 - Math.exp(-FRICTION * dt)),
+    velocity: v0 * Math.exp(-FRICTION * dt),
+  };
 }

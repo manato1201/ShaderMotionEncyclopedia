@@ -1,0 +1,110 @@
+// ファストモーション(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 走り手と時計と流れる景色が、同じ倍率で速く進む様子を描く。
+// on = 0 が「通常の速さ」、on = 1 が「4倍速の世界」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・speed_scale・ghost_amt は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float speedScale; float ghostAmt)
+{
+    vector2 p = uv;
+    float scale = lerp(1.0, speedScale, on);
+    vector col = lerp(set(0.16, 0.18, 0.24), set(0.36, 0.44, 0.56), p.y);
+    col = lerp(col, set(0.22, 0.20, 0.18), 1.0 - smooth(0.16, 0.18, p.y));
+    // 流れる柱
+    float flow = ph * 3.0 * scale;
+    float pillar = smooth(0.06, 0.09, frc(p.x * 3.0 + flow)) * (1.0 - smooth(0.16, 0.20, frc(p.x * 3.0 + flow)));
+    col = lerp(col, set(0.28, 0.30, 0.36), pillar * smooth(0.16, 0.20, p.y) * 0.8);
+    // 時計(右上): 針も同じ倍率で回る
+    vector2 clockC = set(0.82, 0.76);
+    float clockD = length((p - clockC) * set(1.5, 1.0));
+    col = lerp(col, set(0.92, 0.90, 0.85), 1.0 - smooth(0.105, 0.115, clockD));
+    col = lerp(col, set(0.20, 0.20, 0.24), (1.0 - smooth(0.115, 0.125, clockD)) * smooth(0.105, 0.115, clockD));
+    float minuteAng = -ph * TAU * scale + 1.5708;
+    float hourAng = -ph * TAU * scale / 12.0 + 1.5708;
+    vector2 minuteTip = clockC + set(cos(minuteAng) * 0.055, sin(minuteAng) * 0.085);
+    vector2 hourTip = clockC + set(cos(hourAng) * 0.036, sin(hourAng) * 0.055);
+    float hands = min(capsule(p, clockC, minuteTip, 0.006), capsule(p, clockC, hourTip, 0.008));
+    col = lerp(col, set(0.12, 0.12, 0.16), 1.0 - smooth(0.0, 0.004, hands));
+    // 走り手と残像
+    float gait = ph * TAU * 3.0 * scale;
+    float fi = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float back = fi * 0.045;
+      float g = gait - fi * 0.85;
+      float bob = abs(sin(g)) * 0.03;
+      vector2 hip = set(0.44 - back, 0.42 + bob);
+      vector2 shoulder = hip + set(0.07, 0.25);
+      float swing = sin(g) * 0.15;
+      float shape = capsule(p, hip, shoulder, 0.052);
+      shape = min(shape, circle(p, shoulder + set(0.03, 0.11), 0.058));
+      shape = min(shape, capsule(p, hip, hip + set(swing, -0.24), 0.040));
+      shape = min(shape, capsule(p, hip, hip + set(-swing, -0.24), 0.040));
+      shape = min(shape, capsule(p, shoulder, shoulder + set(-swing * 0.9, -0.20), 0.034));
+      shape = min(shape, capsule(p, shoulder, shoulder + set(swing * 0.9, -0.20), 0.034));
+      float alpha = fi < 0.5 ? 1.0 : ghostAmt * on * (0.34 - fi * 0.11);
+      col = lerp(col, set(0.25, 0.55, 0.85), (1.0 - smooth(0.0, 0.006, shape)) * alpha);
+      fi += 1.0;
+    }
+    // 風の線
+    float wind = 0.0;
+    float fj = 0.0;
+    for (int j = 0; j < 5; j++) {
+      fj += 1.0;
+      float wy = 0.28 + fj * 0.11;
+      float wx = frc(p.x * 1.2 + flow * 0.8 + fj * 0.41);
+      wind += exp(-abs(p.y - wy) * 110.0) * smooth(0.0, 0.2, wx) * (1.0 - smooth(0.2, 0.5, wx));
+    }
+    col += set(0.85, 0.90, 0.95) * wind * on * 0.4;
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float speed_scale = chf("speed_scale");
+float ghost_amt = chf("ghost_amt");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, speed_scale, ghost_amt);
+vector col_off = shade(uv, ph, 0.0, speed_scale, ghost_amt);
+v@Cd = col;
+f@effect = length(col - col_off);

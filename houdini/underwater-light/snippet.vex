@@ -1,0 +1,42 @@
+// 水中の光(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、深さの色+光の柱+底の網目を Cd、
+// 柱と網目の明るさを amount に書く。effect_on = 0 では濁った青だけ。
+// 時間の係数はすべて整数倍なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・effect_on・ray_intensity・caustic は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float ray_intensity = chf("ray_intensity");
+float caustic_amt = chf("caustic");
+
+float ux = @P.x / 8.0 + 0.5;
+float uy = @P.y / 4.5 + 0.5;
+float phase = time / loop * TAU;
+
+// 深さのグラデーション(上 #2e8fa3 → 下 #06384a の線形値)
+vector col = lerp({0.001, 0.040, 0.070}, {0.028, 0.290, 0.370}, pow(uy, 1.4));
+
+// 光の柱: 斜め座標の帯の重なり
+float s = ux * 1.35 + uy * 0.42;
+float band = 0.5 + 0.5 * sin(s * TAU * 7.0 + 1.7 * sin(s * TAU * 2.0 - phase) + phase * 2.0);
+band = pow(band, 3.0);
+float band2 = 0.5 + 0.5 * sin(s * TAU * 13.0 - phase * 3.0 + 2.0 * sin(uy * TAU - phase));
+band += 0.35 * pow(band2, 4.0);
+float rays = band * smooth(0.0, 0.55, uy)
+    * smooth(0.0, 0.18, ux) * (1.0 - smooth(0.85, 1.0, ux)) * ray_intensity;
+
+// 底の光の網目: sin 干渉
+float px = ux * 14.0;
+float py = uy * 8.0;
+float dx = px - 7.0;
+float dy = py - 1.0;
+float v = sin(px + phase * 2.0) + sin(py - phase * 3.0)
+        + sin((px + py) * 0.7 + phase) + sin(sqrt(dx * dx + dy * dy) * 1.4 - phase * 2.0);
+float caust = pow(clamp(1.0 - abs(v) * 0.28, 0.0, 1.0), 6.0)
+    * (1.0 - smooth(0.05, 0.42, uy)) * caustic_amt;
+
+col += ({0.75, 1.0, 0.92} * rays * 0.55 + {0.85, 1.0, 0.95} * caust * 0.6) * effect_on;
+v@Cd = col;
+f@amount = (rays + caust) * effect_on;

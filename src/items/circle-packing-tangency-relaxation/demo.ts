@@ -1,43 +1,41 @@
-/* 円充填(接する円の緩和)。比較の off は「重なり合う円の集まり」。 */
+/* 円充填の石畳（接する円で隙間を埋める）。比較の off は「重なり合って隙間だらけ」、on は「接し合って隙間を埋める」。 */
 import * as THREE from "three";
-import { addDiagram } from "../../kit/diagram";
 import { fmt } from "../../kit/hud";
-import { createCirclePackingTangencyRelaxation } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "circle-packing-tangency-relaxation",
-  still: 1.75,
+  still: 1.2,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createCirclePackingTangencyRelaxation();
-    subject.group.scale.setScalar(1.12);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.1, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-2.3, 2.7, 4.7);
-    S.target.set(0, 1.05, 0);
-    addDiagram(S.scene, { title: "円充填の緩和", kind: "distribution", off: "重なり合う円", on: "接して隙間を埋める", note: "接するまで半径を緩和", seed: 1407 }, [-3.25, 2.2, -1.3], 0.42);
-    const camOff = S.camera.position.clone().sub(S.target);
-    S.target.x -= 1.5;
-    S.camera.position.copy(S.target).add(camOff.multiplyScalar(1.3));
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 4.4, 4.2);
+    S.target.set(0, 0.1, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "接し合って隙間を埋める円" : "重なり合う円の集まり",
+          tag: on ? "接し合って隙間を埋める" : "重なり合って隙間だらけ",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 36 · freq 15 · cycles 1`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

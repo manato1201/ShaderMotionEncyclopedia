@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "tracking-follow",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 120,
+  order: 370,
   title: "並走して追う(対象とカメラが一緒に動く)",
   aka: ["Tracking Follow", "トラッキング", "並走ショット"],
   summary:
@@ -21,6 +21,6 @@ const meta: ItemMeta = {
     "背景の柱 z -3 · 手前の柱 z 3",
     "FOV 42°",
   ],
-  related: ["dolly-zoom"],
+  related: ["dolly-zoom"]
 };
 export default meta;

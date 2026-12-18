@@ -1,25 +1,25 @@
-/* 頂点分割による硬い稜線 — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* 鋭い稜線の陰影（硬いエッジ） — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/split-vertex-hard-edges.glsl|.hlsl・houdini/split-vertex-hard-edges/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "まず「全体が滑らかな陰影」の状態を確認し、次に「稜線だけ鋭く切れた陰影」へ変わる境目を見る。丸い面の中に、法線の切れた鋭い稜線が一本立つ様子に注目すると、原理の働きが読み取れる。",
-  caution: "頂点数が増えるため、分割しすぎるとデータが膨らむ。",
-  tips: ["二面角のしきい値で自動分割するのが一般的", "UVの継ぎ目でも同じ頂点複製が起きる"],
+  lookFor: "面ごとに明るさが一定で、稜線で急に切り替わるか、面の中で滑らかに移るかを見る。",
+  caution: "全部を硬くすると低ポリゴンに見える。稜線の角度で分けるかどうか決める（スムージング角）。",
+  tips: ["角度のしきい値で法線を分ける", "面取りを入れると稜線にハイライトが乗る"],
   methods: {
     three: {
       lang: "ts",
-      notes: "球の表面を時間 t と比較の on だけで決める。位相は t / 5 の小数部で、係数は整数周期(4)なのでループの頭と尻が一致する。",
+      notes: "半径 1.05m の八面体の宝石で、on は面ごとに頂点を分けて法線を面の向きにし、off は頂点を共有して滑らかにする。面取りした機械部品も並べる。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "同心円の計算を位相で進める。freq 14・cycles 4・amp 0.33 がデモとそろう。",
+      notes: "八面体をレイマーチングし、on は面ごとの法線で陰影を切り替え、off は位置方向の滑らかな法線で柔らかくする。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・radius を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと結果が見える",
       ],
-      notes: "グリッドの各点に同心円の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点でGLSL版と同じ計算をし、value と Cd を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

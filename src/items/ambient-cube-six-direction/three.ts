@@ -1,47 +1,23 @@
-/* アンビエントキューブ(六方向)(Three.js)
-   回転体を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+/* 六方向の環境光(アンビエントキューブ)(Three.js)
+   環境光を±X・±Y・±Zの六色で持ち、法線の成分の二乗を重みに混ぜる芯の計算。
+   デモの室内の場面は demo.ts が組み、ここでは色の混合だけを切り出す。 */
 import * as THREE from "three";
 
-export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 43;
-export const FREQ = 6;
-export const CYCLES = 3;
-export const AMP = 0.36;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+/** +X(窓の青)・-X(壁の暖色)・+Y(天井)・-Y(床)・+Z・-Z の順 */
+export const AMBIENT_CUBE_COLORS = ["#5f9fd8", "#e08a4c", "#bcd9f5", "#7a5236", "#f2d8a8", "#3d4f6e"] as const;
 
-export type AmbientCubeSixDirection = { group: THREE.Group; update(t: number, on: boolean): void };
-
-export function createAmbientCubeSixDirection(): AmbientCubeSixDirection {
-  const group = new THREE.Group();
-  const size = 0.26;
-  void size;
-  const mats = ["#90caf9", "#1b263b", "#f1fa8c"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(hex).multiplyScalar(0.34) }),
-  );
-
-  const hub = new THREE.Group(); hub.position.y = 1.45; group.add(hub);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 28), mats[0]);
-  axle.rotation.x = Math.PI / 2; axle.castShadow = true; hub.add(axle);
-  for (let i = 0; i < COUNT; i++) {
-    const pivot = new THREE.Group();
-    pivot.rotation.z = (i / COUNT) * TAU;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.25, 0.07), mats[i % 3]);
-    blade.position.y = 0.82; blade.rotation.y = 0.5; blade.castShadow = true;
-    pivot.add(blade); hub.add(pivot);
-  }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.045, 12, 110), mats[1]);
-  ring.position.y = 1.45; ring.castShadow = true; group.add(ring);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.45, 20), mats[0]);
-  post.position.y = 0.72; post.castShadow = true; group.add(post);
-  return { group, update(t, on) {
-    const ph = phase(t);
-    hub.rotation.z = on ? ph * CYCLES * TAU : 0;
-    ring.rotation.z = on ? -ph * TAU : 0;
-    hub.position.y = 1.45 + (on ? Math.sin(ph * CYCLES * TAU * 2) * AMP * 0.18 : 0);
-  } };
-
+/** 法線 n に対する環境色。on=false は上下だけの半球環境色(比較の off) */
+export function ambientCubeColor(n: THREE.Vector3, on: boolean): THREE.Color {
+  const cols = AMBIENT_CUBE_COLORS.map((c) => new THREE.Color(c));
+  if (!on) return cols[3]!.clone().lerp(cols[2]!, n.y * 0.5 + 0.5);
+  const w = new THREE.Vector3(n.x * n.x, n.y * n.y, n.z * n.z);
+  const out = new THREE.Color(0, 0, 0);
+  const terms: [THREE.Color, number][] = [
+    [cols[0]!, Math.max(n.x, 0) * w.x], [cols[1]!, Math.max(-n.x, 0) * w.x],
+    [cols[2]!, Math.max(n.y, 0) * w.y], [cols[3]!, Math.max(-n.y, 0) * w.y],
+    [cols[4]!, Math.max(n.z, 0) * w.z], [cols[5]!, Math.max(-n.z, 0) * w.z],
+  ];
+  for (const [c, k] of terms) out.add(c.clone().multiplyScalar(k));
+  return out.multiplyScalar(1 / Math.max(w.x + w.y + w.z, 1e-4));
 }

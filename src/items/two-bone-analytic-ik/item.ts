@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "two-bone-analytic-ik",
-  cat: "constraints",
+  cat: "motion-blend",
   kind: "motion",
-  order: 2010,
+  order: 390,
   title: "2ボーン解析IK(余弦定理)",
   aka: ["Two-Bone Analytic IK"],
   summary: "肘や膝のような二関節は、曲がる平面を指定すれば目標位置に対して二通りの解に絞られ、曲がる向きを指定すれば決まる。デモでは関節の連なりの動きを目標到達の模式として見せる。",

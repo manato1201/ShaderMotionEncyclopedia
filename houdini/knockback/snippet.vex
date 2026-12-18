@@ -1,0 +1,34 @@
+// ノックバック(Houdini / Attribute Wrangle・Run Over: Points)
+// XZ 平面のグリッド(48 点)を土煙として被弾者の足元に置く。後退距離は指数減衰
+// D×(1−exp(−3t)) で Three.js 版と同じ関数。P に土煙の中心、Cd に土の色、
+// amount に吹き飛び距離を書く。effect_on = 0 では被弾者はその場に踏みとどまる。
+// パラメータ time・loop・effect_on・distance は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+float hash1(float i; float seed)
+{
+    return frac(sin(i * 127.1 + seed * 311.7) * 43758.5453);
+}
+
+float displacement(float lt; float on; float dist)
+{
+    if (on < 0.5 || lt < 1.0) return 0.0;
+    if (lt < 2.6) return dist * (1.0 - exp(-3.0 * (lt - 1.0)));
+    float u = (lt - 2.6) / 1.4;
+    float peak = dist * (1.0 - exp(-4.8));
+    return peak * (1.0 - smooth(0.0, 1.0, u));
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float effect_on = chf("effect_on");
+float dist = chf("distance");
+
+float i = float(@ptnum);
+float lt = frac(time / loop) * loop;
+float disp = displacement(lt, effect_on, dist);
+float age = frac(hash1(i, 3.0) + lt * 1.4);
+@P = set(0.15 + disp - age * 0.7 + (hash1(i, 5.0) - 0.5) * 0.4,
+         0.12 + age * 0.3,
+         (hash1(i, 7.0) - 0.5) * 0.55);
+v@Cd = {0.72, 0.62, 0.48};
+f@amount = disp;

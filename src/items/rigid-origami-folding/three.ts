@@ -1,49 +1,75 @@
-/* 剛体折り紙の折り畳み(Three.js)
-   組み立てを時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+// 折り紙の折り畳み・剛体折り(Three.js)
+// 展開図(十字のネット)の紙が、面自体は曲げずに折り線だけで回って
+// 箱に組み上がり、また平らに畳まれる。面は剛体、変わるのは二面角だけ。
+// off は箱のまま止まる。
 import * as THREE from "three";
+import { TAU, phase } from "../../kit/math";
 
-export const TAU = Math.PI * 2;
 export const LOOP = 4;
-export const COUNT = 66;
-export const FREQ = 5;
-export const CYCLES = 3;
-export const AMP = 0.48;
-export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
-export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
+export const PANEL = 0.92;
 
-export type RigidOrigamiFolding = { group: THREE.Group; update(t: number, on: boolean): void };
+/** 折り角(度)。90=箱、0=平らな展開図。1 ループで開いて畳み直す */
+export function foldAngleDeg(t: number, on: boolean): number {
+  if (!on) return 90;
+  return 45 + 45 * Math.cos(phase(t, LOOP) * TAU);
+}
 
-export function createRigidOrigamiFolding(): RigidOrigamiFolding {
+export function createFoldingBox() {
   const group = new THREE.Group();
-  const size = 0.16;
-  void size;
-  const mats = ["#00bbf9", "#00f5d4", "#f15bb5"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
-  );
+  const paperCols = ["#e8e2d4", "#ff8f6b", "#3fd8c7", "#ffb056", "#9a8cff", "#ff6f91"];
+  const mkPanel = (color: string) => {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(PANEL, 0.025, PANEL),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide }),
+    );
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
 
-  const cols = Math.ceil(Math.sqrt(COUNT));
-  const parts: THREE.Mesh[] = [];
-  const geo = new THREE.BoxGeometry(size, size, size);
-  for (let i = 0; i < COUNT; i++) {
-    const m = new THREE.Mesh(geo, mats[i % 3]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m); parts.push(m);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const prog = on ? pingpong(ph) : 1;
-    for (let i = 0; i < COUNT; i++) {
-      const cx = i % cols, cy = Math.floor(i / cols);
-      const rows = Math.ceil(COUNT / cols);
-      const tx = (cx - (cols - 1) / 2) * 0.52;
-      const ty = 0.3 + cy * 0.5;
-      const local = clamp(prog * 1.35 - (i / COUNT) * 0.35);
-      const e = local * local * (3 - 2 * local);
-      parts[i]!.position.set(tx, ty + (1 - e) * 1.6, (cy - rows / 2) * 0.18);
-      parts[i]!.rotation.set(0, (1 - e) * Math.PI, 0);
-      parts[i]!.scale.setScalar(0.25 + 0.75 * e);
+  const base = mkPanel(paperCols[0]!);
+  base.position.y = 0.02;
+  group.add(base);
+
+  // 4 方向の側面: 底面の辺を軸に回るヒンジ
+  type Hinge = { pivot: THREE.Group; axis: "x" | "z"; sign: number };
+  const hinges: Hinge[] = [];
+  const dirs: { x: number; z: number; axis: "x" | "z"; sign: number }[] = [
+    { x: 0, z: 1, axis: "x", sign: -1 },  // 手前
+    { x: 0, z: -1, axis: "x", sign: 1 },  // 奥
+    { x: 1, z: 0, axis: "z", sign: 1 },   // 右
+    { x: -1, z: 0, axis: "z", sign: -1 }, // 左
+  ];
+  let topHinge: THREE.Group | null = null;
+  dirs.forEach((d, i) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(d.x * PANEL / 2, 0.03, d.z * PANEL / 2);
+    const panel = mkPanel(paperCols[i + 1]!);
+    panel.position.set(d.x * PANEL / 2, 0, d.z * PANEL / 2);
+    pivot.add(panel);
+    group.add(pivot);
+    hinges.push({ pivot, axis: d.axis, sign: d.sign });
+    if (i === 1) {
+      // 蓋: 奥の側面の先端に付く二段ヒンジ
+      topHinge = new THREE.Group();
+      topHinge.position.set(0, 0, -PANEL);
+      const lid = mkPanel(paperCols[5]!);
+      lid.position.set(0, 0, -PANEL / 2);
+      topHinge.add(lid);
+      pivot.add(topHinge);
     }
-  } };
+  });
 
+  return {
+    group,
+    update(t: number, on: boolean) {
+      const fold = THREE.MathUtils.degToRad(foldAngleDeg(t, on));
+      hinges.forEach((h) => {
+        h.pivot.rotation[h.axis] = h.sign * fold;
+      });
+      if (topHinge) topHinge.rotation.x = fold;
+      // 畳まれるほど少し持ち上げて見せる
+      group.position.y = 0.55 + (1 - fold / (Math.PI / 2)) * 0.25;
+      group.rotation.y = Math.sin(phase(t, LOOP) * TAU) * 0.4;
+    },
+  };
 }

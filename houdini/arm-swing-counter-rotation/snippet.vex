@@ -1,25 +1,54 @@
-// 腕振りと体幹の反回旋(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に縞の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 歩行の腕振りと体幹の反回旋(VEX / Attribute Wrangle, Run Over: Points)
+// 歩行位相で脚を振り、on では腕を反対側の脚に同期させる側面図の最小形。8 歩行周期でループする。
+// XY 平面のグリッド(8 × 4.5)の各点に、見た目の色 Cd と効果の強さ value を書く。
+// on = 0 が比較の off。時間の係数は整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+#define TAU 6.28318530718
+
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p)
+{
+    vector2 i = floor(p); vector2 f = frac(p); vector2 u = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+                lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float segd(vector2 p; vector2 a; vector2 b)
+{
+    vector2 pa = p - a; vector2 ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.00001), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+float disc(vector2 p; vector2 c; float r) { return (1.0 - smooth(r * 0.85, r, length(p - c))); }
+float rbox(vector2 p; vector2 c; vector2 s)
+{
+    vector2 d = abs(p - c) - s;
+    return (1.0 - smooth(-0.01, 0.01, max(d.x, d.y)));
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
 vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
-float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.x * freq + ph * cycles) * M_TWO_PI);
-vector colorA = set(0.702, 0.533, 1.000);
-vector colorB = set(0.396, 0.122, 1.000);
-vector colorC = set(0.518, 1.000, 1.000);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float t01 = frac(time / loop);
+float phase = t01 * TAU;
+float fx = 0.0;
+
+  vector col = lerp(set(0.16,0.18,0.22), set(0.45,0.55,0.68), uv.y);
+  float belt = ((frac(uv.x*10.0+phase*1.273)) >= (0.5) ? 1.0 : 0.0);
+  col = lerp(col, set(0.10,0.10,0.12), rbox(uv,set(0.5,0.10),set(0.5,0.10))*(0.6+0.4*belt));
+  float a = phase*8.0;
+  float sL = sin(a); float sR = sin(a+3.14159);
+  vector2 hip = set(0.5,0.48); vector2 sho = set(0.5+0.03*sin(a),0.74);
+  float body = (1.0 - smooth(0.025, 0.035, segd(uv,hip,sho)));
+  float head = disc(uv,set(0.53,0.84),0.055);
+  float legL = (1.0 - smooth(0.020, 0.030, segd(uv,hip,set(0.5+sL*0.20,0.16))));
+  float legR = (1.0 - smooth(0.020, 0.030, segd(uv,hip,set(0.5+sR*0.20,0.16))));
+  float armSwingL = lerp(sL,sR,on); float armSwingR = lerp(sR,sL,on);
+  float armL = (1.0 - smooth(0.018, 0.026, segd(uv,sho,set(0.5+armSwingL*0.17,0.44))));
+  float armR = (1.0 - smooth(0.018, 0.026, segd(uv,sho,set(0.5+armSwingR*0.17,0.44))));
+  col = lerp(col, set(0.20,0.32,0.55), max(legL,legR));
+  col = lerp(col, set(0.85,0.45,0.30), max(armL,armR));
+  col = lerp(col, set(0.92,0.88,0.80), max(body,head));
+  fx = on*(0.5+0.5*abs(sL));
+v@Cd = col;
+f@value = fx;

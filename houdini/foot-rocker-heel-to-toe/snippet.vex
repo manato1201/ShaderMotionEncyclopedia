@@ -1,25 +1,42 @@
 // かかとからつま先への転がり(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に波の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// 接地点がかかと→足裏→つま先へ移り、足は接地点を支点に転がる。
+// 傾きは+24°から-36°へ、接地点は滑らない。
+// on = 1 が技法側、0 が比較側(足裏全体が平らに着く)。GLSL 版と同じ計算。
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+float stride = chf("stride");  // 歩幅 (既定 1.5)
+float TAU = 6.28318530718;
+float i = float(@ptnum);
+float u = i / max(float(npoints(0)) - 1.0, 1.0);
 float ph = frac(time / loop);
-float v = 0.5 + 0.5 * sin((uv.y * freq + sin((uv.x * 2.0 + ph * cycles) * M_TWO_PI) * amp) * M_TWO_PI);
-vector colorA = set(0.957, 0.635, 0.380);
-vector colorB = set(0.149, 0.275, 0.325);
-vector colorC = set(0.914, 0.769, 0.416);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+float stance = ph < 0.62 ? ph / 0.62 : 0.0;
+float swing = ph >= 0.62 ? (ph - 0.62) / 0.38 : 0.0;
+float pitch = on > 0.5 ? (24.0 - 60.0 * stance) * 0.01745329 : 0.0;
+pitch += sin(swing * 3.14159265) * 0.25;
+float rootX = -stride * 0.5 + stride * (ph < 0.62 ? stance * 0.62 : 0.62 + swing * 0.38);
+float lift = sin(swing * 3.14159265) * 0.34;
+vector2 pos = set(0.0, 0.0);
+float isContact = 0.0;
+if (u > 0.96) {
+  pos = set(rootX + (stance - 0.5) * 0.78, 0.03);
+  isContact = 1.0;
+} else if (u < 0.62) {
+  float s = u / 0.62;
+  vector2 local = set((s - 0.5) * 0.78, 0.07 + sin(s * 3.14159265) * 0.05);
+  pos = set(rootX + local.x * cos(pitch) - local.y * sin(pitch), lift + local.x * sin(pitch) + local.y * cos(pitch));
+} else {
+  float s = (u - 0.62) / 0.34;
+  vector2 ankleLocal = set(-0.22, 0.13);
+  vector2 ankle = set(rootX + ankleLocal.x * cos(pitch) - ankleLocal.y * sin(pitch),
+                    lift + ankleLocal.x * sin(pitch) + ankleLocal.y * cos(pitch));
+  pos = ankle + set(sin(s * 0.5) * 0.3, s * 1.05);
+}
+vector center = set(pos.x, pos.y + 0.25, 0.0);
+float shade = u;
+float pscale = isContact > 0.5 ? 1.6 : 1.0;
+vector col = isContact > 0.5 ? set(0.95, 0.76, 0.30) : (u < 0.62 ? set(0.70, 0.23, 0.18) : set(0.23, 0.43, 0.65));
+@P = center;
+@Cd = col;
+f@value = shade;
+f@pscale = pscale * 1.35;

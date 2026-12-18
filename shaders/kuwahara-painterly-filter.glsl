@@ -1,63 +1,56 @@
-// 桑原フィルタ(絵画調平滑化)(GLSL)
-// 干渉模様の模様を位相 ph = fract(uTime / uLoop) で進める。時間の係数は整数周期(uCycles)なので
-// ループの頭と尻で絵が一致する。uOn = 0 では模様を消し、地の色だけにする(比較用)。
+// 絵画調フィルタ(桑原)(GLSL)
+// 桑原フィルタそのもの:4象限それぞれの平均と分散を標本から計算し、
+// 分散最小の象限の平均色を選ぶ。輪郭を跨がないので境目が残る。
+// uOn = 1 が技法側、0 が比較側(細部まで写実的な風景)。位相 ph = fract(uTime / uLoop) でループの頭と尻が一致する。
 //== vertex ==
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 void main() {
   vUv = uv;
   vNormalW = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPosW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }
 
 //== fragment ==
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 4
 uniform float uOn; // @default 1
-uniform float uFreq; // @default 12
-uniform float uCycles; // @default 1
-uniform float uAmp; // @default 0.38
-uniform vec3 uColorA; // @default 0.2627, 0.3804, 0.9333
-uniform vec3 uColorB; // @default 0.9686, 0.1451, 0.5216
-uniform vec3 uColorC; // @default 1.0000, 0.8392, 0.0392
-uniform vec3 uLightDir; // @default -0.4, 0.75, 0.5
-uniform vec3 uLightColor; // @default 2.6, 2.5, 2.4
-uniform vec3 uSkyColor; // @default 0.2, 0.25, 0.3
-uniform vec3 uGroundColor; // @default 0.02, 0.02, 0.02
-uniform vec3 uFogColor; // @default 0.005, 0.006, 0.008
-uniform float uFogNear; // @default 9
-uniform float uFogFar; // @default 30
+uniform float uRadius; // @default 0.04  象限の半径(UV)
 varying vec2 vUv;
 varying vec3 vNormalW;
-varying vec3 vPosW;
 const float TAU = 6.28318530718;
 void main() {
   vec2 uv = vUv;
-  vec2 p = uv - 0.5;
-  float r = length(p) * 2.0;
-  float ang = atan(p.y, p.x);
   float ph = fract(uTime / uLoop);
-  float v = 0.5 + 0.5 * sin((uv.x * uFreq + sin(uv.y * uFreq * 1.7 + ph * uCycles * TAU) * 1.6) * TAU) * sin((uv.y * uFreq * 0.8 - ph * uCycles) * TAU); v = clamp(v, 0.0, 1.0);
-  vec3 pat3 = mix(uColorA, uColorB, smoothstep(0.15, 0.85, v));
-  pat3 = mix(pat3, uColorC, smoothstep(0.82, 0.98, v) * 0.85);
-  vec3 base = mix(uColorA * 0.22, uColorA * 0.38, uv.y);
-  // 改善: 等値線と段差で原理の分布を読めるようにし、左半分に off・右半分に on を並べる
-  float contour = 1.0 - smoothstep(0.0, 0.08, abs(fract(v * 6.0) - 0.5));
-  pat3 *= 0.78 + 0.44 * step(0.5, fract(v * 5.0));
-  pat3 = mix(pat3, vec3(0.04), contour * 0.5);
-  vec3 offCol = mix(vec3(dot(base, vec3(0.333))), base, 0.3) * 0.85;
-  float split = step(0.0, vPosW.x);
-  vec3 col = mix(offCol, pat3, uOn * split);
-  col = mix(col, vec3(1.0), (1.0 - smoothstep(0.0, 0.012, abs(vPosW.x))) * uOn * 0.9);
-  vec3 N = normalize(vNormalW);
-  float ndl = max(dot(N, normalize(uLightDir)), 0.0);
-  float rim = pow(1.0 - abs(N.z), 3.0);
-  col *= 0.72 + 0.38 * ndl;
-  col += uColorC * rim * 0.35 * uOn;
-  float fogF = smoothstep(uFogNear, uFogFar, length(vPosW - cameraPosition));
-  col = mix(col, uFogColor, fogF);
+  float rad = mix(0.0006, uRadius, uOn);
+  vec3 bestMean = vec3(0.0, 0.0, 0.0);
+  float bestVar = 1e9;
+  for (int quad = 0; quad < 4; quad++) {
+    vec2 qc = vec2((quad == 1 || quad == 3) ? 1.0 : -1.0, quad >= 2 ? 1.0 : -1.0);
+    vec3 mean = vec3(0.0, 0.0, 0.0);
+    float meanSq = 0.0;
+    for (int sy = 0; sy < 3; sy++) {
+      for (int sx = 0; sx < 3; sx++) {
+        vec2 q = uv + (qc * 0.5 + vec2(float(sx) - 1.0, float(sy) - 1.0) * 0.5) * rad * vec2(1.0, 1.45);
+        float ridge = 0.58 + 0.13 * sin(q.x * 8.0 + 1.1) + 0.05 * sin(q.x * 21.0);
+        vec3 scene = mix(vec3(0.98, 0.80, 0.55), vec3(0.45, 0.65, 0.90), clamp(q.y, 0.0, 1.0));
+        if (q.y < ridge) scene = mix(vec3(0.20, 0.42, 0.28), vec3(0.45, 0.62, 0.38), q.y);
+        if (q.y < ridge - 0.16) scene = mix(vec3(0.16, 0.34, 0.24), vec3(0.55, 0.72, 0.35), q.y * 1.6);
+        float sunD = length(vec2((q.x - 0.74) * 1.5, q.y - 0.80));
+        if (sunD < 0.09) scene = vec3(1.0, 0.88, 0.55);
+        float detail = 0.06 * sin(q.x * 160.0 + sin(q.y * 130.0) * 3.0) * sin(q.y * 150.0);
+        scene += vec3(detail, detail, detail);
+        mean += scene;
+        float lum = dot(scene, vec3(0.299, 0.587, 0.114));
+        meanSq += lum * lum;
+      }
+    }
+    mean /= 9.0;
+    float meanLum = dot(mean, vec3(0.299, 0.587, 0.114));
+    float variance = meanSq / 9.0 - meanLum * meanLum;
+    if (variance < bestVar) { bestVar = variance; bestMean = mean; }
+  }
+  vec3 col = bestMean;
+  float value = clamp(bestVar * 40.0, 0.0, 1.0);
   gl_FragColor = vec4(col, 1.0);
 }

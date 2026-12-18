@@ -1,18 +1,18 @@
-/* 離散微小面のグリント — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 雪面・メタリック塗装の瞬き(微小面の閃き) — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "discrete-glint-microfacets",
-  cat: "lighting",
+  cat: "shader-surface",
   kind: "shader",
-  order: 2210,
-  title: "離散微小面のグリント",
-  aka: ["Discrete Microfacet Glints"],
-  summary: "雪やメタリック塗装では個々の小鏡が偶然そろった時だけ鋭く光り、瞬きとして見える。デモでは点群の中に点状の閃きが散る様子として見せる。",
+  order: 100,
+  title: "雪面・メタリック塗装の瞬き(微小面の閃き)",
+  aka: ["Glints", "グリント"],
+  summary: "雪やメタリック塗装では、無数の小さな面のうち光の向きに偶然そろったものだけが鋭く光り、点状の瞬きとして見える。雪面に寄った構図でonでは小さく鋭い星型の閃光が多数散り、視点の揺れで別の点が光る。offの滑らかな艶では面全体が均一に光るだけになる。",
   loop: 4,
-  uses: ["product", "diagram"],
+  uses: ["product", "game"],
   impressions: ["immersive", "soft"],
-  compare: { off: "滑らかに広がる艶", on: "点状に瞬く閃き" },
-  values: ["loop 4s", "count 64 · freq 4", "cycles 4 / loop · amp 0.5", "#a7f3d0 → #38bdf8 → #1e293b"],
+  compare: { off: "滑らかに広がる艶だけ", on: "点状に瞬く閃きが散る" },
+  values: ["loop 4s", "閃き 1400点(星型)", "松 7本 · 雪だるま"],
 };
 export default meta;

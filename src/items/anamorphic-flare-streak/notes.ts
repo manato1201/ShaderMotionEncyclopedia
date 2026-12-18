@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "縞の並びとして、筋が水平方向にだけ伸び縦には広がらない想定で見る。光源の高さに筋が揃う点も確認する。",
+  lookFor: "筋が水平方向にだけ伸び、縦には広がらないこと。車が画面中心に近いほどヘッドライトの筋が長くなる。",
   caution: "使いすぎると記号的で安っぽくなる。光源の遮蔽と連動させる必要がある。",
   tips: ["横一方向の核で伸ばす", "色味はレンズ次第"],
   methods: {
     three: {
       lang: "ts",
-      notes: "板の模様を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(3)なのでループの頭と尻が一致する。",
+      notes: "夜の街の光源から横長のグラデーション板で筋を作る。光源が中心に近いほど長く伸ばす。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "縞の計算を位相で進める。freq 14・cycles 3・amp 0.48 がデモとそろう。",
+      notes: "板のuvだけを使う最小再現で、強い光点から水平方向へだけ長く伸びる筋を、横に緩く縦に鋭い指数減衰で作る。on=1が「街灯から青い横筋が画面を横切る」、on=0が「丸いグローだけになる」。デモの実景そのものではなく、技法の芯の計算だけを取り出した版。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ芯の計算(強い光点から水平方向へだけ長く伸びる筋を、横に緩く縦に鋭い指数減衰で作る)を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。板のuvの最小再現。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd がそのまま絵になる。レンダーでは発光(エミッション)に回すと板の絵として光る",
       ],
-      notes: "グリッドの各点に縞の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点を板のuvとみなす最小再現で、強い光点から水平方向へだけ長く伸びる筋を、横に緩く縦に鋭い指数減衰で作る。Cdに絵の色、value/effectにon/offの色の差の大きさを書く。on=0では「丸いグローだけになる」になる。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

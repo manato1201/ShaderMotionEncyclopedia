@@ -1,18 +1,18 @@
-/* CSF表面張力モデル — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
+/* 水滴の表面張力 — 一覧・検索・カードに出す項目(最初に読み込む。短く保つ) */
 import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "continuum-surface-force-tension",
-  cat: "flow",
+  cat: "shader-weather",
   kind: "shader",
-  order: 2190,
-  title: "CSF表面張力モデル",
-  aka: ["Continuum Surface Force"],
-  summary: "CSFモデルは表面張力を界面の曲率と法線から求め、界面付近のセルへ体積力として配ることで液滴を丸く保つ。デモでは歪んだ液滴が球へ戻る様子として見せる。",
+  order: 80,
+  title: "水滴の表面張力",
+  aka: ["表面張力", "Surface Tension"],
+  summary: "水滴は表面を小さくしようとする力で丸く戻り、触れた小滴を吸い寄せて合体する。葉の上やガラス面の水滴を球に近く保つと、濡れや結露の表現が締まる。",
   loop: 8,
-  uses: ["film", "product"],
+  uses: ["game", "film"],
   impressions: ["explanatory", "brisk"],
-  compare: { off: "張力がなく液滴が崩れる", on: "曲率の力で丸く戻る" },
-  values: ["loop 8s", "count 53 · freq 15", "cycles 3 / loop · amp 0.18", "#264653 → #2a9d8f → #e9c46a"],
+  compare: { off: "張力なし:平たく広がる", on: "表面張力で丸く戻る" },
+  values: ["loop 8s", "小滴 4 個が合体", "縦横比 球=1.00"],
 };
 export default meta;

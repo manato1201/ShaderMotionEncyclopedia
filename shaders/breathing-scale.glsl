@@ -1,12 +1,14 @@
 // 呼吸の拡縮(頂点シェーダー)
-// deform 関数が変形の芯。uAmount が進み具合、uStrength が強さ、uOn = 0 が比較の off。
+// deform 関数が変形の芯。呼吸の進み具合は uTime と uLoop から作る(1 ループ = 1 呼吸)。
+// uStrength が強さ、uOn = 0 が比較の off。on は横 +10%・縦 +3%、off は全身 +6.5% まで膨らむ。
 // 法線は、変形後の位置を接線方向へ少しずらした差分(有限差分)から求め直す。
 // Three.js の ShaderMaterial 用。position・normal・uv・modelMatrix・viewMatrix・projectionMatrix・cameraPosition は Three.js が渡す。
 
 //== vertex ==
-uniform float uAmount;
-uniform float uStrength;
-uniform float uOn;
+uniform float uTime; // 秒
+uniform float uLoop; // @default 6
+uniform float uStrength; // @default 1
+uniform float uOn; // @default 1
 
 varying vec3 vObjPos;
 varying vec2 vUv;
@@ -14,9 +16,14 @@ varying vec3 vNormalW;
 varying vec3 vPosW;
 varying float vDepth;
 
+float breathAmount() {
+  float ph = mod(uTime, uLoop) / uLoop;
+  return 0.5 - 0.5 * cos(ph * 6.2831853);
+}
 vec3 deform(vec3 p) {
-  float sx = uOn > 0.5 ? 1.0 + uStrength * uAmount : 1.0 + 0.065 * uAmount;
-  float sy = uOn > 0.5 ? 1.0 + 0.03 * uAmount : 1.0 + 0.065 * uAmount;
+  float amount = breathAmount() * uStrength;
+  float sx = uOn > 0.5 ? 1.0 + 0.10 * amount : 1.0 + 0.065 * amount;
+  float sy = uOn > 0.5 ? 1.0 + 0.03 * amount : 1.0 + 0.065 * amount;
   p.x *= sx;
   p.z *= sx;
   p.y *= sy;
@@ -43,15 +50,15 @@ void main() {
 }
 
 //== fragment ==
-uniform vec3 uBaseColor;
-uniform vec3 uLineColor;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGroundColor;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform vec3 uBaseColor; // @default 0.35,0.75,0.72
+uniform vec3 uLineColor; // @default 0.98,0.80,0.35
+uniform vec3 uLightDir; // @default -0.4,0.75,0.5
+uniform vec3 uLightColor; // @default 1,1,1
+uniform vec3 uSkyColor; // @default 0.2,0.25,0.3
+uniform vec3 uGroundColor; // @default 0.02,0.02,0.02
+uniform vec3 uFogColor; // @default 0.01,0.01,0.012
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
 
 varying vec3 vObjPos;
 varying vec2 vUv;

@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "rack-focus",
-  cat: "camera",
+  cat: "motion-camera",
   kind: "motion",
-  order: 20,
+  order: 280,
   title: "ピント送り(手前から奥へ)",
   aka: ["Rack Focus", "Focus Pull", "フォーカス送り", "被写界深度"],
   summary: "カメラは動かさず、焦点の距離だけを手前の物から奥の物へ移す。ボケの大きさは 1/距離 の差に比例するので、ピントが移るにつれて手前がにじみ、奥がくっきりして、見てほしい物へ視線が運ばれる。",
@@ -20,6 +20,6 @@ const meta: ItemMeta = {
     "送る 1.5s · smoothstep",
     "48 点の円形の平均",
   ],
-  related: ["dolly-zoom", "crane-reveal", "handheld-shake"],
+  related: ["dolly-zoom", "crane-reveal", "handheld-shake"]
 };
 export default meta;

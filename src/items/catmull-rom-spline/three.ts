@@ -1,56 +1,68 @@
-/* Catmull-Romスプライン(全点を通る自動接線)(Three.js)
-   道の移動を時間 t と比較の on だけで決める。位相 ph = (t / loop) の小数部、
-   時間の係数は整数周期(3)なのでループの頭と尻の絵が一致する。 */
+/* 経路スプライン(Catmull-Rom)(Three.js)
+   芯の計算: 通過点と前後の点から接線が決まるCatmull-Rom補間。
+   デモ本体(demo.ts)とは別の最小再現。時間 t と比較の on だけで決め、ループの頭と尻で絵が一致する。 */
 import * as THREE from "three";
 
 export const TAU = Math.PI * 2;
 export const LOOP = 6;
-export const COUNT = 30;
-export const FREQ = 9;
-export const CYCLES = 3;
-export const AMP = 0.28;
 export const phase = (t: number): number => ((t / LOOP) % 1 + 1) % 1;
 export const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 export const pingpong = (u: number): number => 1 - Math.abs(1 - 2 * u);
 
 export type CatmullRomSpline = { group: THREE.Group; update(t: number, on: boolean): void };
 
+export const CONTROL_POINTS = [
+  new THREE.Vector3(-3.2, 0.6, 0),
+  new THREE.Vector3(-1.7, 2.0, -0.6),
+  new THREE.Vector3(0, 0.9, 0.5),
+  new THREE.Vector3(1.7, 2.3, -0.5),
+  new THREE.Vector3(3.2, 1.1, 0),
+];
+
 export function createCatmullRomSpline(): CatmullRomSpline {
   const group = new THREE.Group();
-  const size = 0.3;
-  void size;
-  const mats = ["#7209b7", "#f72585", "#4cc9f0"].map(
-    (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.38, metalness: 0.08 }),
+  const curve = new THREE.CatmullRomCurve3(CONTROL_POINTS, false, "catmullrom", 0.5);
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 96, 0.035, 8),
+    new THREE.MeshStandardMaterial({ color: "#f2c14e", roughness: 0.4 }),
   );
-
-  const hero = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(size * 0.42, size * 0.8, 6, 18), mats[0]);
-  body.scale.set(2.6, 1.5, 1.7); body.position.y = 0.42; body.castShadow = true; hero.add(body);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), mats[1]);
-  top.position.set(-0.1, 0.82, 0); top.castShadow = true; hero.add(top);
-  const wheels: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.42, 0.34], [0.42, 0.34], [-0.42, -0.34], [0.42, -0.34]] as const) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.1, 24), mats[2]);
-    w.rotation.x = Math.PI / 2; w.position.set(x, 0.19, z); w.castShadow = true;
-    hero.add(w); wheels.push(w);
+  group.add(tube);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints(CONTROL_POINTS);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: "#8ecae6" }));
+  group.add(line);
+  for (const p of CONTROL_POINTS) {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 16, 12),
+      new THREE.MeshBasicMaterial({ color: "#ffffff" }),
+    );
+    dot.position.copy(p);
+    group.add(dot);
   }
-  group.add(hero);
-  const track = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.035, 10, 128), mats[1]);
-  track.rotation.x = Math.PI / 2; track.position.y = 0.03; group.add(track);
-  const posts: THREE.Mesh[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 14), mats[i % 3]);
-    const a = (i / COUNT) * TAU;
-    p.position.set(Math.cos(a) * 2.25, 0.21, Math.sin(a) * 2.25);
-    p.castShadow = true; group.add(p); posts.push(p);
-  }
-  return { group, update(t, on) {
-    const ph = phase(t);
-    const a = on ? ph * CYCLES * TAU : 0;
-    hero.position.set(Math.cos(a) * 1.7, on ? Math.abs(Math.sin(a * FREQ)) * AMP * 0.22 : 0, Math.sin(a) * 1.7);
-    hero.rotation.y = -a;
-    for (const w of wheels) w.rotation.y = on ? a * 8 : 0;
-    top.scale.setScalar(on ? 1 + Math.sin(a * FREQ) * AMP * 0.3 : 1);
-  } };
-
+  const mover = new THREE.Mesh(
+    new THREE.ConeGeometry(0.16, 0.42, 20),
+    new THREE.MeshStandardMaterial({ color: "#e76f51", roughness: 0.35 }),
+  );
+  group.add(mover);
+  const tmp = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  return {
+    group,
+    update(t, on) {
+      tube.visible = on;
+      line.visible = !on;
+      const u = phase(t);
+      if (on) {
+        curve.getPointAt(u, tmp);
+        curve.getTangentAt(u, tan);
+      } else {
+        // 折れ線: 区間ごとに直線補間
+        const seg = Math.min(Math.floor(u * 4), 3);
+        const f = u * 4 - seg;
+        tmp.lerpVectors(CONTROL_POINTS[seg]!, CONTROL_POINTS[seg + 1]!, f);
+        tan.subVectors(CONTROL_POINTS[seg + 1]!, CONTROL_POINTS[seg]!).normalize();
+      }
+      mover.position.copy(tmp);
+      mover.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+    },
+  };
 }

@@ -1,25 +1,25 @@
-/* シャッター角と動きのぼけ — 詳細を開いたときだけ読み込む文章と作り方の説明。
+/* シャッター角とモーションブラー — 詳細を開いたときだけ読み込む文章と作り方の説明。
    作り方のコードは書かない(three.ts・shaders/shutter-angle-motion-blur.glsl|.hlsl・houdini/shutter-angle-motion-blur/snippet.* をそのまま載せる) */
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "ぼけの長さと被写体の速さの対応を思い浮かべて見る。伸びが適度だと動きが滑らかに感じられる点を確認する。",
+  lookFor: "車体の後方への伸びと、背景の流れ。伸びの長さは速さと露光時間の積で決まる。",
   caution: "露光を長くすると明るくなりすぎるため絞りや感度の調整が要る。静止した被写体には動きのぼけは生じない。",
   tips: ["フレームレートと合わせて決める", "明るさの調整を忘れない"],
   methods: {
     three: {
       lang: "ts",
-      notes: "道の移動を時間 t と比較の on だけで決める。位相は t / 4 の小数部で、係数は整数周期(2)なのでループの頭と尻が一致する。",
+      notes: "露光時間に進む距離だけ、薄い車体を後方へ並べて残像にする。背景は流して速さを示す。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "波の計算を位相で進める。freq 14・cycles 2・amp 0.42 がデモとそろう。",
+      notes: "270°・24fpsの露光時間に車が進む距離だけ、過去位置の標本を重ねて伸びを作る。off は瞬間露光で1つだけ。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxcでコンパイル確認済み。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on・shutter_deg・fps を出し、time にキーを打つ (on は 1 が技法側、0 が比較側)",
+        "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
-      notes: "グリッドの各点に波の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

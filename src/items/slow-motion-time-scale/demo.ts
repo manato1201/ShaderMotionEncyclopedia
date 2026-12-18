@@ -1,40 +1,41 @@
-/* スローモーション(時間倍率を下げる)。比較の off は「実時間で一瞬に過ぎる」。 */
+/* スローモーション（水滴の跳ね返り）。比較の off は「実時間で一瞬に過ぎる」、on は「引き伸ばされて途中が見える」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { addDiagram } from "../../kit/diagram";
-import { createSlowMotionTimeScale } from "./three";
+import { createSubject, LOOP } from "./three";
 import type { Demo } from "../../demos/types";
 
-export const LOOP = 5;
 const demo: Demo = {
   id: "slow-motion-time-scale",
-  still: 1.75,
+  still: 3.4,
   setup(S) {
-    S.studio({ focus: new THREE.Vector3(0, 1.1, 0) });
-    const subject = createSlowMotionTimeScale();
-    subject.group.scale.setScalar(1.12);
+    S.studio({ floor: "plain", focus: new THREE.Vector3(0, 0.85, 0) });
+    const subject = createSubject();
     S.scene.add(subject.group);
-    const mark = S.props.mark(2.45, "teal");
-    S.scene.add(mark);
-    S.camera.fov = 36;
-    S.camera.position.set(-1.9, 2.85, 6.1);
-    S.target.set(-0.35, 1.2, 0);
-    addDiagram(S.scene, { title: "スローモーション倍率", kind: "timeline", off: "一瞬で過ぎる", on: "引き伸ばし観察", note: "timeScale<1 stretch", seed: 445 }, [-2.05, 2.0, -1.0], 0.3).scale.setScalar(0.85);
+    // InstancedMesh の行列バッファとシェーダーのテクスチャはビューアが拾わないので登録する
+    subject.group.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      if (mesh.isInstancedMesh) S.track(mesh);
+      const mat = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const tex = mat?.uniforms?.uTex?.value as THREE.Texture | undefined;
+      if (tex) S.track(tex);
+    });
+    S.camera.fov = 40;
+    S.camera.position.set(0, 1.55, 4.7);
+    S.target.set(0, 0.85, 0);
     return {
       update(t, on) {
         subject.update(t, on);
       },
       hud(t, on) {
-        const ph = ((t / LOOP) % 1 + 1) % 1;
         return {
-          tag: on ? "引き伸ばされて見える" : "実時間で一瞬に過ぎる",
+          tag: on ? "引き伸ばされて途中が見える" : "実時間で一瞬に過ぎる",
           lines: [
-            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s · phase ${fmt.num(ph, 2)}`,
-            `count 23 · freq 6 · cycles 2`,
+            `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`,
+            ...subject.readout(t, on),
           ],
         };
       },
-      select: [subject.group],
+      select: subject.group.children.filter((c) => !(c as THREE.InstancedMesh).isInstancedMesh),
     };
   },
 };

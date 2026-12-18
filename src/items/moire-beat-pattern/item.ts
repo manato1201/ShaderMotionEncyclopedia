@@ -3,9 +3,9 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "moire-beat-pattern",
-  cat: "sampling",
+  cat: "shader-post",
   kind: "shader",
-  order: 2240,
+  order: 300,
   title: "モアレ(うなり)模様",
   aka: ["Moire Beat Pattern"],
   summary: "細かい格子同士が少しずれた周期で重なると、元のどちらにも無い大きな波が浮かぶ。デモでは干渉模様の板として、うなりの周期が変わる様子を見せる。",

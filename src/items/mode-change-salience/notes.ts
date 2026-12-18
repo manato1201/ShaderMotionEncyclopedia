@@ -3,23 +3,23 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "切替の瞬間に状態が変わったと分かる条件を思い浮かべて見る。現在のモードが常時見分けられるかも確認する。",
+  lookFor: "編集モードへ入るとツールバー・選択枠・スライダーが現れて画面全体が変わる点を見る。off では小さな点の色だけが変わり、気づきにくい。",
   caution: "切替の演出だけでは、時間が経つと現在のモードを忘れる。常時の表示と組み合わせる必要がある。",
   tips: ["常時のモード表示を併用する", "モードごとに操作結果の違いを予告する"],
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(1)なのでループの頭と尻が一致する。",
+      notes: "ShaderMaterial に GLSL タブのソースをそのまま渡し、uTime と uOn(比較の on/off)を切り替える。デモ本体とは別の最小形で、描画確認は未実施。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "勾配の計算を位相で進める。freq 7・cycles 1・amp 0.38 がデモとそろう。",
+      notes: "編集モードでツールバー・選択枠・スライダーが現れ、off では小さな点だけが変わる最小形。切替は約 0.8 秒。 glslangValidator で頂点・フラグメント両段のコンパイルを確認した。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10、警告もエラー扱い)で VSMain/PSMain のコンパイルを確認した。",
       verified: true,
     },
     houdini: {
@@ -27,11 +27,11 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "「スペアパラメータを作る」ボタンで time・loop・on を出し、time にキーを打つ",
+        "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
-      notes: "グリッドの各点に勾配の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
-      verified: true,
+      notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
+      verified: false,
     },
   },
 };

@@ -1,0 +1,110 @@
+// 鏡の結露(Houdini / Attribute Wrangle・Run Over: Points)
+// XY 平面のグリッド(8 × 4.5)の各点に、GLSL 版と同じ shade() の色を Cd に書く。
+// 映り込み(窓の明かりと人影)の上に、ノイズの濃淡を持つ曇りと格子状の水滴を重ね、動く拭き跡の帯で曇りを消す。
+// on = 0 が「拭きたての鏡」、on = 1 が「曇って水滴のついた鏡」。effect には on/off の色の差の大きさを書く。
+// ph はループ内の位置(0..1)で、時間の係数はすべて整数周期なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on・fog_amt・drop_amt は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float frc(float x) { return x - floor(x); }
+float hash21(vector2 p) {
+  vector2 q = frac(p * set(123.34, 345.45));
+  float d = dot(q, q + set(34.345, 34.345));
+  q += set(d, d);
+  return frac(q.x * q.y);
+}
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (set(3.0, 3.0) - f * 2.0);
+  float a = hash21(i);
+  float b = hash21(i + set(1.0, 0.0));
+  float c = hash21(i + set(0.0, 1.0));
+  float d = hash21(i + set(1.0, 1.0));
+  return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + set(17.3, 9.1);
+    a *= 0.5;
+  }
+  return v;
+}
+float capsule(vector2 p; vector2 a; vector2 b; float r) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+float circle(vector2 p; vector2 c; float r) { return length(p - c) - r; }
+
+
+vector shade(vector2 uv; float ph; float on; float fogAmt; float dropAmt)
+{
+    vector2 p = uv;
+    float ang = ph * TAU;
+    // 映り込み: 部屋の壁、窓の明かり、人影
+    vector refl = lerp(set(0.10, 0.13, 0.16), set(0.22, 0.27, 0.31), p.y);
+    float win = smooth(0.10, 0.16, p.x) * (1.0 - smooth(0.38, 0.44, p.x))
+      * smooth(0.48, 0.54, p.y) * (1.0 - smooth(0.86, 0.92, p.y));
+    refl += set(0.55, 0.62, 0.66) * win;
+    float winBar = (1.0 - smooth(0.004, 0.012, abs(p.x - 0.27)))
+      + (1.0 - smooth(0.004, 0.012, abs(p.y - 0.70)));
+    refl -= set(0.18, 0.20, 0.22) * clamp(winBar, 0.0, 1.0) * win;
+    float head = 1.0 - smooth(0.085, 0.105, length((p - set(0.66, 0.66)) * set(1.25, 1.0)));
+    float body = 1.0 - smooth(0.16, 0.20, length((p - set(0.66, 0.22)) * set(1.15, 0.62)));
+    refl = lerp(refl, set(0.16, 0.15, 0.17), clamp(head + body, 0.0, 1.0) * 0.85);
+    refl += set(0.20, 0.16, 0.10) * exp(-length(p - set(0.88, 0.82)) * 4.5);
+    // 曇り: ノイズの濃淡と下側の溜まり
+    float fogN = 0.55 + 0.45 * fbm(p * set(5.0, 4.0) + set(sin(ang) * 0.15, 0.0));
+    float fog = fogAmt * on * fogN * (1.15 - 0.45 * p.y);
+    // 拭き跡: 左右へ往復する帯で曇りを消す
+    float wipeX = 0.5 + 0.34 * sin(ang);
+    float wipeD = abs(p.x - wipeX + 0.03 * sin(p.y * 9.0 + ang));
+    float clearBand = 1.0 - smooth(0.07, 0.16, wipeD);
+    fog *= 1.0 - clearBand * 0.92;
+    vector col = lerp(refl, set(0.72, 0.78, 0.82), clamp(fog, 0.0, 0.94));
+    // 拭き跡の縁に寄った水の明るい線
+    float rim = exp(-abs(wipeD - 0.13) * 55.0) * on;
+    col += set(0.10, 0.12, 0.13) * rim;
+    // 水滴: 格子ごとに 1 つ、位置と大きさはハッシュ
+    vector2 g = p * set(46.0, 34.0);
+    vector2 cell = floor(g);
+    vector2 f = frac(g) - set(0.5, 0.5);
+    float rnd = hash21(cell);
+    vector2 offs = set(hash21(cell + set(19.19, 19.19)), hash21(cell + set(47.47, 47.47))) - set(0.5, 0.5);
+    float dd = length(f - offs * 0.55);
+    float drop = (1.0 - smooth(0.05, 0.16, dd)) * (rnd >= 1.0 - dropAmt * 0.75 ? 1.0 : 0.0);
+    float sparkle = exp(-dd * 14.0) * drop;
+    col = lerp(col, refl * 1.25 + set(0.08, 0.09, 0.10), drop * on * (1.0 - clearBand) * 0.8);
+    col += set(0.35, 0.40, 0.44) * sparkle * on * (1.0 - clearBand);
+    // 垂れる水の筋を数本
+    float streak = 0.0;
+    float fi = 0.0;
+    for (int i = 0; i < 5; i++) {
+      fi += 1.0;
+      float sx = 0.14 + 0.18 * fi + 0.05 * hash21(set(fi * 7.0, 3.0));
+      float headY = 0.92 - frc(ph * 1.0 + hash21(set(fi * 3.0, 8.0))) * 0.75;
+      float line = exp(-abs(p.x - sx) * 160.0) * smooth(headY, headY + 0.03, p.y)
+        * (1.0 - smooth(headY + 0.20, headY + 0.34, p.y));
+      streak += line;
+    }
+    col = lerp(col, refl * 1.2 + set(0.06, 0.07, 0.08), clamp(streak, 0.0, 1.0) * on * 0.65);
+    return col;
+}
+
+float time = chf("time");
+float loop = chf("loop");
+float on = chf("on");
+float fog_amt = chf("fog_amt");
+float drop_amt = chf("drop_amt");
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
+float ph = frc(time / loop);
+vector col = shade(uv, ph, on, fog_amt, drop_amt);
+vector col_off = shade(uv, ph, 0.0, fog_amt, drop_amt);
+v@Cd = col;
+f@effect = length(col - col_off);

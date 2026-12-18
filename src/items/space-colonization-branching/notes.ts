@@ -9,17 +9,17 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "組み立てを時間 t と比較の on だけで決める。位相は t / 8 の小数部で、係数は整数周期(3)なのでループの頭と尻が一致する。",
+      notes: "誘引点260個・歩幅0.21の空間占拠法の芯(growTree)。デモの樹木の描画はdemo.tsが組む。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "放射の計算を位相で進める。freq 11・cycles 3・amp 0.51 がデモとそろう。",
+      notes: "板のuv上で誘引点へ枝先が伸びて枝分かれする成長の見た目を、枝の区画を順に現して近似する。誘引点260個のシミュレーション本体はデモ側最小再現。uOn=0が比較のoffで、デモの場面そのものではない。",
       verified: true,
     },
     hlsl: {
       lang: "hlsl",
-      notes: "GLSL 版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。dxc(Linux版 v1.10)でコンパイル確認済み。",
+      notes: "GLSL版と同じ計算を、定数バッファ+頂点/ピクセルシェーダーの形で書いたもの。",
       verified: true,
     },
     houdini: {
@@ -27,10 +27,10 @@ const notes: ItemNotes = {
       steps: [
         "Geometry の中に Grid を置き、Orientation を XY Plane、Size を 8 × 4.5、Rows 45・Columns 80 にする",
         "Attribute Wrangle をつなぎ、Run Over を Points にして、このコードを貼る",
-        "スペアパラメータ time・loop・on・freq・cycles・amp を出し、time にキーを打つ",
-        "Cd と value が書かれるので、レンダーでは Cd を発光に回すと模様が光る",
+        "スペアパラメータ time・loop・on を出し、time にキーを打つ",
+        "Cd に色、value に効果の強さが書かれる",
       ],
-      notes: "グリッドの各点に放射の値 value と色 Cd を書く。on を 0 にすると地の色だけになる。Houdini 22.0 の hython で組んで cook し、確認した。",
+      notes: "グリッドの各点で誘引点へ枝先が伸びて枝分かれする成長の見た目を、枝の区画を順に現して近似する。誘引点260個のシミュレーション本体はデモ側Cdとvalueに書く。Houdini 22.0 の hython で組んで cook し、確認した。",
       verified: true,
     },
   },

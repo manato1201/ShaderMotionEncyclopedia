@@ -3,16 +3,16 @@ import type { ItemMeta } from "../../data/types";
 
 const meta: ItemMeta = {
   id: "error-diffusion-dithering",
-  cat: "screen",
+  cat: "shader-post",
   kind: "shader",
-  order: 2230,
+  order: 160,
   title: "誤差拡散ディザ",
   aka: ["Error Diffusion Dithering"],
-  summary: "二値化で切り捨てた分を隣へ回すと、点の密度として中間の階調が再現される。デモでは勾配の板として、階調が点の密度の変化に置き換わる考え方をなぞらえる。",
+  summary: "白黒2階調しか使えなくても、二値化で切り捨てた誤差を隣の画素へ回すと、点の密度として中間の濃淡が再現される。印刷やレトロな画面表現で階調を保つ定番の手法。",
   loop: 6,
-  uses: ["film", "ui"],
+  uses: ["game", "product"],
   impressions: ["explanatory", "bold"],
-  compare: { off: "二値化で階調が潰れる", on: "点密度で階調が戻る" },
-  values: ["loop 6s", "count 62 · freq 9", "cycles 3 / loop · amp 0.52", "#22223b → #9a8c98 → #f2e9e4"],
+  compare: { off: "単純な二値化:階調が潰れる", on: "誤差拡散:点の密度で階調" },
+  values: ["loop 6s", "320×240・2階調", "誤差配分 7/16・3/16・5/16・1/16"],
 };
 export default meta;

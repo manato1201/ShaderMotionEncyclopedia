@@ -1,26 +1,85 @@
-// UV島のパッキング(VEX / Attribute Wrangle, Run Over: Points)
-// グリッドの各点に市松の値 value と色 Cd を書き、高さにも反映する。
-// 時間は位相 ph = frac(time / loop) で使い、係数は整数周期なのでループの頭と尻が一致する。
-// on = 0 では模様を消し、地の色だけにする(比較用)。
+// UV島の詰め込み配置(パッキング)(Houdini / Attribute Wrangle・Run Over: Points)
+// GLSL 版と同じ芯の計算: UV島を回転・配置してテクスチャ領域の空きを減らし、使用率を上げる。
+// XY 平面のグリッド(8 × 4.5)の各点を板の uv とみなす最小再現で、デモの実景そのものではない。
+// on = 1 が「島が詰まって使用率が高く鮮明になる」、on = 0 が「空きが多く解像度が無駄になる」。effect には on/off の色の差の大きさを書く。
+// 近似の明記: 詰め込み探索(パッキングの最適化)そのものではなく、配置前後の島の矩形と使用率の違いを示す最小形。配置は事前に決めた例。
+// ph はループ内の位置(0..1)で、時間の係数は整数周期か往復(tri)なので loop 秒で頭と尻が一致する。
+// パラメータ time・loop・on は、ラングルの「スペアパラメータを作る」ボタンで出す。
+
+#define TAU 6.28318530718
+float hash21(vector2 p) { return frac(sin(dot(p, set(127.1, 311.7))) * 43758.5453); }
+float vnoise(vector2 p) {
+  vector2 i = floor(p);
+  vector2 f = frac(p);
+  vector2 u = f * f * (3.0 - 2.0 * f);
+  return lerp(lerp(hash21(i), hash21(i + set(1.0, 0.0)), u.x),
+             lerp(hash21(i + set(0.0, 1.0)), hash21(i + set(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vector2 pIn) { vector2 p = pIn;
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + set(17.3, 9.1); a *= 0.5; }
+  return v;
+}
+float segd(vector2 p; vector2 a; vector2 b) {
+  vector2 pa = p - a;
+  vector2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+vector clamp3(vector c) {
+  return set(clamp(c.x, 0.0, 1.0), clamp(c.y, 0.0, 1.0), clamp(c.z, 0.0, 1.0));
+}
+vector4 islandRect(int i; float isPacked) {
+  if (isPacked > 0.5) {
+    if (i == 0) return set(0.02, 0.55, 0.44, 0.43);
+    if (i == 1) return set(0.48, 0.62, 0.30, 0.36);
+    if (i == 2) return set(0.80, 0.55, 0.18, 0.43);
+    if (i == 3) return set(0.02, 0.08, 0.34, 0.44);
+    if (i == 4) return set(0.38, 0.08, 0.28, 0.50);
+    if (i == 5) return set(0.68, 0.20, 0.30, 0.32);
+    if (i == 6) return set(0.68, 0.04, 0.14, 0.14);
+    return set(0.84, 0.04, 0.14, 0.14);
+  }
+  if (i == 0) return set(0.04, 0.66, 0.22, 0.22);
+  if (i == 1) return set(0.62, 0.70, 0.16, 0.18);
+  if (i == 2) return set(0.36, 0.58, 0.10, 0.22);
+  if (i == 3) return set(0.06, 0.14, 0.18, 0.22);
+  if (i == 4) return set(0.44, 0.10, 0.15, 0.26);
+  if (i == 5) return set(0.74, 0.24, 0.16, 0.16);
+  if (i == 6) return set(0.28, 0.34, 0.08, 0.08);
+  return set(0.86, 0.52, 0.08, 0.08);
+}
+vector shade(vector2 uv; float ph; float on) {
+  vector2 p = (uv - 0.5) * set(1.78, 1.0);
+  float tri = 1.0 - abs(1.0 - 2.0 * ph);
+    vector col = set(0.10, 0.11, 0.14);
+    float usage = 0.0;
+    for (int i = 0; i < 8; i++) {
+      vector4 packedRect = islandRect(i, 1.0);
+      vector4 loose = islandRect(i, 0.0);
+      vector4 r = lerp(loose, packedRect, on);
+      vector2 local = set((uv.x - r.x) / r.z, (uv.y - r.y) / r.w);
+      float inside = ((local.x) >= (0.0) ? 1.0 : 0.0) * ((1.0) >= (local.x) ? 1.0 : 0.0) * ((local.y) >= (0.0) ? 1.0 : 0.0) * ((1.0) >= (local.y) ? 1.0 : 0.0);
+      float checker = ((frac(local.x * 6.0 + local.y * 6.0)) >= (0.5) ? 1.0 : 0.0);
+      vector tint = lerp(set(0.35, 0.55, 0.80), set(0.92, 0.68, 0.38), hash21(set(float(i), 9.0)));
+      col = lerp(col, tint * (0.65 + 0.35 * checker), inside);
+      usage += r.z * r.w;
+    }
+    float border = (1.0 - smooth(0.002, 0.006, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))));
+    col = lerp(col, set(0.95, 0.92, 0.85), border);
+    return col;
+ 
+}
+
 float time = chf("time");
 float loop = chf("loop");
 float on = chf("on");
-float freq = chf("freq");
-float cycles = chf("cycles");
-float amp = chf("amp");
-vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);
-vector2 p = uv - 0.5;
-float r = length(p) * 2.0;
-float ang = atan2(p.y, p.x);
+
+vector2 uv = set(@P.x / 8.0 + 0.5, @P.y / 4.5 + 0.5);   // グリッドは 8 × 4.5、中心が原点
 float ph = frac(time / loop);
-float v = ((floor(uv.x * freq) + floor(uv.y * freq) + floor(ph * cycles * 2.0)) % 2.0);
-v += 0.15 * sin(ph * M_TWO_PI);
-vector colorA = set(0.376, 0.424, 0.220);
-vector colorB = set(0.867, 0.631, 0.369);
-vector colorC = set(0.996, 0.980, 0.878);
-vector pat3 = lerp(colorA, colorB, smooth(0.15, 0.85, v));
-pat3 = lerp(pat3, colorC, smooth(0.82, 0.98, v) * 0.85);
-vector base = lerp(colorA * 0.22, colorA * 0.38, uv.y);
-@Cd = lerp(base, pat3, on);
-f@value = v * on;
-@P.z += (v - 0.5) * amp * on;
+vector col = shade(uv, ph, on);
+vector col_off = shade(uv, ph, 0.0);
+v@Cd = col;
+f@value = length(col - col_off);
+f@effect = f@value;
