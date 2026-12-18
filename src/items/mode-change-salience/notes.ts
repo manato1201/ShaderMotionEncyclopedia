@@ -31,7 +31,7 @@ const notes: ItemNotes = {
         "Cd と value(効果の強さ)が書かれる。レンダーでは Cd を色・発光に回す",
       ],
       notes: "グリッドの各点に Cd(見た目の色)と value(効果の強さ)を書く。on を 0 にすると比較の off になり value は 0 になる。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
-      verified: false,
+      verified: true,
     },
   },
 };

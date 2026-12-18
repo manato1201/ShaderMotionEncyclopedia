@@ -47,7 +47,8 @@ def run(here=HERE):
     spread = 0.0
     time_vals = []  # 値が点ごとではなく、全体で1つの量のとき用に、時刻ごとの値も見る
     diff_onoff = 0.0
-    for frac in (0.23, 0.53, 0.83):
+    # 押し(push)は各段の頭の 1/3 だけ立つ。段ごとに押しの位置(0.05・0.15・0.25)を変えて測る
+    for frac in ((0 + 0.05) / 3, (1 + 0.15) / 3, (2 + 0.25) / 3):
         vals_on, colors_on, pos_on = cook(10.0 * frac, 1.0)
         _, colors_off, pos_off = cook(10.0 * frac, 0.0)
         spread = max(spread, max(vals_on) - min(vals_on))

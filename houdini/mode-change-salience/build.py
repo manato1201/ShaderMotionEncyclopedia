@@ -49,8 +49,8 @@ def run(here=HERE):
         colors = [p.attribValue("Cd") for p in pts]
         return max(vals), colors
 
-    on_max, colors0 = cook(2.4, 1.0)
-    off_max, _ = cook(2.4, 0.0)
+    on_max, colors0 = cook(4.0, 1.0)
+    off_max, _ = cook(4.0, 0.0)
     _, colors_loop = cook(8.0, 1.0)
     _, colors_start = cook(0.0, 1.0)
 

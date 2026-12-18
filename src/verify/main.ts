@@ -317,7 +317,10 @@ function harness(id: string) {
   let geo: THREE.BufferGeometry;
   let mesh: THREE.Mesh;
   const count = Number(spec.instances ?? "0");
-  if (spec.geometry === "sphere") {
+  if (spec.geometry === "plane") {
+    // 帯(リボン): 横に segments 分割した 1×1 の板
+    geo = new THREE.PlaneGeometry(1, 1, Number(spec.segments ?? "1"), 1);
+  } else if (spec.geometry === "sphere") {
     geo = new THREE.SphereGeometry(Number(spec.radius ?? "0.1"), 24, 16);
   } else {
     // boxes: 被写体の箱と、奥へ続く柱の列
@@ -421,8 +424,103 @@ async function poster(id: string, w = 960, hgt = 600): Promise<string> {
   return url;
 }
 
+/** 視覚化の品質の目安(動き・比較の効き・画面の使われ方)。画素の差だけで測る粗い指標で、良し悪しの最終判断は目で見る */
+async function audit(id: string) {
+  const item = ITEM_BY_ID.get(id)!;
+  const demo = await loadDemo(id);
+  const h = host(640);
+  const v = Viewer.create(h, demo, {
+    mode: "full",
+    loop: item.loop,
+    compareLabels: item.compare,
+    title: item.title,
+    reducedMotion: true,
+  });
+  v.pause();
+  v.setView("camera");
+  v.setLab({ grain: 0 });
+  const shots: Uint8Array[] = [];
+  const st: Stats[] = [];
+  for (let k = 0; k < 8; k++) {
+    v.seek((item.loop * k) / 8);
+    const px = v.readPixels();
+    shots.push(px.data.slice());
+    st.push(stats(px));
+  }
+  // 比較の on/off の差は、時刻によって出る項目(動きの癖など)があるので、8 点のうち最大を取る
+  let effect = 0;
+  for (let k = 0; k < 8; k++) {
+    // 周期がループの約数の項目(歩行 8 周/ループなど)で、標本が毎回同じ位相に当たらないよう、無理数に近い刻みにする
+    const t = item.loop * ((k * 0.381966 + 0.137) % 1);
+    v.setCompare("on");
+    v.seek(t);
+    const on = v.readPixels().data.slice();
+    v.setCompare("off");
+    v.seek(t);
+    const off = v.readPixels().data.slice();
+    effect = Math.max(effect, diff(on, off).ratio);
+  }
+  v.dispose();
+  h.remove();
+  // 動き: 連続する 2 コマの差のある画素の割合の平均 / 全 8 コマのどこかで変わった画素の割合
+  let motion = 0;
+  for (let k = 0; k < 8; k++) motion += diff(shots[k]!, shots[(k + 1) % 8]!).ratio;
+  motion /= 8;
+  const n = shots[0]!.length;
+  let changed = 0;
+  for (let i = 0; i < n; i += 4) {
+    let lo = 255,
+      hi = 0;
+    for (let k = 0; k < 8; k++) {
+      const l = shots[k]![i]! + shots[k]![i + 1]! + shots[k]![i + 2]!;
+      const m = l / 3;
+      if (m < lo) lo = m;
+      if (m > hi) hi = m;
+    }
+    if (hi - lo > 12) changed++;
+  }
+  return {
+    id,
+    kind: item.kind,
+    motion,
+    area: changed / (n / 4),
+    effect,
+    std: st.reduce((a, b) => a + b.std, 0) / st.length,
+    black: st.reduce((a, b) => a + b.black, 0) / st.length,
+  };
+}
+
+/** 比較の on/off を同じ時刻で撮った 2 枚(目で確かめる用) */
+async function pair(id: string, at?: number) {
+  const item = ITEM_BY_ID.get(id)!;
+  const demo = await loadDemo(id);
+  const h = host(640);
+  const v = Viewer.create(h, demo, {
+    mode: "full",
+    loop: item.loop,
+    compareLabels: item.compare,
+    title: item.title,
+    reducedMotion: true,
+  });
+  v.pause();
+  v.setView("camera");
+  v.setLab({ grain: 0 });
+  const t = at ?? v.stillTime;
+  v.setCompare("on");
+  v.seek(t);
+  const on = v.snapshot("image/jpeg", 0.8);
+  v.setCompare("off");
+  v.seek(t);
+  const off = v.snapshot("image/jpeg", 0.8);
+  v.dispose();
+  h.remove();
+  return { on, off };
+}
+
 Object.assign(window, {
   __verify: {
+    audit,
+    pair,
     ids: DEMO_IDS,
     items: ITEMS.map((i) => ({ id: i.id, kind: i.kind, loop: i.loop })),
     renderDemo,

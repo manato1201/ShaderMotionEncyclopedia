@@ -30,9 +30,9 @@ def run(here=HERE):
         assert "Cd" in names and "value" in names, names
         pts = g.points(); assert len(pts) > 1000, len(pts)
         return [p.attribValue("value") for p in pts], [p.attribValue("Cd") for p in pts]
-    on_v, colors0 = cook(1.5, 1.0)
-    off_v, _ = cook(1.5, 0.0)
-    _, colors1 = cook(1.5 + 6.0, 1.0)
+    on_v, colors0 = cook(0.5625, 1.0)
+    off_v, _ = cook(0.5625, 0.0)
+    _, colors1 = cook(0.5625 + 6.0, 1.0)
     diff_onoff = max(abs(a - b) for a, b in zip(on_v, off_v))
     assert diff_onoff > 0.02, f"on/off で値が変わらない ({diff_onoff})"
     diff_loop = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors1) for i in range(3))

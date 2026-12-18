@@ -2,6 +2,7 @@
    実物の表現として組む。絵は時間 t と比較の on だけで決まり、
    位相は t / 5 の小数部なのでループの頭と尻が一致する。 */
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export const LOOP = 5;
 export const TAU = Math.PI * 2;
@@ -71,6 +72,17 @@ export function createSubject(): Subject {
   // 硬い稜線: 面ごとに頂点を分けて法線を面の向きにする
   const hardGeo = baseGeo.toNonIndexed();
   hardGeo.computeVertexNormals();
+  // 柔らかい側: 同じ位置の頂点を 1 つにまとめ、隣り合う面の法線を平均する(Octahedron / Box は
+  // もともと面ごとに頂点が分かれていて法線が面の向きなので、そのままでは off も硬く見えてしまう)
+  const smooth = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const c = g.clone();
+    c.deleteAttribute("normal");
+    c.deleteAttribute("uv");
+    const m = mergeVertices(c, 1e-4);
+    m.computeVertexNormals();
+    return m;
+  };
+  const softGeo = smooth(baseGeo);
   const gemMat = new THREE.MeshPhysicalMaterial({ color: "#7a5aa8", roughness: 0.16, metalness: 0.1, clearcoat: 0.9, flatShading: false });
   const gem = new THREE.Mesh(hardGeo, gemMat);
   gem.position.y = 1.62; gem.scale.y = 1.25; gem.castShadow = true;
@@ -81,16 +93,17 @@ export function createSubject(): Subject {
   group.add(edges);
   // 機械部品（面取り付きの箱）も並べる
   const partGeo = new THREE.BoxGeometry(0.95, 0.7, 0.95, 4, 3, 4);
-  const partHard = partGeo.toNonIndexed(); partHard.computeVertexNormals();
-  const part = new THREE.Mesh(partHard, std("#9aa2ab", 0.35, 0.85));
+  const partHard = partGeo;
+  const partSoft = smooth(partGeo);
+  const part = new THREE.Mesh(partSoft, std("#9aa2ab", 0.35, 0.85));
   part.position.set(1.75, 0.85, 0.55); part.castShadow = part.receiveShadow = true;
   group.add(part);
   group.add(cyl(0.55, 0.62, 0.5, "#3a3f47", 1.75, 0.25, 0.55, 32));
   return { group,
     update(t, on) {
       const ph = phase(t);
-      gem.geometry = on ? hardGeo : baseGeo;
-      part.geometry = on ? partHard : partGeo;
+      gem.geometry = on ? hardGeo : softGeo;
+      part.geometry = on ? partHard : partSoft;
       gem.rotation.y = ph * TAU;
       edges.rotation.y = ph * TAU;
       part.rotation.y = -ph * TAU * 0.5;
@@ -99,7 +112,7 @@ export function createSubject(): Subject {
     },
     dispose() {
       // on/off で差し替えてシーンから外れる側のジオメトリも解放する
-      baseGeo.dispose(); hardGeo.dispose(); partGeo.dispose(); partHard.dispose();
+      baseGeo.dispose(); hardGeo.dispose(); softGeo.dispose(); partGeo.dispose(); partSoft.dispose();
     },
     readout(_t, on) {
       return [on ? "稜線で法線を分離 · 面ごとに一定の明るさ" : "法線を平均化 · 面の中で滑らかに移る",

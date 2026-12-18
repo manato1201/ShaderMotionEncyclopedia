@@ -82,22 +82,30 @@ const demo: Demo = {
     const leafMat = S.track(new THREE.MeshStandardMaterial({
       map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9,
     }));
-    const cutDepth = S.track(new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5,
+    // Three.js r187 は影深度の alphaTest・map を「物体のマテリアル」から必ず写すので、
+    // customDepthMaterial の差し替えでは on/off が変わらない。影だけを落とす見えない葉(色は書かない)を
+    // 2 組持ち、on は葉の形(map + alphaTest)、off は板(map なし)の方を表示して切り替える。
+    const shadowCut = S.track(new THREE.MeshBasicMaterial({
+      map: tex, alphaTest: 0.5, side: THREE.DoubleSide, colorWrite: false, depthWrite: false,
     }));
-    const solidDepth = S.track(new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking,
+    const shadowSolid = S.track(new THREE.MeshBasicMaterial({
+      side: THREE.DoubleSide, colorWrite: false, depthWrite: false,
     }));
     const leafGeo = new THREE.PlaneGeometry(0.85, 0.85);
     const rand = rng(18);
     const leaves: THREE.Mesh[] = [];
+    const casters: [THREE.Mesh, THREE.Mesh][] = [];
     for (let i = 0; i < LEAVES; i++) {
       const leaf = new THREE.Mesh(leafGeo, leafMat);
       const a = rand() * TAU;
       const r = Math.sqrt(rand()) * 2.1;
       leaf.position.set(Math.cos(a) * r, (rand() - 0.5) * 0.9, Math.sin(a) * r * 0.55);
       leaf.rotation.set(rand() * 1.2 - 0.6, rand() * TAU, rand() * 1.2 - 0.6);
-      leaf.castShadow = true;
+      const casterCut = new THREE.Mesh(leafGeo, shadowCut);
+      const casterSolid = new THREE.Mesh(leafGeo, shadowSolid);
+      casterCut.castShadow = casterSolid.castShadow = true;
+      leaf.add(casterCut, casterSolid);
+      casters.push([casterCut, casterSolid]);
       leaves.push(leaf);
       canopy.add(leaf);
     }
@@ -120,7 +128,10 @@ const demo: Demo = {
         swayDeg = THREE.MathUtils.radToDeg(sway);
         canopy.rotation.z = sway;
         canopy.rotation.x = Math.cos((t / LOOP) * TAU * 2) * 0.02;
-        for (const leaf of leaves) leaf.customDepthMaterial = on ? cutDepth : solidDepth;
+        for (const [cut, solid] of casters) {
+          cut.visible = on;
+          solid.visible = !on;
+        }
       },
       hud(t, on) {
         return {

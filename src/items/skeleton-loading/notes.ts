@@ -42,7 +42,7 @@ const notes: ItemNotes = {
       ],
       notes:
         "グリッドをカードとみなし、バーの配置とシマーを手続き的に描く。effect_on を 0 にするとバーが消える。",
-      verified: false,
+      verified: true,
     },
   },
 };

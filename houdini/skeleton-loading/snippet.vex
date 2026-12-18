@@ -12,7 +12,8 @@ float loop = chf("loop");
 float effect_on = chf("effect_on");
 float ux = @P.x / 2.0 + 0.5;
 float uy = @P.y / 2.8 + 0.5;
-float sweep = (time % 1.2) / 1.2;
+// シマーは 1 ループに 5 回(loop 6 秒なら 1.2 秒ごと)。0.001 は、ループの頭と尻がちょうど 1 周の境目に当たって値が跳ぶのを避ける
+float sweep = frac(time / loop * 5.0 + 0.001);
 // バーの配置(アバター円・名前・画像・本文 3 行)
 float dx = ux - 0.18;
 float dy = (uy - 0.88) * 1.4;

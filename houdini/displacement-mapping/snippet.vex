@@ -51,6 +51,8 @@ vector col = colA; float alpha = 1.0;
   vector ground = lerp(colA, colB, clamp(slope * 1.2 + hgt * 0.35, 0.0, 1.0));
   ground = lerp(ground, colC, smooth(0.62, 0.85, hgt) * (1.0 - slope * 0.6));
   float shade = clamp(0.55 + (hx * hx - hgt) * 6.0 + (hy * hy - hgt) * 4.0, 0.25, 1.25);
+  // off(平らな板)は押し出しがないので陰影も付かず、色の模様だけ。on は高さの傾きで陰影が付く
+  shade = lerp(1.0, shade, onF);
   col = ground * shade * (0.75 + 0.25 * fbm2(uv * 30.0));
 
 v@Cd = col;

@@ -3,10 +3,18 @@
 // 法線は、変形後の位置を接線方向へ少しずらした差分(有限差分)から求め直す。
 // Three.js の ShaderMaterial 用。position・normal・uv・modelMatrix・viewMatrix・projectionMatrix・cameraPosition は Three.js が渡す。
 
+// @harness geometry=boxes
 //== vertex ==
 uniform float uAmount;
-uniform float uStrength;
-uniform float uOn;
+uniform float uTime;
+uniform float uAuto; // @default 1
+uniform float uAutoLoop; // @default 4
+float autoDrive() { // 検証用の最小の舞台では時間 uTime で動かす。デモは uAuto = 0 で uAmount を直接渡す
+  float k = 0.35 + 0.6 * (0.5 - 0.5 * cos(6.2831853 * uTime / uAutoLoop));
+  return uAuto > 0.5 ? k : uAmount;
+}
+uniform float uStrength; // @default 0.9
+uniform float uOn; // @default 1
 
 varying vec3 vObjPos;
 varying vec2 vUv;
@@ -15,7 +23,7 @@ varying vec3 vPosW;
 varying float vDepth;
 
 vec3 deform(vec3 p) {
-  float a = uAmount;
+  float a = autoDrive();
   if (uOn < 0.5) {
     p.x += (a - 0.5) * 1.1;
     return p;
@@ -49,15 +57,15 @@ void main() {
 }
 
 //== fragment ==
-uniform vec3 uBaseColor;
-uniform vec3 uLineColor;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGroundColor;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform vec3 uBaseColor; // @default 0.89,0.87,0.84
+uniform vec3 uLineColor; // @default 0.25,0.85,0.78
+uniform vec3 uLightDir; // @default -0.35,0.65,0.45
+uniform vec3 uLightColor; // @default 2.6,2.5,2.4
+uniform vec3 uSkyColor; // @default 0.2,0.25,0.3
+uniform vec3 uGroundColor; // @default 0.02,0.02,0.02
+uniform vec3 uFogColor; // @default 0.005,0.006,0.008
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
 
 varying vec3 vObjPos;
 varying vec2 vUv;

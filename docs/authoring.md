@@ -82,7 +82,7 @@ export default notes;
 - 1 ファイルに `//== vertex ==` と `//== fragment ==` の見出しを置く(`kit/glsl.ts` の `splitStages` が 2 段に分ける)。見出しより前のコメントは両方の先頭に付く。
 - **シェーダー項目**: デモが `ShaderMaterial` にこのソースをそのまま渡す。光と霧の uniform(`uLightDir`・`uLightColor`・`uSkyColor`・`uGroundColor`・`uFogColor`・`uFogNear`・`uFogFar`)を宣言し、デモで `studio.bind(material)` すると舞台と同じ値になる。
 - **モーション項目**: その動きを頂点シェーダーやポスト処理で再現する短い例にする。デモでは使わないので、verify:render が最小の舞台(ハーネス)で描く。
-  - `// @harness geometry=boxes`(箱の列)または `// @harness geometry=sphere radius=0.09 instances=12`(球のインスタンス描画)
+  - `// @harness geometry=boxes`(箱の列)・`// @harness geometry=plane segments=220`(横に分割した帯)または `// @harness geometry=sphere radius=0.09 instances=12`(球のインスタンス描画)
   - `uniform float uTime;` は秒が入る。ほかの uniform は `uniform float uLoop; // @default 6` のように既定値を書く(vec3 は `0,0.8,0`)。
   - 時間を進めると絵が変わらないと落ちる。
 

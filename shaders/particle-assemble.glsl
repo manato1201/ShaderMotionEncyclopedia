@@ -3,11 +3,19 @@
 // Three.js の ShaderMaterial 用。position・modelMatrix・viewMatrix・projectionMatrix は Three.js が渡す。
 // 光と霧(uLight*・uSky/GroundColor・uFog*)は舞台と共通の値を渡す(粒は発光として描き、霧だけ掛ける)。
 
+// @harness geometry=sphere radius=0.05 instances=400
 //== vertex ==
 uniform float uProgress;
-uniform float uParam;
-uniform float uFade;
-uniform float uPointSize;
+uniform float uTime;
+uniform float uAuto; // @default 1
+uniform float uAutoLoop; // @default 6
+float autoDrive() { // 検証用の最小の舞台では時間 uTime で動かす。デモは uAuto = 0 で uProgress を直接渡す
+  float k = 0.05 + 0.4 * (0.5 - 0.5 * cos(6.2831853 * uTime / uAutoLoop));
+  return uAuto > 0.5 ? k : uProgress;
+}
+uniform float uParam; // @default 1.1
+uniform float uFade; // @default 0
+uniform float uPointSize; // @default 55
 varying float vLocal;
 varying float vDepth;
 
@@ -40,7 +48,7 @@ float fbm(vec3 p) {
 void main() {
   float h = hash13(position * 7.0);
   float delay = h * 0.55;
-  float local = clamp((uProgress - delay) / 0.45, 0.0, 1.0);
+  float local = clamp((autoDrive() - delay) / 0.45, 0.0, 1.0);
   float eased = local * local * (3.0 - 2.0 * local);
   vLocal = local;
   vec3 dir = normalize(vec3(hash13(position * 3.1) - 0.5, hash13(position * 5.3) - 0.5, hash13(position * 9.7) - 0.5) + vec3(0.001));
@@ -58,17 +66,24 @@ void main() {
 
 //== fragment ==
 uniform float uProgress;
-uniform float uFade;
-uniform float uEdgeGlow;
-uniform vec3 uBaseColor;
-uniform vec3 uEdgeColor;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGroundColor;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform float uTime;
+uniform float uAuto; // @default 1
+uniform float uAutoLoop; // @default 6
+float autoDrive() { // 検証用の最小の舞台では時間 uTime で動かす。デモは uAuto = 0 で uProgress を直接渡す
+  float k = 0.05 + 0.4 * (0.5 - 0.5 * cos(6.2831853 * uTime / uAutoLoop));
+  return uAuto > 0.5 ? k : uProgress;
+}
+uniform float uFade; // @default 0
+uniform float uEdgeGlow; // @default 2.2
+uniform vec3 uBaseColor; // @default 0.89,0.87,0.84
+uniform vec3 uEdgeColor; // @default 0.6,0.55,1.0
+uniform vec3 uLightDir; // @default -0.35,0.65,0.45
+uniform vec3 uLightColor; // @default 2.6,2.5,2.4
+uniform vec3 uSkyColor; // @default 0.2,0.25,0.3
+uniform vec3 uGroundColor; // @default 0.02,0.02,0.02
+uniform vec3 uFogColor; // @default 0.005,0.006,0.008
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
 varying float vLocal;
 varying float vDepth;
 
@@ -76,7 +91,7 @@ void main() {
   vec2 q = gl_PointCoord - 0.5;
   float d = length(q) * 2.0;
   if (d > 1.0) discard;
-  float alpha = (1.0 - smoothstep(0.55, 1.0, d)) * (uFade > 0.5 ? uProgress : 1.0);
+  float alpha = (1.0 - smoothstep(0.55, 1.0, d)) * (uFade > 0.5 ? autoDrive() : 1.0);
   if (alpha < 0.004) discard;
   vec3 col = mix(uEdgeColor, uBaseColor, vLocal) * uEdgeGlow * (0.55 + 0.45 * (1.0 - d));
   float fog = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);

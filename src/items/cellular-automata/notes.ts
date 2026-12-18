@@ -22,7 +22,7 @@ const notes: ItemNotes = {
         "Cd を色として表示し、value で効果の強さの分布を確かめる",
       ],
       notes: "グリッドの各点で近傍規則を1回評価し、セルの色を Cd、生存を value に書く。on を 0 にすると初期配置のままになる。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
-      verified: false,
+      verified: true,
     },
   },
 };

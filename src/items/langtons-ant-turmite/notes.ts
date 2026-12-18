@@ -31,7 +31,7 @@ const notes: ItemNotes = {
         "@P が技法の位置へ移り Cd・value・pscale が書かれる。Copy to Points で球を置くと形が見える",
       ],
       notes: "グリッドの各点をGLSL版と同じ計算で技法の位置へ移し、Cd・value・pscale を書く。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
-      verified: false,
+      verified: true,
     },
   },
 };

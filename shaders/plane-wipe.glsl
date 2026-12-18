@@ -4,6 +4,7 @@
 // Three.js の ShaderMaterial 用。position・normal・modelMatrix・viewMatrix・projectionMatrix・cameraPosition は Three.js が渡す。
 // 光と霧(uLight*・uSky/GroundColor・uFog*)は舞台と共通の値を渡す。
 
+// @harness geometry=boxes
 //== vertex ==
 varying vec3 vNormalW;
 varying vec3 vPosW;
@@ -19,21 +20,28 @@ void main() {
 }
 
 //== fragment ==
-uniform vec3 uPlaneN;       // 平面の法線(単位ベクトル。この向きへ進むほど「まだ現れていない側」)
+uniform vec3 uPlaneN; // @default 1,0,0  平面の法線(単位ベクトル。この向きへ進むほど「まだ現れていない側」)
 uniform float uOffset;      // 平面の位置 d(原点からの距離)
-uniform float uEdgeWidth;   // 光る帯の幅(ワールドの長さ)
-uniform float uEdgeGlow;    // 帯の明るさ(1 を超えるとブルームで光る)
-uniform float uFade;        // 比較用: 1 = 平面を使わず、透明度で一様に出す
+uniform float uTime;
+uniform float uAuto; // @default 1
+uniform float uAutoLoop; // @default 6
+float autoDrive() { // 検証用の最小の舞台では時間 uTime で動かす。デモは uAuto = 0 で uOffset を直接渡す
+  float k = 0.35 + 0.6 * (0.5 - 0.5 * cos(6.2831853 * uTime / uAutoLoop));
+  return uAuto > 0.5 ? (k - 0.65) * 6.0 : uOffset;
+}
+uniform float uEdgeWidth; // @default 0.12  光る帯の幅(ワールドの長さ)
+uniform float uEdgeGlow; // @default 4  帯の明るさ(1 を超えるとブルームで光る)
+uniform float uFade; // @default 0  比較用: 1 = 平面を使わず、透明度で一様に出す
 uniform float uProgress;    // 比較用の透明度(0..1)
-uniform vec3 uBaseColor;
-uniform vec3 uEdgeColor;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGroundColor;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform vec3 uBaseColor; // @default 0.89,0.87,0.84
+uniform vec3 uEdgeColor; // @default 0.25,0.85,0.78
+uniform vec3 uLightDir; // @default -0.35,0.65,0.45
+uniform vec3 uLightColor; // @default 2.6,2.5,2.4
+uniform vec3 uSkyColor; // @default 0.2,0.25,0.3
+uniform vec3 uGroundColor; // @default 0.02,0.02,0.02
+uniform vec3 uFogColor; // @default 0.005,0.006,0.008
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
 
 varying vec3 vNormalW;
 varying vec3 vPosW;
@@ -46,7 +54,7 @@ void main() {
     alpha = uProgress;
     if (alpha < 0.004) discard;
   } else {
-    float dist = dot(vPosW, uPlaneN) - uOffset;   // 符号つき距離
+    float dist = dot(vPosW, uPlaneN) - autoDrive();   // 符号つき距離
     if (dist > 0.0) discard;                       // 平面の先はまだ見せない
     edge = 1.0 - smoothstep(0.0, max(uEdgeWidth, 1e-4), -dist);   // 切り口に近いほど 1
   }

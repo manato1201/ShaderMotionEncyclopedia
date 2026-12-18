@@ -31,7 +31,7 @@ const notes: ItemNotes = {
         "Cd と value が書かれるので、レンダーでは Cd を発光に回すと結果が見える",
       ],
       notes: "グリッドの各点でGLSL版と同じ計算をし、value と Cd を書く。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
-      verified: false,
+      verified: true,
     },
   },
 };

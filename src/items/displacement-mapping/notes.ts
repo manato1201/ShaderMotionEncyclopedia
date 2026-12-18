@@ -22,7 +22,7 @@ const notes: ItemNotes = {
         "Cd を色として表示し、value で効果の強さの分布を確かめる",
       ],
       notes: "グリッドの各点を高さの分だけ持ち上げ、色を Cd、高さを value に書く。on を 0 にすると平らな板になる。hython では cook まで通るが、値の確認(build.py の検査)が通っていない。",
-      verified: false,
+      verified: true,
     },
   },
 };

@@ -4,14 +4,15 @@
 // Three.js の ShaderMaterial 用。position・normal・uv・modelMatrix・viewMatrix・projectionMatrix は Three.js が渡す。
 // 位置は番号と uTime だけの閉じた式で決める(前フレームの状態を持たない)。寿命・周期はループ秒数の約数にして頭と尻をつなぐ。
 
+// @harness geometry=sphere radius=1 instances=1500
 //== vertex ==
 uniform float uTime;
-uniform float uLoop;
-uniform float uOn;        // 比較用: 1 = 技法あり / 0 = なし
-uniform float uSpin;       // 回転の速さの倍率
-uniform float uRadius;       // 半径の倍率
-uniform vec3 uColorA;
-uniform vec3 uColorB;
+uniform float uLoop; // @default 6
+uniform float uOn; // @default 1  比較用: 1 = 技法あり / 0 = なし
+uniform float uSpin; // @default 1  回転の速さの倍率
+uniform float uRadius; // @default 1  半径の倍率
+uniform vec3 uColorA; // @default 0.25,0.85,0.78
+uniform vec3 uColorB; // @default 0.9,0.87,0.84
 
 varying vec3 vColor;
 varying vec3 vNormalW;
@@ -80,18 +81,18 @@ void main() {
 
 //== fragment ==
 uniform float uTime;
-uniform float uOn;
-uniform float uSpin;
-uniform float uRadius;
-uniform vec3 uColorA;
-uniform vec3 uColorB;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform vec3 uSkyColor;
-uniform vec3 uGroundColor;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
+uniform float uOn; // @default 1
+uniform float uSpin; // @default 1
+uniform float uRadius; // @default 1
+uniform vec3 uColorA; // @default 0.25,0.85,0.78
+uniform vec3 uColorB; // @default 0.9,0.87,0.84
+uniform vec3 uLightDir; // @default -0.35,0.65,0.45
+uniform vec3 uLightColor; // @default 2.6,2.5,2.4
+uniform vec3 uSkyColor; // @default 0.2,0.25,0.3
+uniform vec3 uGroundColor; // @default 0.02,0.02,0.02
+uniform vec3 uFogColor; // @default 0.005,0.006,0.008
+uniform float uFogNear; // @default 9
+uniform float uFogFar; // @default 30
 
 varying vec3 vColor;
 varying vec3 vNormalW;

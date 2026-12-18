@@ -53,6 +53,11 @@ if (u < 0.02) {
   pscale = 0.7;
   col = set(0.45, 0.48, 0.55);
 }
+// off(進めていない)の点は、軌跡の位置ではなく足元に一列に並べて沈める
+if (visible < 0.5) {
+  center = set((u - 0.5) * 4.2, 0.1, 0.0);
+  col = set(0.35, 0.37, 0.42);
+}
 @P = center;
 @Cd = col;
 f@value = shade;

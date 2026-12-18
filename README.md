@@ -4,8 +4,8 @@
 
 - 設計: [`ShaderMotionEncyclopedia_DESIGN.md`](ShaderMotionEncyclopedia_DESIGN.md)・計画: [`docs/plans/2026-11-26-p0.md`](docs/plans/2026-11-26-p0.md)
 - 項目の書き方: [`docs/authoring.md`](docs/authoring.md)
-- 状態: **608 件**(シェーダー 341・モーション 267、一覧の 14 分類)。必須 4 種(three・glsl・hlsl・houdini)は検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認したものだけを載せている。Houdini は 7 件(balance-recovery-strategies・cellular-automata・csg-subtraction・displacement-mapping・langtons-ant-turmite・mode-change-salience・skeleton-loading)が、cook までは通るが値の確認が通っておらず `verified: false`(verify:data が指摘する)。公開: Cloudflare Pages。
-- 既知の未解決: モーション項目 19 件(blendshape-wrinkle・blinds-wipe・curtain-open-reveal・flock-boids・lattice-ffd・particle-assemble・ping-pong-palindrome-loop・plane-wipe・radial-wipe-mask・rope-sag-catenary・scale-pop-in・shape-morph・slice-reveal・spiral-wipe・stretch-smear・swarm-orbit-particles・trail-ribbon・vortex-particles・zoom-reveal-mask)は、verify:render の「GLSL のハーネスで時間を進めても絵が変わらない」で落ちる(GLSL はコンパイルできるが、時間を uTime で受けず、デモから渡す uniform で動かしているため)。デモ本体と他の検査は通る。直すときは `// @harness` を足し、時間を `uTime` から計算する形にする(docs/authoring.md §4)。
+- 状態: **608 件**(シェーダー 341・モーション 267、一覧の 14 分類)。必須 4 種(three・glsl・hlsl・houdini)は検証スクリプト(verify:render・verify:hlsl・verify:houdini)で確認したものだけを載せている。必須 4 種は 608 件すべてで確認済み。公開: Cloudflare Pages。
+- 既知の未解決: なし(2026-12-18 に、Houdini 7 件の値の確認と、モーション 19 件の GLSL ハーネスをすべて通した)。
 
 ## 起動
 

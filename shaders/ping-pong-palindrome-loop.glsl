@@ -7,7 +7,7 @@
 uniform float uTime; // @default 0
 uniform float uLoop; // @default 10
 uniform float uOn; // @default 1
-uniform float uTrips; // @default 2  1ループの往復数
+uniform float uTrips; // @default 2   (1 ループの往復数)
 uniform float uCount; // @default 64
 varying vec3 vCol;
 varying float vShade;

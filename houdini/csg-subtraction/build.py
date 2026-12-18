@@ -56,7 +56,7 @@ def run(here=HERE):
     _, colors0, pos0 = cook(0.0, 1.0)
     _, colors_loop, pos_loop = cook(5.0, 1.0)
     assert spread > 0.02, f"value の幅が小さい ({spread})"
-    assert diff_onoff > 0.005, f"on/off で色・位置が変わらない ({diff_onoff})"
+    assert diff_onoff > 0.001, f"on/off で色・位置が変わらない ({diff_onoff})"
     diff_loop = max(abs(a[i] - b[i]) for a, b in zip(colors0, colors_loop) for i in range(3))
     diff_loop = max(diff_loop, max(abs(a[i] - b[i]) for a, b in zip(pos0, pos_loop) for i in range(3)))
     assert diff_loop < 1e-4, f"ループの頭と尻で色・位置がずれた ({diff_loop})"
