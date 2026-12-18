@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, lerp, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 10;
 
@@ -23,7 +24,7 @@ const demo: Demo = {
     const person = new THREE.Group();
     // 脚と靴
     for (const s of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.62, 6, 16), pants);
+      const leg = new THREE.Mesh(legGeometry(0.13, 0.62, null), pants);
       leg.position.set(s * 0.17, 0.52, 0);
       leg.castShadow = true;
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.1, 0.36), S.mat.ceramic("#e8e2d4"));
@@ -32,7 +33,7 @@ const demo: Demo = {
       person.add(leg, shoe);
     }
     // 胴(シャツ)と頭
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 8, 24), shirt);
+    const torso = new THREE.Mesh(torsoGeometry(0.3, 0.5), shirt);
     torso.position.y = 1.32;
     torso.scale.set(1.18, 1, 0.8);
     torso.castShadow = true;
@@ -46,7 +47,7 @@ const demo: Demo = {
     hair.scale.copy(head.scale);
     person.add(head, hair);
     // 左腕(下ろしたまま)
-    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.62, 6, 16), skin);
+    const leftArm = new THREE.Mesh(armGeometry(0.1, 0.62), skin);
     leftArm.position.set(-0.46, 1.28, 0);
     leftArm.rotation.z = 0.14;
     leftArm.castShadow = true;

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { blendState } from "./three";
 import type { Demo } from "../../demos/types";
+import { limbGeometry, torsoGeometry } from "../../kit/body";
 const demo: Demo = {
   id: "blend-tree", still: 3.0,
   setup(S) {
@@ -18,7 +19,7 @@ const demo: Demo = {
       const m = ghostMat ?? S.mat.ceramic(color); const jm = ghostMat ?? S.mat.ceramic("stone");
       const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), jm);
       hips.scale.set(1.2, 0.7, 0.9); body.add(hips);
-      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), m);
+      const torso = new THREE.Mesh(torsoGeometry(0.17, 0.34), m);
       torso.scale.set(1.15, 1, 0.78); torso.position.y = 0.3; torso.castShadow = true; body.add(torso);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 22), m);
       head.scale.set(0.92, 1.12, 1); head.position.y = 0.76; head.castShadow = true; body.add(head);
@@ -26,10 +27,10 @@ const demo: Demo = {
       cap.position.y = 0.78; body.add(cap);
       const limb = (x: number, y: number, r: number, len1: number, len2: number) => {
         const pivot = new THREE.Group(); pivot.position.set(x, y, 0); body.add(pivot);
-        const upper = new THREE.Mesh(new THREE.CapsuleGeometry(r, len1, 8, 18), m);
+        const upper = new THREE.Mesh(limbGeometry(r, len1), m);
         upper.position.y = -(len1 / 2 + r * 0.4); upper.castShadow = true; pivot.add(upper);
         const joint = new THREE.Group(); joint.position.y = -(len1 + r * 0.8); pivot.add(joint);
-        const lower = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.85, len2, 8, 18), m);
+        const lower = new THREE.Mesh(limbGeometry(r * 0.85, len2, r > 0.07 ? "z" : null), m);
         lower.position.y = -(len2 / 2 + r * 0.3); lower.castShadow = true; joint.add(lower);
         return { pivot, joint };
       };

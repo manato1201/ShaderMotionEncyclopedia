@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { FAST_MOTION_LOOP, fastMotionState } from "./three";
 import type { Demo, Stage } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 type Rig = {
   group: THREE.Group; torso: THREE.Group; head: THREE.Mesh;
@@ -13,7 +14,7 @@ function makeRig(S: Stage, suit: string, skin: string): Rig {
   const group = new THREE.Group();
   const torso = new THREE.Group();
   torso.position.y = 0.88;
-  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.36, 8, 24), S.mat.ceramic(suit));
+  const chest = new THREE.Mesh(torsoGeometry(0.19, 0.36), S.mat.ceramic(suit));
   chest.position.y = 0.30;
   chest.scale.set(1.05, 1, 0.78);
   const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), S.mat.ceramic(suit));
@@ -26,7 +27,7 @@ function makeRig(S: Stage, suit: string, skin: string): Rig {
   const limb = (x: number, y: number, r: number, len: number, mat: THREE.Material) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 20), mat);
+    const mesh = new THREE.Mesh(r > 0.07 ? legGeometry(r, len, "x") : armGeometry(r, len), mat);
     mesh.position.y = -len / 2 - r * 0.4;
     pivot.add(mesh);
     return pivot;

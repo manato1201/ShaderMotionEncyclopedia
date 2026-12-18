@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { gaitPhase, poseAt } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "walk-cycle-bob",
@@ -22,7 +23,7 @@ const demo: Demo = {
     const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), S.mat.ceramic("stone"));
     hips.scale.set(1.2, 0.7, 0.9);
     hips.position.y = 0.86;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), S.mat.ceramic("bone"));
+    const torso = new THREE.Mesh(torsoGeometry(0.17, 0.34), S.mat.ceramic("bone"));
     torso.scale.set(1.15, 1, 0.78);
     torso.position.y = 1.16;
     torso.castShadow = true;
@@ -36,7 +37,7 @@ const demo: Demo = {
     const limb = (x: number, y: number, r: number, len: number) => {
       const pivot = new THREE.Group();
       pivot.position.set(x, y, 0);
-      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 18), S.mat.ceramic("bone"));
+      const m = new THREE.Mesh(r > 0.07 ? legGeometry(r, len, "z") : armGeometry(r, len), S.mat.ceramic("bone"));
       m.position.y = -(len / 2 + r * 0.4);
       m.castShadow = true;
       pivot.add(m);

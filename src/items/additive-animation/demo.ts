@@ -4,6 +4,7 @@ import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
 import { LOOP, walkPhase, weightAt } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "additive-animation",
@@ -25,7 +26,7 @@ const demo: Demo = {
       const torso = new THREE.Group();
       torso.position.y = 0.08;
       hips.add(torso);
-      const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.32, 8, 24), cloth);
+      const chest = new THREE.Mesh(torsoGeometry(0.17, 0.32), cloth);
       chest.position.y = 0.26;
       chest.scale.set(1.12, 1, 0.78);
       chest.castShadow = true;
@@ -38,7 +39,7 @@ const demo: Demo = {
       const makeArm = (side: number, mat: THREE.Material): THREE.Group => {
         const shoulder = new THREE.Group();
         shoulder.position.set(side * 0.24, 0.44, 0);
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.46, 8, 16), mat);
+        const arm = new THREE.Mesh(armGeometry(0.055, 0.46), mat);
         arm.position.y = -0.3;
         arm.castShadow = true;
         shoulder.add(arm);
@@ -48,7 +49,7 @@ const demo: Demo = {
       const makeLeg = (side: number): THREE.Group => {
         const hip = new THREE.Group();
         hip.position.set(side * 0.11, -0.04, 0);
-        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.62, 8, 16), cloth);
+        const leg = new THREE.Mesh(legGeometry(0.075, 0.62, "z"), cloth);
         leg.position.y = -0.42;
         leg.castShadow = true;
         hip.add(leg);
@@ -92,7 +93,7 @@ const demo: Demo = {
     for (let i = 0; i < 3; i++) {
       const pivot = new THREE.Group();
       pivot.position.set(0.24, 0.44, 0);
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.46, 8, 16), fanMat);
+      const arm = new THREE.Mesh(armGeometry(0.05, 0.46), fanMat);
       arm.position.y = -0.3;
       pivot.add(arm);
       fig.torso.add(pivot);

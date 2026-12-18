@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, clamp, lerp, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, limbGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 8;
 const STRIDE = 1.5; // 一歩の長さ
@@ -80,7 +81,7 @@ const demo: Demo = {
     const pants = S.mat.ceramic("#33404e");
     // 上半身
     const body = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.48, 8, 24), shirt);
+    const torso = new THREE.Mesh(torsoGeometry(0.29, 0.48), shirt);
     torso.position.y = HIP_Y + 0.48;
     torso.scale.set(1.15, 1, 0.78);
     torso.castShadow = true;
@@ -98,7 +99,7 @@ const demo: Demo = {
     // 腕(脚と逆位相で振る)
     const arms: THREE.Mesh[] = [];
     for (const s of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.55, 6, 16), skin);
+      const arm = new THREE.Mesh(armGeometry(0.085, 0.55), skin);
       arm.castShadow = true;
       arm.userData.side = s;
       arms.push(arm);
@@ -109,9 +110,9 @@ const demo: Demo = {
     type Leg = { thigh: THREE.Mesh; shin: THREE.Mesh; shoe: THREE.Group; contactDot: THREE.Mesh; z: number };
     const legs: Leg[] = [];
     for (const [z, shoeColor] of [[0.16, "#e07b39"], [-0.16, "#b85c28"]] as const) {
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.55, 6, 16), pants);
+      const thigh = new THREE.Mesh(limbGeometry(0.125, 0.55), pants);
       thigh.castShadow = true;
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.55, 6, 16), skin);
+      const shin = new THREE.Mesh(limbGeometry(0.095, 0.55), skin);
       shin.castShadow = true;
       const shoe = new THREE.Group();
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.17), S.mat.ceramic("#f2ede2"));

@@ -3,11 +3,12 @@ import { fmt } from "../../kit/hud";
 import { rng, TAU } from "../../kit/math";
 import { runPose } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 function makeFigure(S: Parameters<Demo["setup"]>[0], suit: string, skin = "#e4dfd6") {
   const g = new THREE.Group();
   const suitM = S.mat.ceramic(suit), skinM = S.mat.ceramic(skin), dark = S.mat.matte("graphite");
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.42, 10, 24), suitM);
+  const torso = new THREE.Mesh(torsoGeometry(0.21, 0.42), suitM);
   torso.position.y = 1.08; torso.scale.set(1.15, 1, 0.8); g.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 28, 20), skinM);
   head.position.y = 1.58; head.scale.y = 1.12; g.add(head);
@@ -15,7 +16,7 @@ function makeFigure(S: Parameters<Demo["setup"]>[0], suit: string, skin = "#e4df
   cap.position.y = 1.62; g.add(cap);
   const limb = (x: number, y: number, r: number, len: number, m: THREE.Material) => {
     const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 18), m);
+    const mesh = new THREE.Mesh(r > 0.07 ? legGeometry(r, len, "z") : armGeometry(r, len), m);
     mesh.position.y = -len / 2 - r * 0.4; pivot.add(mesh); g.add(pivot); return pivot;
   };
   const armL = limb(-0.30, 1.32, 0.065, 0.46, suitM), armR = limb(0.30, 1.32, 0.065, 0.46, suitM);

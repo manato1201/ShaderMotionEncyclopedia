@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, limbGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 6;
 
@@ -83,7 +84,7 @@ const demo: Demo = {
     const person = new THREE.Group();
     const skin = S.mat.ceramic("#e0aa84");
     const coat = S.mat.ceramic("#44586e");
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.48, 8, 24), coat);
+    const torso = new THREE.Mesh(torsoGeometry(0.29, 0.48), coat);
     torso.position.y = 1.28;
     torso.scale.set(1.15, 1, 0.8);
     torso.castShadow = true;
@@ -96,17 +97,17 @@ const demo: Demo = {
     hair.scale.copy(head.scale);
     person.add(torso, head, hair);
     for (const s of [-1, 1]) {
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.42, 6, 16), S.mat.ceramic("#2c3138"));
+      const thigh = new THREE.Mesh(limbGeometry(0.12, 0.42), S.mat.ceramic("#2c3138"));
       thigh.position.set(s * 0.17, 0.66, -0.22);
       thigh.rotation.x = Math.PI / 2.25;
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.45, 6, 16), S.mat.ceramic("#2c3138"));
+      const shin = new THREE.Mesh(limbGeometry(0.095, 0.45), S.mat.ceramic("#2c3138"));
       shin.position.set(s * 0.17, 0.34, -0.44);
       person.add(thigh, shin);
     }
     // 机へ伸ばす右腕(寄りで手が鍵へ触れる)
     const armPivot = new THREE.Group();
     armPivot.position.set(0.36, 1.52, -0.05);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.52, 6, 16), coat);
+    const arm = new THREE.Mesh(armGeometry(0.085, 0.52), coat);
     arm.position.y = -0.32;
     arm.castShadow = true;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 18, 12), skin);
@@ -114,7 +115,7 @@ const demo: Demo = {
     hand.scale.set(0.9, 1.25, 0.9);
     armPivot.add(arm, hand);
     person.add(armPivot);
-    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.52, 6, 16), coat);
+    const leftArm = new THREE.Mesh(armGeometry(0.085, 0.52), coat);
     leftArm.position.set(-0.42, 1.22, -0.12);
     leftArm.rotation.set(-0.7, 0, 0.25);
     person.add(leftArm);

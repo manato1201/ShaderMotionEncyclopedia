@@ -3,19 +3,20 @@ import { fmt } from "../../kit/hud";
 import { phase, TAU } from "../../kit/math";
 import { LOOP, createMaterial } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 const demo: Demo = { id: "xray-vision", still: 2.4, setup(S) {
   const studio = S.studio({ floor: "plain", keyIntensity: 1.4, rim: 1.0, fogNear: 9, fogFar: 22, focus: new THREE.Vector3(0,1,0) });
   const skinMat = studio.bind(createMaterial());
   const boneMat = S.mat.glow("#eaf6ff", 1.1);
   const body = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.62, 12, 32), skinMat);
+  const torso = new THREE.Mesh(torsoGeometry(0.30, 0.62), skinMat);
   torso.position.y = 1.12; torso.scale.set(1.15, 1, 0.78); body.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 24), skinMat);
   head.position.y = 1.78; head.scale.y = 1.15; body.add(head);
   for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.55, 8, 20), skinMat);
+    const arm = new THREE.Mesh(armGeometry(0.09, 0.55), skinMat);
     arm.position.set(s * 0.44, 1.12, 0); arm.rotation.z = s * 0.16; body.add(arm);
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.62, 8, 20), skinMat);
+    const leg = new THREE.Mesh(legGeometry(0.11, 0.62, null), skinMat);
     leg.position.set(s * 0.16, 0.42, 0); body.add(leg);
   }
   // 骨格: 頭蓋・背骨・肋骨・骨盤・四肢の骨

@@ -5,6 +5,7 @@ import { fmt } from "../../kit/hud";
 import { mod } from "../../kit/math";
 import { LOOP, SEGMENTS, secondaryState } from "./three";
 import type { Demo } from "../../demos/types";
+import { limbGeometry, torsoGeometry } from "../../kit/body";
 
 /** 2 点の間へカプセルを張る(手足の骨) */
 function limb(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
@@ -15,7 +16,7 @@ function limb(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
   mesh.scale.set(1, len, 1);
 }
 function capsule(r: number, mat: THREE.Material): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, 1, 6, 14), mat);
+  const m = new THREE.Mesh(r > 0.12 ? torsoGeometry(r, 1) : limbGeometry(r, 1).rotateX(Math.PI), mat);
   m.castShadow = true;
   return m;
 }

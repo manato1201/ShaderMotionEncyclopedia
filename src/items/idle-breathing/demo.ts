@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { breathAt } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "idle-breathing",
@@ -12,7 +13,7 @@ const demo: Demo = {
     S.scene.add(S.props.mark(0.55, "coral"));
     const fig = new THREE.Group();
     for (const x of [-0.11, 0.11]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.62, 8, 20), S.mat.ceramic("bone"));
+      const leg = new THREE.Mesh(legGeometry(0.085, 0.62, "z"), S.mat.ceramic("bone"));
       leg.position.set(x, 0.42, 0);
       leg.castShadow = true;
       fig.add(leg);
@@ -23,7 +24,7 @@ const demo: Demo = {
     fig.add(hips);
     const chest = new THREE.Group();
     chest.position.y = 0.92;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.32, 8, 28), S.mat.ceramic("bone"));
+    const torso = new THREE.Mesh(torsoGeometry(0.18, 0.32), S.mat.ceramic("bone"));
     torso.scale.set(1.18, 1, 0.8);
     torso.position.y = 0.26;
     torso.castShadow = true;
@@ -35,7 +36,7 @@ const demo: Demo = {
     const shoulders = new THREE.Group();
     shoulders.position.y = 0.44;
     for (const x of [-0.3, 0.3]) {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.5, 8, 18), S.mat.ceramic("bone"));
+      const arm = new THREE.Mesh(armGeometry(0.06, 0.5), S.mat.ceramic("bone"));
       arm.position.set(x, -0.3, 0);
       arm.castShadow = true;
       shoulders.add(arm);

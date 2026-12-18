@@ -5,6 +5,7 @@ import { fmt } from "../../kit/hud";
 import { TAU, rng } from "../../kit/math";
 import { SLASH, slashState } from "./three";
 import type { Demo, Stage } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 type Rig = {
   group: THREE.Group;
@@ -19,7 +20,7 @@ function makeRig(S: Stage, color: string): Rig {
   const joint = S.mat.ceramic("stone");
   const torso = new THREE.Group();
   torso.position.y = 0.88;
-  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 24), m);
+  const chest = new THREE.Mesh(torsoGeometry(0.17, 0.34), m);
   chest.position.y = 0.30;
   chest.scale.set(1.15, 1, 0.78);
   const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), joint);
@@ -32,7 +33,7 @@ function makeRig(S: Stage, color: string): Rig {
   const limb = (x: number, y: number, r: number, len: number, parent: THREE.Group) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 20), m);
+    const mesh = new THREE.Mesh(r > 0.07 ? legGeometry(r, len, "z") : armGeometry(r, len), m);
     mesh.position.y = -(len / 2 + r * 0.6);
     mesh.castShadow = true;
     pivot.add(mesh);

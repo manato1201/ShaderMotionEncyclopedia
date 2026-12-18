@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, clamp, ease, lerp, rng, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 6;
 const CONTACT = 1.35; // 剣が当たるアクション時刻
@@ -47,7 +48,7 @@ const demo: Demo = {
     const hero = new THREE.Group();
     const skin = S.mat.ceramic("#e0aa84");
     const gi = S.mat.ceramic("#2e4a6e");
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.5, 8, 24), gi);
+    const torso = new THREE.Mesh(torsoGeometry(0.29, 0.5), gi);
     torso.position.y = 1.32;
     torso.scale.set(1.15, 1, 0.8);
     torso.castShadow = true;
@@ -63,7 +64,7 @@ const demo: Demo = {
     hero.add(torso, belt, head, headband);
     const legs: THREE.Mesh[] = [];
     for (const s of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.62, 6, 16), S.mat.ceramic("#26303c"));
+      const leg = new THREE.Mesh(legGeometry(0.12, 0.62, "z"), S.mat.ceramic("#26303c"));
       leg.castShadow = true;
       leg.userData.side = s;
       legs.push(leg);
@@ -72,7 +73,7 @@ const demo: Demo = {
     // 剣を持つ腕(肩を軸に回る)
     const armPivot = new THREE.Group();
     armPivot.position.set(0.3, 1.62, 0.12);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.5, 6, 16), skin);
+    const arm = new THREE.Mesh(armGeometry(0.09, 0.5), skin);
     arm.position.y = -0.32;
     arm.castShadow = true;
     armPivot.add(arm);
@@ -87,7 +88,7 @@ const demo: Demo = {
     sword.add(grip, guard, blade);
     armPivot.add(sword);
     hero.add(armPivot);
-    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.52, 6, 16), skin);
+    const leftArm = new THREE.Mesh(armGeometry(0.09, 0.52), skin);
     leftArm.position.set(-0.42, 1.3, 0);
     leftArm.rotation.z = 0.35;
     hero.add(leftArm);

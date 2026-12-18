@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { LIMIT, headYaw, targetX } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "head-turn-tracking",
@@ -14,18 +15,18 @@ const demo: Demo = {
     const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), S.mat.ceramic("stone"));
     hips.scale.set(1.2, 0.7, 0.9);
     hips.position.y = 0.86;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), S.mat.ceramic("bone"));
+    const torso = new THREE.Mesh(torsoGeometry(0.17, 0.34), S.mat.ceramic("bone"));
     torso.scale.set(1.15, 1, 0.78);
     torso.position.y = 1.16;
     torso.castShadow = true;
     for (const x of [-0.11, 0.11]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.62, 8, 20), S.mat.ceramic("bone"));
+      const leg = new THREE.Mesh(legGeometry(0.085, 0.62, "z"), S.mat.ceramic("bone"));
       leg.position.set(x, 0.42, 0);
       leg.castShadow = true;
       fig.add(leg);
     }
     for (const x of [-0.3, 0.3]) {
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.5, 8, 18), S.mat.ceramic("bone"));
+      const arm = new THREE.Mesh(armGeometry(0.06, 0.5), S.mat.ceramic("bone"));
       arm.position.set(x, 1.04, 0);
       arm.castShadow = true;
       fig.add(arm);

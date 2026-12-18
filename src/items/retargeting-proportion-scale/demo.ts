@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, clamp } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, limbGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 10;
 const GROUND_SPEED = 1.55; // 地面の流れる速さ(両者共通)
@@ -59,7 +60,7 @@ const demo: Demo = {
       const group = new THREE.Group();
       const skin = S.mat.ceramic("#e0aa84");
       const torso = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.27 * bulk, torsoLen * 0.62, 8, 22),
+        torsoGeometry(0.27 * bulk, torsoLen * 0.62),
         S.mat.ceramic(shirt),
       );
       torso.scale.set(1.15, 1, 0.8);
@@ -70,10 +71,10 @@ const demo: Demo = {
       group.add(torso, head);
       const limbs: Walker["limbs"] = [];
       for (const s of [-1, 1]) {
-        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115 * bulk, legLen * 0.36, 6, 16), S.mat.ceramic("#33404e"));
-        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.09 * bulk, legLen * 0.36, 6, 16), skin);
+        const thigh = new THREE.Mesh(limbGeometry(0.115 * bulk, legLen * 0.36).rotateX(Math.PI), S.mat.ceramic("#33404e"));
+        const shin = new THREE.Mesh(limbGeometry(0.09 * bulk, legLen * 0.36).rotateX(Math.PI), skin);
         const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.4 * bulk, 0.1, 0.16 * bulk), S.mat.ceramic("#f2ede2"));
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08 * bulk, torsoLen * 0.55, 6, 14), skin);
+        const arm = new THREE.Mesh(armGeometry(0.08 * bulk, torsoLen * 0.55).rotateX(Math.PI), skin);
         for (const m of [thigh, shin, shoe, arm]) {
           m.castShadow = true;
           group.add(m);

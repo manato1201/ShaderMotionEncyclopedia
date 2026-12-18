@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { BREATH_SEC, STANCE_LOOP, SWAY_CM, stancePose } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "quiet-stance-postural-sway",
@@ -32,7 +33,7 @@ const demo: Demo = {
       hips.add(pelvis);
       const torso = new THREE.Group();
       hips.add(torso);
-      const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), clothMat);
+      const chest = new THREE.Mesh(torsoGeometry(0.17, 0.34), clothMat);
       chest.position.y = 0.3;
       chest.scale.set(1.15, 1, 0.78);
       chest.castShadow = true;
@@ -48,7 +49,7 @@ const demo: Demo = {
       const makeArm = (side: number) => {
         const pivot = new THREE.Group();
         pivot.position.set(side * 0.24, 0.48, 0);
-        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.5, 8, 20), skinMat);
+        const arm = new THREE.Mesh(armGeometry(0.055, 0.5), skinMat);
         arm.position.y = -0.3;
         arm.castShadow = true;
         pivot.add(arm);
@@ -58,7 +59,7 @@ const demo: Demo = {
       const armL = makeArm(-1);
       const armR = makeArm(1);
       for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.62, 8, 20), clothMat);
+        const leg = new THREE.Mesh(legGeometry(0.075, 0.62, null), clothMat);
         leg.position.set(side * 0.11, -0.46, 0);
         leg.castShadow = true;
         const foot = S.props.block(0.11, 0.06, 0.27, skinMat);

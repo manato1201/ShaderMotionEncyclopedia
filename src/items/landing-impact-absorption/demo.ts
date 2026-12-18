@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { clamp, ease, lerp, smoothstep } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { armGeometry, limbGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 6;
 
@@ -49,7 +50,7 @@ const demo: Demo = {
     const shirt = S.mat.ceramic("#c9553e");
     const pants = S.mat.ceramic("#26303c");
     const person = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.48, 8, 24), shirt);
+    const torso = new THREE.Mesh(torsoGeometry(0.29, 0.48), shirt);
     torso.scale.set(1.15, 1, 0.8);
     torso.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 28, 20), skin);
@@ -60,10 +61,10 @@ const demo: Demo = {
     person.add(torso, head, hair);
     const limbs: { thigh: THREE.Mesh; shin: THREE.Mesh; shoe: THREE.Mesh; arm: THREE.Mesh; side: number }[] = [];
     for (const s of [-1, 1]) {
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.55, 6, 16), pants);
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.55, 6, 16), skin);
+      const thigh = new THREE.Mesh(limbGeometry(0.125, 0.55).rotateX(Math.PI), pants);
+      const shin = new THREE.Mesh(limbGeometry(0.095, 0.55).rotateX(Math.PI), skin);
       const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.17), S.mat.ceramic("#f2ede2"));
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.55, 6, 16), skin);
+      const arm = new THREE.Mesh(armGeometry(0.085, 0.55).rotateX(Math.PI), skin);
       for (const m of [thigh, shin, shoe, arm]) {
         m.castShadow = true;
         person.add(m);

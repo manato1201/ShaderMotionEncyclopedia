@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { poseAt, runPhase } from "./three";
 import type { Demo } from "../../demos/types";
+import { limbGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "run-cycle",
@@ -17,7 +18,7 @@ const demo: Demo = {
     const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), S.mat.ceramic("stone"));
     hips.scale.set(1.2, 0.7, 0.9);
     hips.position.y = 0.86;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), S.mat.ceramic("bone"));
+    const torso = new THREE.Mesh(torsoGeometry(0.17, 0.34), S.mat.ceramic("bone"));
     torso.scale.set(1.15, 1, 0.78);
     torso.position.y = 1.16;
     torso.castShadow = true;
@@ -31,13 +32,13 @@ const demo: Demo = {
     const limb = (x: number, y: number, r1: number, len1: number, r2: number, len2: number) => {
       const pivot = new THREE.Group();
       pivot.position.set(x, y, 0);
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(r1, len1, 8, 18), S.mat.ceramic("bone"));
+      const upper = new THREE.Mesh(limbGeometry(r1, len1), S.mat.ceramic("bone"));
       upper.position.y = -(len1 / 2 + r1 * 0.4);
       upper.castShadow = true;
       pivot.add(upper);
       const joint = new THREE.Group();
       joint.position.y = -(len1 + r1 * 0.8);
-      const lower = new THREE.Mesh(new THREE.CapsuleGeometry(r2, len2, 8, 18), S.mat.ceramic("bone"));
+      const lower = new THREE.Mesh(limbGeometry(r2, len2, r1 > 0.07 ? "z" : null), S.mat.ceramic("bone"));
       lower.position.y = -(len2 / 2 + r2 * 0.4);
       lower.castShadow = true;
       joint.add(lower);

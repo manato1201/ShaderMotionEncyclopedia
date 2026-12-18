@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { BALANCE_LOOP, balancePose, type Pose } from "./three";
 import type { Demo } from "../../demos/types";
+import { armGeometry, legGeometry, torsoGeometry } from "../../kit/body";
 
 const demo: Demo = {
   id: "balance-recovery-strategies",
@@ -27,7 +28,7 @@ const demo: Demo = {
     hips.add(pelvis);
     const torso = new THREE.Group();
     hips.add(torso);
-    const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.34, 8, 28), cloth);
+    const chest = new THREE.Mesh(torsoGeometry(0.17, 0.34), cloth);
     chest.position.y = 0.3;
     chest.scale.set(1.15, 1, 0.78);
     chest.castShadow = true;
@@ -40,7 +41,7 @@ const demo: Demo = {
     const makeArm = (side: number) => {
       const pivot = new THREE.Group();
       pivot.position.set(side * 0.24, 0.48, 0);
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.5, 8, 20), skin);
+      const arm = new THREE.Mesh(armGeometry(0.055, 0.5), skin);
       arm.position.y = -0.3;
       arm.castShadow = true;
       pivot.add(arm);
@@ -52,7 +53,7 @@ const demo: Demo = {
     const makeLeg = (side: number) => {
       const pivot = new THREE.Group();
       pivot.position.set(side * 0.11, -0.04, 0);
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.62, 8, 20), cloth);
+      const leg = new THREE.Mesh(legGeometry(0.075, 0.62, null), cloth);
       leg.position.y = -0.42;
       leg.castShadow = true;
       const foot = S.props.block(0.11, 0.06, 0.27, S.mat.rubber());

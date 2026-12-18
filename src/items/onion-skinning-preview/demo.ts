@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU, clamp, lerp } from "../../kit/math";
 import type { Demo } from "../../demos/types";
+import { limbGeometry, torsoGeometry } from "../../kit/body";
 
 export const LOOP = 10;
 const FPS = 24;
@@ -18,7 +19,7 @@ type Figure = {
 
 function makeFigure(mats: { body: THREE.Material; limb: THREE.Material; head: THREE.Material }): Figure {
   const group = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.46, 8, 22), mats.body);
+  const torso = new THREE.Mesh(torsoGeometry(0.27, 0.46), mats.body);
   torso.scale.set(1.12, 1, 0.78);
   torso.castShadow = true;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 26, 18), mats.head);
@@ -27,10 +28,10 @@ function makeFigure(mats: { body: THREE.Material; limb: THREE.Material; head: TH
   group.add(torso, head);
   const limbs: Figure["limbs"] = [];
   for (const s of [-1, 1]) {
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.5, 6, 16), mats.limb);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.5, 6, 16), mats.limb);
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.42, 6, 14), mats.limb);
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.4, 6, 14), mats.limb);
+    const thigh = new THREE.Mesh(limbGeometry(0.115, 0.5).rotateX(Math.PI), mats.limb);
+    const shin = new THREE.Mesh(limbGeometry(0.09, 0.5).rotateX(Math.PI), mats.limb);
+    const upperArm = new THREE.Mesh(limbGeometry(0.08, 0.42).rotateX(Math.PI), mats.limb);
+    const forearm = new THREE.Mesh(limbGeometry(0.07, 0.4).rotateX(Math.PI), mats.limb);
     for (const m of [thigh, shin, upperArm, forearm]) {
       m.castShadow = true;
       group.add(m);
