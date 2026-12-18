@@ -2,7 +2,7 @@
    いつ描いても同じ絵になる。明るさの段階が多いように、光源・反射・霧・影の層を重ねる。 */
 
 /** 種つきの乱数(mulberry32) */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -16,7 +16,7 @@ function seeded(seed: number): () => number {
 type Ctx = CanvasRenderingContext2D;
 
 /** 中心から外へ消える光 */
-function glow(c: Ctx, x: number, y: number, r: number, color: string, a = 1) {
+export function glow(c: Ctx, x: number, y: number, r: number, color: string, a = 1) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(${color},${a})`);
   g.addColorStop(0.35, `rgba(${color},${a * 0.38})`);
@@ -26,7 +26,7 @@ function glow(c: Ctx, x: number, y: number, r: number, color: string, a = 1) {
 }
 
 /** 中点変位で作る稜線 */
-function ridge(
+export function ridge(
   rnd: () => number,
   w: number,
   base: number,
@@ -54,7 +54,7 @@ function ridge(
   return out;
 }
 
-function fillRidge(
+export function fillRidge(
   c: Ctx,
   line: number[],
   bottom: number,
@@ -160,7 +160,7 @@ function lantern(c: Ctx, x: number, y: number, s: number, halo = 1) {
 }
 
 /** 水面の縦に伸びる反射(横に切れた筋を重ねる) */
-function streaks(
+export function streaks(
   c: Ctx,
   rnd: () => number,
   x: number,

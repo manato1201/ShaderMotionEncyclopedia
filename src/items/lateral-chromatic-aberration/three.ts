@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
+import { paintNightCity, pictureTexture } from "../../kit/scenery";
 
 export const LOOP = 4;
 export const TAU = Math.PI * 2;
@@ -151,30 +152,8 @@ export { fmt };
 
 export function createSubject(): Subject {
   const group = new THREE.Group();
-  const tex = canvasTex(1024, 576, (g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, "#2b3a67"); grad.addColorStop(0.6, "#7a5c9e"); grad.addColorStop(1, "#e8836b");
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#ffd166"; g.beginPath(); g.arc(512, 300, 78, 0, TAU); g.fill();
-    const building = (x: number, bw: number, bh: number, color: string) => {
-      g.fillStyle = color; g.fillRect(x, h - bh, bw, bh);
-      g.fillStyle = "#ffe9a3";
-      for (let wy = h - bh + 22; wy < h - 26; wy += 38)
-        for (let wx = x + 14; wx < x + bw - 20; wx += 32)
-          if ((wx * 7 + wy * 13) % 5 !== 0) g.fillRect(wx, wy, 16, 20);
-    };
-    building(0, 150, 430, "#1c2340"); building(140, 120, 320, "#252e52");
-    building(255, 105, 250, "#1c2340"); building(665, 110, 265, "#1c2340");
-    building(770, 125, 345, "#252e52"); building(888, 136, 455, "#1c2340");
-    g.fillStyle = "#141a30"; g.fillRect(0, h - 58, w, 58);
-    g.strokeStyle = "#f4f1de"; g.lineWidth = 5; g.setLineDash([36, 28]);
-    g.beginPath(); g.moveTo(0, h - 28); g.lineTo(w, h - 28); g.stroke(); g.setLineDash([]);
-    for (const x of [90, 934]) {
-      g.fillStyle = "#10142a"; g.fillRect(x - 5, 150, 10, 330);
-      g.fillStyle = "#ffe9a3"; g.beginPath(); g.arc(x, 138, 20, 0, TAU); g.fill();
-    }
-    g.fillStyle = "#ffffff"; g.font = "bold 44px sans-serif"; g.fillText("夕景", 462, 92);
-  });
+  // 窓・看板・水面の映り込みが隅まで詰まった夜景。細部が多いほど端の色ずれが見える
+  const tex = pictureTexture(paintNightCity(2048, 1152));
   const uniforms: Record<string, THREE.IUniform> = { uTex: { value: tex }, uAmt: { value: 0 } };
   const panel = shaderPlane(7.0, 3.95, [
     "uniform sampler2D uTex; uniform float uAmt; varying vec2 vUv;",

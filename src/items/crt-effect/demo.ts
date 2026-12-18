@@ -1,7 +1,7 @@
 /* CRTエフェクト。比較の off は「きれいなフラット画面」、on は「走査線と湾曲のあるブラウン管」。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
-import { LOOP, createCrtEffectMaterial } from "./three";
+import { LOOP, createCrtEffectMaterial, createCrtPicture } from "./three";
 import type { Demo } from "../../demos/types";
 
 const demo: Demo = {
@@ -10,7 +10,9 @@ const demo: Demo = {
   setup(S) {
     const studio = S.studio({ keyAzimuth: -35, keyElevation: 48, focus: new THREE.Vector3(0, 1.2, 0) });
 
-    const mat = studio.bind(S.track(createCrtEffectMaterial()));
+    const picture = createCrtPicture();
+    S.track(picture.texture);
+    const mat = studio.bind(S.track(createCrtEffectMaterial({ picture: picture.texture })));
     // テレビ筐体
     const bodyTv = S.props.block(2.7, 2.1, 1.1, S.mat.ceramic("bone"));
     bodyTv.position.set(0, 0.55, -0.55);
@@ -56,7 +58,7 @@ const demo: Demo = {
       update(t, on) {
         u.uTime!.value = t;
         u.uOn!.value = on ? 1 : 0;
-
+        picture.draw(t);
       },
       hud(t, on) {
         return {

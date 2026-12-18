@@ -4,7 +4,7 @@ import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
   lookFor:
-    "山と空の境目がまっすぐではなく、水がにじんだように波打ち、色の縁だけが濃くなる。紙の粒が全体に乗り、太陽の周りは色が薄く抜けているので、印刷物ではなく手描きの水彩に見える。",
+    "輪郭が水のにじんだように波打ち、色の面の縁だけが濃くなる。所々は水が多くて形がゆるみ、紙の粒が全体に乗り、周りには塗り残した紙の白が残る。",
   caution:
     "にじみを強くしすぎると形が読めなくなる。顔料の溜まりは境界の近くでだけ効かせ、面の内側は薄く保つ。紙の粒は明度にだけ乗せ、色相を変えない方が自然になる。",
   tips: [
@@ -16,12 +16,12 @@ const notes: ItemNotes = {
   methods: {
     three: {
       lang: "ts",
-      notes: "GLSL タブのソースをそのまま ShaderMaterial に渡し、uTime・uOn(比較)・uAmount をデモから駆動する。光と霧の uniform は舞台と共有する。",
+      notes: "デモが実際に使うソース。描き込んだ風景を読む場所のずらし、ミップのぼけ、縁の濃さ、紙の目で水彩にする。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "デモが実際に使うソース。`//== vertex ==` と `//== fragment ==` の見出しで 2 段に分けて渡す。",
+      notes: "テクスチャを使わない最小形。風景を式で作って同じ考えの効果を掛ける。`//== vertex ==` と `//== fragment ==` の見出しで 2 段に分ける。",
       verified: true,
     },
     hlsl: {

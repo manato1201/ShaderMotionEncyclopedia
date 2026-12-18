@@ -3,18 +3,18 @@
 import type { ItemNotes } from "../../data/types";
 
 const notes: ItemNotes = {
-  lookFor: "面の内側が均一になり、家や木の輪郭が少しうねって残る点を見る。草や葉の細部が塊にまとめられることも確認する。",
-  caution: "象限が大きいと形が崩れる。細い線は消えてしまう。",
-  tips: ["最も均一な象限を選ぶ", "絵画調の平坦化"],
+  lookFor: "草や葉や瓦の細かい模様が絵の具の塊にまとまる一方、家の屋根や稜線の境目はくっきり残る点を見る。",
+  caution: "半径が大きいと形が崩れる。細い線は消えてしまう。",
+  tips: ["色のそろった扇ほど重くする", "扇を増やすと角ばりが減る"],
   methods: {
     three: {
       lang: "ts",
-      notes: "GLSL版の桑原フィルタを板に貼る最小構成。uniformはuTime・uLoop・uOn・uRadius。",
+      notes: "デモが実際に使うソース。描き込んだ風景に 8 方向の一般化桑原フィルタを掛ける。uniformはuTime・uLoop・uOn・uRadius。",
       verified: true,
     },
     glsl: {
       lang: "glsl",
-      notes: "各画素の4象限で3×3標本の平均と輝度分散を計算し、分散最小の象限の平均色を採用する桑原フィルタの実計算。off は半径をほぼ0にして原画に戻す。",
+      notes: "テクスチャを使わない最小形。各画素の4象限で3×3標本の平均と輝度分散を計算し、分散最小の象限の平均色を採用する桑原フィルタの実計算。off は半径をほぼ0にして原画に戻す。",
       verified: true,
     },
     hlsl: {

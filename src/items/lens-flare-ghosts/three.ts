@@ -4,6 +4,7 @@
 // off は光源だけが見える素の絵。
 import * as THREE from "three";
 import { TAU, phase } from "../../kit/math";
+import { paintDusk, pictureTexture } from "../../kit/scenery";
 
 export const LOOP = 10;
 export const GHOSTS = 7;
@@ -15,22 +16,6 @@ export function flareState(t: number, on: boolean): FlareState {
     sunY: 2.75 + Math.cos(ph * TAU) * 0.45,
     ghosts: on ? GHOSTS : 0,
   };
-}
-
-function skyTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 64; c.height = 256;
-  const g = c.getContext("2d")!;
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, "#2c3e63");
-  grad.addColorStop(0.55, "#7a5a7a");
-  grad.addColorStop(0.82, "#e07a4a");
-  grad.addColorStop(1, "#f2a65a");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function apertureTexture(color: string): THREE.CanvasTexture {
@@ -74,27 +59,13 @@ function glowTexture(): THREE.CanvasTexture {
 
 export function createSunsetFlare() {
   const group = new THREE.Group();
+  // 夕暮れの山と岩場(太陽は光源として別に置くので絵には描かない)
   const sky = new THREE.Mesh(
-    new THREE.PlaneGeometry(17, 8),
-    new THREE.MeshBasicMaterial({ map: skyTexture() }),
+    new THREE.PlaneGeometry(17, 10),
+    new THREE.MeshBasicMaterial({ map: pictureTexture(paintDusk(1700, 1000, { sun: null, ground: "rocks" })) }),
   );
-  sky.position.set(0, 2.6, -6.5);
+  sky.position.set(0, 1.9, -6.5);
   group.add(sky);
-
-  // 山のシルエット 2 重
-  const ridge = (pts: [number, number][], color: string, z: number) => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-8.5, -0.5);
-    pts.forEach(([x, y]) => shape.lineTo(x, y));
-    shape.lineTo(8.5, -0.5);
-    shape.closePath();
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape),
-      new THREE.MeshBasicMaterial({ color }));
-    m.position.z = z;
-    return m;
-  };
-  group.add(ridge([[-5, 1.5], [-2.6, 2.3], [-0.4, 1.4], [1.8, 2.5], [4.2, 1.6], [6.5, 2.1]], "#4a3a5e", -5.6));
-  group.add(ridge([[-6, 0.7], [-3.4, 1.35], [-1, 0.6], [1.4, 1.25], [3.8, 0.65], [6.2, 1.1]], "#241c33", -4.6));
 
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,

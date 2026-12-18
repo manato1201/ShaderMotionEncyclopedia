@@ -62,3 +62,13 @@ export function harnessSpec(src: string): Record<string, string> {
   }
   return res;
 }
+
+/** 見本の GLSL の一部(from から to の末尾まで)を差し替える。
+    デモだけが描き込んだ絵を使うためのもので、見つからなければ例外にする。 */
+export function swapGlsl(source: string, from: string, to: string, replacement: string): string {
+  const text = source.replace(/\r\n/g, "\n");
+  const start = text.indexOf(from);
+  const end = start < 0 ? -1 : text.indexOf(to, start);
+  if (end < 0) throw new Error(`GLSL の差し替え位置がない: ${from}`);
+  return text.slice(0, start) + replacement + text.slice(end + to.length);
+}

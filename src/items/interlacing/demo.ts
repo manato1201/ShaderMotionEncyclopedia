@@ -34,14 +34,13 @@ const demo: Demo = {
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.52, 1.89), screenMat);
     screen.position.set(-0.22, 1.74, 0.56);
     tv.add(screen);
-    const bezel = new THREE.Mesh(
-      new THREE.TorusGeometry(1.0, 0.045, 10, 4),
-      S.mat.plastic("#2a2d33"),
-    );
-    bezel.scale.set(1.33, 1.01, 1);
-    bezel.rotation.z = Math.PI / 4;
-    bezel.position.set(-0.22, 1.74, 0.56);
-    tv.add(bezel);
+    const bezelMat = S.mat.plastic("#2a2d33");
+    for (const [w, h, x, y] of [[2.62, 0.08, 0, 0.97], [2.62, 0.08, 0, -0.97], [0.08, 1.95, -1.29, 0], [0.08, 1.95, 1.29, 0]] as const) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07), bezelMat);
+      bar.position.set(-0.22 + x, 1.74 + y, 0.57);
+      bar.castShadow = true;
+      tv.add(bar);
+    }
     for (let i = 0; i < 2; i++) {
       const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 24), S.mat.plastic("#8d939b"));
       knob.rotation.x = Math.PI / 2;

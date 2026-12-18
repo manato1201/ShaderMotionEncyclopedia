@@ -30,11 +30,10 @@ const demo: Demo = { id: "watercolor-style", still: 3.0, setup(S) {
   S.camera.fov = 38; S.camera.position.set(0.5, 1.9, 5.0); S.target.set(0, 1.35, 0);
   return { update(t, on) {
       mat.uniforms.uTime!.value = t; mat.uniforms.uOn!.value = on ? 1 : 0; mat.uniforms.uAmount!.value = on ? 1 : 0;
-      (mat.uniforms.uCamPos!.value as THREE.Vector3).copy(S.camera.position);
       brush.rotation.z = 0.7 + Math.sin(phase(t, LOOP) * TAU * 2) * 0.08;
       brush.position.y = 0.45 + Math.sin(phase(t, LOOP) * TAU * 2 + 1.0) * 0.05;
     },
-    hud(t, on) { return { tag: on ? "水彩画風(にじみ・顔料・紙の粒)" : "平坦な色面", lines: [`にじみ幅 ${on ? "±0.035" : "0.000"} · 顔料の溜まり ${on ? "縁 ×0.72" : "なし"}`, `雲の揺れ ${fmt.num(Math.sin(phase(t, LOOP) * TAU) * 0.004, 3)}`] }; },
+    hud(t, on) { return { tag: on ? "水彩画風(にじみ・顔料・紙の粒)" : "元の絵", lines: [`にじみ幅 ${on ? "±0.011" : "0.000"} · 顔料の溜まり ${on ? "面の縁と紙の端" : "なし"}`, `t ${fmt.sec(((t % LOOP) + LOOP) % LOOP)} / ${LOOP}s`] }; },
     select: [easel] };
 } };
 export default demo;

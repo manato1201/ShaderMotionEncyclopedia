@@ -1,5 +1,5 @@
 
-/* 油絵風。額に入った山の風景画に筆跡が現れる。off は滑らかな風景。 */
+/* 油絵風。額に入った夕景の絵が、筆の跡の集まりに描き直される。off は元の絵。 */
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { TAU } from "../../kit/math";
@@ -50,8 +50,8 @@ const demo: Demo = {
       hud(t, on) {
         const tt = ((t % OIL_LOOP) + OIL_LOOP) % OIL_LOOP;
         return {
-          tag: on ? "筆跡の残る油絵" : "滑らかな風景",
-          lines: [`t ${fmt.sec(tt)} / ${OIL_LOOP}s`, on ? "色段階 6 · 筆筋ノイズ 横9×縦55" : "色段階なし"],
+          tag: on ? "筆跡の残る油絵" : "元の絵",
+          lines: [`t ${fmt.sec(tt)} / ${OIL_LOOP}s`, on ? "筆 3 段(大・中・細部) · 向きは輪郭に沿う" : "筆跡なし"],
         };
       },
       select: [canvas],

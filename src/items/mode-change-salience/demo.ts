@@ -4,62 +4,15 @@
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
 import { clamp, ease, lerp, smoothstep } from "../../kit/math";
+import { canvas, paintValley, pictureTexture } from "../../kit/scenery";
 import type { Demo } from "../../demos/types";
 
 export const LOOP = 8;
 
 function photoTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 720;
-  c.height = 480;
-  const g = c.getContext("2d")!;
-  const sky = g.createLinearGradient(0, 0, 0, 330);
-  sky.addColorStop(0, "#7fb2d9");
-  sky.addColorStop(1, "#f6e3c2");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 720, 480);
-  g.fillStyle = "#ffb056";
-  g.beginPath();
-  g.arc(540, 120, 52, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#5d7268";
-  g.beginPath();
-  g.moveTo(0, 340);
-  g.lineTo(210, 180);
-  g.lineTo(420, 340);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#46604f";
-  g.beginPath();
-  g.moveTo(260, 350);
-  g.lineTo(500, 200);
-  g.lineTo(720, 350);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#3d5c4a";
-  g.fillRect(0, 345, 720, 135);
-  // 木と家
-  g.fillStyle = "#4a3626";
-  g.fillRect(128, 330, 16, 70);
-  g.fillStyle = "#2e5e3a";
-  g.beginPath();
-  g.arc(136, 300, 58, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#f2ede2";
-  g.fillRect(430, 350, 120, 80);
-  g.fillStyle = "#a34a3c";
-  g.beginPath();
-  g.moveTo(415, 352);
-  g.lineTo(490, 300);
-  g.lineTo(565, 352);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#5d4630";
-  g.fillRect(472, 385, 36, 45);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  const [out, c] = canvas(960, 640);
+  c.drawImage(paintValley(1024, 640), 32, 0, 960, 640, 0, 0, 960, 640);
+  return pictureTexture(out);
 }
 
 const demo: Demo = {

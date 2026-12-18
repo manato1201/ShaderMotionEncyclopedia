@@ -3,6 +3,8 @@
 
 import * as THREE from "three";
 import { fmt } from "../../kit/hud";
+import { paintDepthLayer, type DepthLayer } from "../../kit/layers";
+import { pictureTexture } from "../../kit/scenery";
 
 export const LOOP = 5;
 export const TAU = Math.PI * 2;
@@ -151,97 +153,42 @@ export { fmt };
 
 export function createSubject(): Subject {
   const group = new THREE.Group();
-  const layer = (draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, z: number, w = 7.4, h = 4.2) => {
-    const tex = canvasTex(1024, 576, draw);
+  // ぼけは円盤状に 40 点を読む。透明の縁が黒くならないよう、アルファを掛けた値で平均する
+  const layer = (name: DepthLayer, z: number, w: number, h: number, y: number) => {
+    const tex = pictureTexture(paintDepthLayer(name), false);
+    tex.premultiplyAlpha = true;
     const uniforms: Record<string, THREE.IUniform> = { uTex: { value: tex }, uBlur: { value: 0 } };
-    const m = shaderPlane(w, h, [
+    // 左右を折り返して広げ、横長の画面でも端が切れないようにする
+    const spread = name === "near" ? 1.5 : 1.35;
+    tex.wrapS = THREE.MirroredRepeatWrapping;
+    const m = shaderPlane(w * spread, h, [
       "uniform sampler2D uTex; uniform float uBlur; varying vec2 vUv;",
       "void main(){",
+      `  vec2 uv = vec2((vUv.x - 0.5) * ${spread.toFixed(1)} + 0.5, vUv.y);`,
       "  vec2 px = uBlur / vec2(1024.0, 576.0);",
-      "  vec4 c = texture2D(uTex, vUv) * 0.28;",
-      "  c += texture2D(uTex, vUv + vec2(px.x, 0.0)) * 0.12;",
-      "  c += texture2D(uTex, vUv - vec2(px.x, 0.0)) * 0.12;",
-      "  c += texture2D(uTex, vUv + vec2(0.0, px.y)) * 0.12;",
-      "  c += texture2D(uTex, vUv - vec2(0.0, px.y)) * 0.12;",
-      "  c += texture2D(uTex, vUv + px) * 0.06;",
-      "  c += texture2D(uTex, vUv - px) * 0.06;",
-      "  c += texture2D(uTex, vUv + vec2(px.x, -px.y)) * 0.06;",
-      "  c += texture2D(uTex, vUv + vec2(-px.x, px.y)) * 0.06;",
-      "  if (c.a < 0.02) discard;",
-      "  gl_FragColor = vec4(c.rgb / max(c.a, 0.001), c.a);",
+      "  float lod = log2(max(uBlur / 3.5, 1.0));",
+      "  vec4 c = vec4(0.0);",
+      "  for (int i = 0; i < 40; i++) {",
+      "    float r = sqrt((float(i) + 0.5) / 40.0);",
+      "    float a = float(i) * 2.39996323;",
+      "    c += textureLod(uTex, uv + vec2(cos(a), sin(a)) * r * px, lod);",
+      "  }",
+      "  if (uBlur < 0.05) c = texture2D(uTex, uv) * 40.0;",
+      "  c /= 40.0;",
+      "  if (c.a < 0.01) discard;",
+      "  gl_FragColor = vec4(pow(c.rgb / max(c.a, 0.001), vec3(2.2)), c.a);",
       "}",
     ].join("\n"), uniforms);
-    (m.material as THREE.ShaderMaterial).transparent = true;
-    m.position.set(0, 1.85, z);
+    const material = m.material as THREE.ShaderMaterial;
+    material.transparent = true;
+    material.depthWrite = false;
+    m.position.set(0, y, z);
     group.add(m);
     return uniforms;
   };
-  const farU = layer((g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, "#8ecae6"); grad.addColorStop(0.65, "#d8f0f7"); grad.addColorStop(1, "#eaf6ec");
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#ffd166"; g.beginPath(); g.arc(830, 105, 52, 0, TAU); g.fill();
-    g.fillStyle = "rgba(255,255,255,0.85)";
-    for (const [cx, cy, s] of [[180, 90, 1], [430, 65, 0.7], [660, 120, 0.85]] as const) {
-      for (const [dx, dy, r] of [[0, 0, 42], [44, 8, 32], [-46, 10, 30]] as const) {
-        g.beginPath(); g.ellipse(cx + dx * s, cy + dy * s, r * s * 1.5, r * s * 0.55, 0, 0, TAU); g.fill();
-      }
-    }
-    g.fillStyle = "#5b7fa6";
-    g.beginPath(); g.moveTo(0, 400); g.lineTo(230, 170); g.lineTo(430, 400); g.closePath(); g.fill();
-    g.fillStyle = "#476b8f";
-    g.beginPath(); g.moveTo(300, 400); g.lineTo(560, 130); g.lineTo(800, 400); g.closePath(); g.fill();
-    g.fillStyle = "#ffffff";
-    g.beginPath(); g.moveTo(505, 185); g.lineTo(560, 130); g.lineTo(618, 188); g.lineTo(578, 172); g.lineTo(548, 196); g.lineTo(528, 170); g.closePath(); g.fill();
-    g.fillStyle = "#6a8caf";
-    g.beginPath(); g.moveTo(650, 400); g.lineTo(880, 220); g.lineTo(1024, 400); g.closePath(); g.fill();
-    // 山肌の陰影(稜線から下る面)
-    g.fillStyle = "rgba(38,58,84,0.35)";
-    g.beginPath(); g.moveTo(560, 130); g.lineTo(800, 400); g.lineTo(560, 400); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(230, 170); g.lineTo(430, 400); g.lineTo(230, 400); g.closePath(); g.fill();
-    g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 3;
-    for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(560, 150 + i * 34); g.lineTo(640 + i * 18, 400); g.stroke(); }
-    g.fillStyle = "#7fb069"; g.fillRect(0, 400, w, h - 400);
-  }, -1.5);
-  const midU = layer((g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = "#5e8c4a"; g.beginPath(); g.ellipse(512, 640, 760, 190, 0, 0, TAU); g.fill();
-    const tree = (x: number, y: number, s: number) => {
-      g.fillStyle = "#5b4632"; g.fillRect(x - 9 * s, y, 18 * s, 90 * s);
-      g.fillStyle = "#2d6a4f";
-      for (const [dx, dy, r] of [[0, -70, 62], [-48, -30, 46], [48, -30, 46]] as const) {
-        g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, TAU); g.fill();
-      }
-    };
-    tree(180, 430, 1.15); tree(330, 455, 0.8); tree(790, 440, 1.0); tree(920, 465, 0.7);
-    // 小屋
-    g.fillStyle = "#e8dcc3"; g.fillRect(520, 365, 180, 115);
-    g.fillStyle = "#b5524a"; g.beginPath(); g.moveTo(500, 368); g.lineTo(610, 292); g.lineTo(720, 368); g.closePath(); g.fill();
-    g.fillStyle = "#4a3524"; g.fillRect(588, 415, 44, 65);
-    g.fillStyle = "#ffd166"; g.fillRect(540, 392, 32, 32); g.fillRect(650, 392, 32, 32);
-    g.strokeStyle = "rgba(74,53,36,0.6)"; g.lineWidth = 4;
-    g.strokeRect(540, 392, 32, 32); g.strokeRect(650, 392, 32, 32);
-    void w; void h;
-  }, -0.75);
-  const nearU = layer((g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const flower = (x: number, y: number, s: number, color: string) => {
-      g.strokeStyle = "#2d6a4f"; g.lineWidth = 7 * s;
-      g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + 14 * s, y + 90 * s, x, y); g.stroke();
-      g.fillStyle = color;
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * TAU;
-        g.beginPath(); g.ellipse(x + Math.cos(a) * 30 * s, y + Math.sin(a) * 30 * s, 26 * s, 17 * s, a, 0, TAU); g.fill();
-      }
-      g.fillStyle = "#ffd166"; g.beginPath(); g.arc(x, y, 17 * s, 0, TAU); g.fill();
-    };
-    flower(120, 360, 1.9, "#ef476f"); flower(250, 460, 1.25, "#f78c6b");
-    flower(900, 370, 1.8, "#9a8cff"); flower(775, 470, 1.15, "#ef476f");
-    flower(45, 500, 1.0, "#ffd166"); flower(975, 505, 1.05, "#f78c6b");
-    g.fillStyle = "#8d939b";
-    g.beginPath(); g.ellipse(430, 545, 95, 42, 0, 0, TAU); g.fill();
-    g.beginPath(); g.ellipse(610, 558, 70, 32, 0, 0, TAU); g.fill();
-  }, 0);
+  const farU = layer("far", -1.5, 7.4, 4.1625, 1.85);
+  const midU = layer("mid", -0.75, 7.4, 4.1625, 1.85);
+  const nearU = layer("near", 0, 5.8, 3.2625, 1.79);
   const FOCAL = 24, FNUM = 8, COC = 0.03;
   const hyper = (FOCAL * FOCAL) / (FNUM * COC) / 1000; // m
   return { group,

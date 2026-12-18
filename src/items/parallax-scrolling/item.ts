@@ -13,7 +13,7 @@ const meta: ItemMeta = {
   uses: ["ui", "game", "film"],
   impressions: ["immersive", "calm"],
   compare: { off: "全ての層が同じ速さ", on: "遠い層は遅く、近い層は速く" },
-  values: ["loop 8s", "速さ比 遠:中:近 = 1:2:3", "遠 0.30 / 中 0.60 / 近 0.90 /s", "層ごとに繰り返し配置", "継ぎ目なし"],
+  values: ["loop 8s", "速さ比 遠:中:近 = 1:2:3", "遠 0.60 / 中 1.20 / 近 1.80 /s", "層ごとに絵を横に繰り返す", "継ぎ目なし"],
   related: ["scroll-scrubbed-motion", "slide-push", "walk-cycle-bob"]
 };
 export default meta;

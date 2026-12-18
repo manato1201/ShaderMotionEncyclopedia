@@ -2,6 +2,7 @@
    実物の表現として組む。絵は時間 t と比較の on だけで決まり、
    位相は t / 6 の小数部なのでループの頭と尻が一致する。 */
 import * as THREE from "three";
+import { canvas, paintDusk } from "../../kit/scenery";
 
 export const LOOP = 6;
 export const TAU = Math.PI * 2;
@@ -65,23 +66,21 @@ export type Subject = {
 
 export function createSubject(): Subject {
   const group = new THREE.Group();
-  const W = 384, H = 216;
+  const W = 640, H = 360;
   const [, g, tex] = cnv(W, H);
-  // HDR の景色（値が 1 を超える）: 空・太陽・山・手前の岩
+  // HDR の景色(値が 1 を超える): 夕景の絵をリニアにして明るさを持ち上げ、太陽の輝度を足す
+  const [source, s] = canvas(W, 400);
+  s.drawImage(paintDusk(W, 400, { sun: [0.5, 0.43], ground: "rocks" }), 0, 0);
+  const picture = s.getImageData(0, source.height - H, W, H).data;
   const hdr = new Float32Array(W * H * 3);
+  const sunV = (172 - 40) / H;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x / W, v = y / H;
-    const horizon = Math.pow(1 - v, 2.2);
-    let rC = 0.04 + horizon * 1.35, gC = 0.10 + horizon * 0.42, bC = 0.45 - horizon * 0.32; // 夕空
-    const sunD = Math.hypot(u - 0.62, (v - 0.42) * 1.7);
-    const sun = Math.exp(-sunD * sunD * 260) * 16 + Math.exp(-sunD * 9) * 0.9;
-    rC += sun * 1.2; gC += sun * 0.72; bC += sun * 0.34;
-    const ridge = 0.58 + Math.sin(u * 9.1) * 0.045 + Math.sin(u * 23.7) * 0.02;
-    if (v > ridge) { const k = 0.05 + (v - ridge) * 0.35; rC = k * 0.8; gC = k * 0.85; bC = k * 1.5; } // 遠山
-    const ridge2 = 0.78 + Math.sin(u * 6.3 + 2.0) * 0.05;
-    if (v > ridge2) { const k = 0.012 + Math.max(0, Math.sin(u * 40 + v * 30)) * 0.035; rC = k * 1.4; gC = k; bC = k * 0.8; } // 手前の岩
     const i = (y * W + x) * 3;
-    hdr[i] = rC; hdr[i + 1] = gC; hdr[i + 2] = bC;
+    const sunD = Math.hypot(x / W - 0.5, (y / H - sunV) * (H / W));
+    const sun = Math.exp(-sunD * sunD * 1500) * 14 + Math.exp(-sunD * 11) * 1.1;
+    for (let c = 0; c < 3; c++) {
+      hdr[i + c] = Math.pow(picture[(y * W + x) * 4 + c]! / 255, 2.2) * 1.5 + sun * [1.0, 0.62, 0.3][c]!;
+    }
   }
   const hable = (x: number) => {
     const A = 0.15, B = 0.50, C = 0.10, D = 0.20, E = 0.02, F = 0.30;
